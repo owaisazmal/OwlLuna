@@ -52,6 +52,21 @@ final class LaunchOverlayTests: XCTestCase {
         XCTAssertFalse(curtain.holds())
     }
 
+    /// Asking is what sends the splash away, so a library with nothing waiting to be shown must not ask.
+    func testALibraryWithNothingWaitingLeavesTheSplashToPlay() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let curtain = LaunchCurtain()
+        curtain.isUp = true
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: LibraryRootView().environment(curtain).appModels())
+        window.isHidden = false
+        addTeardownBlock { @MainActor in window.isHidden = true }
+        await AppModel.shared.start()
+        let shown = ContinuousClock.now
+        while !curtain.isHurried, ContinuousClock.now - shown < .seconds(1.5) { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertFalse(curtain.isHurried, "the library was ready with nothing to show, and the splash was sent away")
+    }
+
     func testAWindowKnowsWhetherItWillReopenANotebook() {
         let scene = "launch-\(UUID().uuidString)", notebook = UUID()
         defer { WindowMemory.keep(only: []) }

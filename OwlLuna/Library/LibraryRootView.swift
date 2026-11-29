@@ -269,8 +269,9 @@ struct LibraryRootView: View {
     /// splash has gone, so the question shows.
     @discardableResult
     private func deliverPDFs() -> Bool {
-        guard app.phase == .ready, curtain?.holds() != true else { return false }
+        // Only with PDFs waiting is the splash asked: asking sends it away.
         guard !heldPDFs.isEmpty else { return true }
+        guard app.phase == .ready, curtain?.holds() != true else { return false }
         incoming.receive(heldPDFs, store: store)
         heldPDFs = []
         return true

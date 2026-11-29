@@ -32,6 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The handles of a picture, a sticker, a text box, a link and a strip of tape stay on the page. One whose place is past the page's edge slides along its side of the box to the edge, and a text box's knob stands under the box where the bar over the first page would cover it. Before, a handle past the edge was cut off and could not be touched, so a text box grown as wide as the page could not be resized again.
 - The New menu opens under New after the iPad is turned, or the sidebar is hidden or shown. Before, its card could open in the top-left corner of the screen, over the sidebar, and kept opening there. A menu or panel that is open when its button moves, as when the iPad is turned, now goes with the button.
 - A button whose options or menu are opened with a click of a trackpad or mouse loses its highlight when they close, and keeps its place when you leave OwlLuna and come back. Before, the highlight stayed on the button, and after a visit to the Home Screen the button could be drawn in a corner: a pen at the start of the tool tray with its own slot left empty, the eraser's icon at the top left of the screen, or the notebook's title over the back button. It stayed that way until the tools were hidden and shown again.
+- The launch animation plays through again when OwlLuna opens to the library. Since build 6 its tiles were sent off the moment the library was ready, so they flashed past or never showed.
 
 ## [1.0.0-build.7] - 2026-11-17
 
