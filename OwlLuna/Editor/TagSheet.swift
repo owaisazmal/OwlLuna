@@ -7,6 +7,16 @@ extension NotebookDocument {
         guard let index = index(of: pageID), pages[index].tags != tags else { return }
         updatePage(pageID, actionName: String(localized: "Tag Page")) { $0.tags = tags }
     }
+
+    /// Adds and takes off tags across several pages, each keeping the other tags it has. One undo step.
+    func editTags(_ edit: TagEdit, forPages ids: [UUID]) {
+        guard !edit.isEmpty else { return }
+        var tags: [UUID: [String]] = [:]
+        for id in ids {
+            if let index = index(of: id) { tags[id] = edit.applied(to: pages[index].tags) }
+        }
+        setTags(tags)
+    }
 }
 
 /// The tags of one notebook or one page: add by typing, take off with a tap, or pick from the tags the library already has.
@@ -18,6 +28,8 @@ struct TagSheet: View {
     /// Tags the index may not have heard of yet, offered beside the library's.
     var known: [String] = []
     private let initialMixed: [String]
+    /// Whether the several things tagged are pages, for what VoiceOver says of a tag only some have.
+    private let overPages: Bool
     private let onDone: ([String], [String]) -> Void
 
     @Environment(LibraryStore.self) private var store
@@ -37,15 +49,19 @@ struct TagSheet: View {
         self.initial = initial
         self.known = known
         initialMixed = []
+        overPages = false
         self.onDone = { tags, _ in onDone(tags) }
     }
 
-    /// Over several notebooks: `initial` are on every one and `mixed` on only some. Done hands back the tags now on
-    /// every one, and the mixed ones left where they were.
-    init(subject: String, initial: [String], mixed: [String], onDone: @escaping (_ tags: [String], _ stillMixed: [String]) -> Void) {
+    /// Over several notebooks or pages: `initial` are on every one and `mixed` on only some. Done hands back the tags
+    /// now on every one, and the mixed ones left where they were.
+    init(subject: String, initial: [String], mixed: [String], known: [String] = [], pages: Bool = false,
+         onDone: @escaping (_ tags: [String], _ stillMixed: [String]) -> Void) {
         self.subject = subject
         self.initial = initial
+        self.known = known
         initialMixed = mixed
+        overPages = pages
         self.onDone = onDone
     }
 
@@ -72,8 +88,8 @@ struct TagSheet: View {
                             FlowLayout(spacing: Space.x1) {
                                 ForEach(mixed, id: \.self) { tag in
                                     TagChipButton(name: tag, isMixed: true, symbol: "plus") { add(tag) }
-                                        .accessibilityValue(Text("On some notebooks"))
-                                        .accessibilityHint(Text("Adds this tag to every notebook"))
+                                        .accessibilityValue(overPages ? Text("On some pages") : Text("On some notebooks"))
+                                        .accessibilityHint(overPages ? Text("Adds this tag to every page") : Text("Adds this tag to every notebook"))
                                         .accessibilityAction(named: Text("Remove from All")) { removeMixed(tag) }
                                         .accessibilityIdentifier("tags.mixed.\(tag)")
                                 }
@@ -188,11 +204,13 @@ struct TagSheet: View {
 enum TagTarget: Identifiable, Hashable {
     case notebook
     case page(UUID)
+    case pages([UUID])
 
     var id: String {
         switch self {
         case .notebook: "notebook"
         case .page(let id): id.uuidString
+        case .pages(let ids): ids.map(\.uuidString).joined(separator: ",")
         }
     }
 }
@@ -218,6 +236,11 @@ struct EditorTagSheet: View {
             let index = document.index(of: id)
             TagSheet(subject: String(localized: "Page \((index ?? 0) + 1)"), initial: index.map { document.pages[$0].tags } ?? [], known: known) { tags in
                 document.setTags(tags, forPage: id)
+            }
+        case .pages(let ids):
+            let shared = TagEdit.shared(ids.compactMap { id in document.index(of: id).map { document.pages[$0].tags } })
+            TagSheet(subject: String(localized: "\(ids.count) pages"), initial: shared.common, mixed: shared.mixed, known: known, pages: true) { tags, stillMixed in
+                document.editTags(TagEdit(before: shared, tags: tags, stillMixed: stillMixed), forPages: ids)
             }
         }
     }

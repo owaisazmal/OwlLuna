@@ -7,6 +7,8 @@ protocol EditorCanvasControlling: AnyObject {
     func scrollToPage(_ index: Int, animated: Bool)
     func toolTrayDidChange()
     func setModalShowing(_ showing: Bool)
+    /// Takes the keys back when something over a sheet has let them go.
+    func reclaimKeys()
     func setDrawingPolicy(_ policy: PKCanvasViewDrawingPolicy)
     func fit(_ fit: PageFit)
     func setPresenting(_ presenting: Bool)

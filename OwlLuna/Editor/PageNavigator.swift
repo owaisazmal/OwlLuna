@@ -1,17 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
-import CoreTransferable
-
-extension UTType {
-    static let pageReference = UTType(exportedAs: "com.owais.owlluna.page-reference")
-}
-
-struct PageReference: Codable, Transferable, Hashable {
-    let id: UUID
-    static var transferRepresentation: some TransferRepresentation {
-        CodableRepresentation(contentType: .pageReference)
-    }
-}
 
 struct PageNavigator: View {
     let session: EditorSession
@@ -20,8 +7,6 @@ struct PageNavigator: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pendingDelete: UUID?
     @State private var goToPage = ""
-    @State private var dragging: UUID?
-    @State private var dropTarget: UUID?
     @FocusState private var goToFocused: Bool
     @State private var tab = Tab.pages
     @State private var folds = OutlineFolds()
@@ -29,6 +14,15 @@ struct PageNavigator: View {
     @State private var tabsWidth: CGFloat = 0
     @State private var doneWidth: CGFloat = 0
     @State private var tagging: TagTarget?
+    /// The pages ticked while selecting, nil while not selecting. A fresh navigator never is.
+    @State private var selection: PageSelection?
+    @State private var confirmingDelete = false
+    @State private var duplicating = false
+    @State private var selectAllWidth: CGFloat = 0
+    @State private var countWidth: CGFloat = 0
+    @State private var footWidth: CGFloat = 0
+    /// Counts the moves made from the Move card, each of which the grid scrolls to.
+    @State private var landings = 0
 
     enum Tab { case pages, bookmarks, contents }
 
@@ -41,26 +35,44 @@ struct PageNavigator: View {
     /// Larger text, longer words and narrow windows leave no room for the field beside the tabs, so there it sits under the bar.
     private var goToFitsBar: Bool { tabsFitBar && dynamicTypeSize <= .large && barRoom >= goToWidth + tabsWidth + doneWidth + 92 }
     private let goToWidth: CGFloat = 176
+    private var selecting: Bool { selection != nil }
+    private var pageIDs: [UUID] { document.pages.map(\.id) }
+    private var everyPageSelected: Bool { (selection?.count ?? 0) > 0 && selection?.count == document.pages.count }
+    /// Select All keeps its words where the bar has room for them beside the count and Done.
+    private var selectAllFitsBar: Bool { barRoom >= selectAllWidth + countWidth + doneWidth + 92 }
+    /// The foot bar's actions keep their words where all four fit, and show their symbols where they don't.
+    private var footWordsFit: Bool { barRoom >= footWidth + 64 }
 
     var body: some View {
         NavigationStack {
             Group {
                 switch tab {
-                case .pages: grid
+                case .pages:
+                    PageGrid(session: session, selection: $selection, landings: landings, open: open, delete: { pendingDelete = $0 },
+                             tag: { tagging = .page($0) })
+                        .safeAreaInset(edge: .top, spacing: 0) { if !goToFitsBar, !selecting { goToRow } }
                 case .bookmarks: NotebookBookmarks(session: session, open: open)
                 case .contents: NotebookContents(session: session, folds: $folds, open: open)
                 }
             }
-            .safeAreaInset(edge: .top, spacing: 0) { if !tabsFitBar { tabsRow } }
+            .safeAreaInset(edge: .top, spacing: 0) { if !tabsFitBar, !selecting { tabsRow } }
             .background(Color.desk)
             .background {
                 tabPicker(inBar: true)
                     .fixedSize()
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tabsWidth = $0 }
                     .hidden()
+                if let selection { selectionMeasures(selection) }
+            }
+            .background {
+                if let selection, !document.isReadOnly {
+                    PageSelectionKeys(everything: everyPageSelected, canDelete: !selection.isEmpty, undoManager: document.undoManager,
+                                      selectAll: { animated { self.selection?.selectAll(pageIDs) } },
+                                      done: endSelection, delete: { confirmingDelete = true },
+                                      released: { session.canvas?.reclaimKeys() })
+                }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barRoom = $0 }
-            .sensoryFeedback(.alignment, trigger: dropTarget) { _, target in target != nil }
             .task(id: document.pages.count) { await session.readContents() }
             .onChange(of: session.contents, initial: true) { _, entries in
                 var fresh = OutlineFolds(entries)
@@ -68,57 +80,28 @@ struct PageNavigator: View {
                 folds = fresh
                 if entries.isEmpty, tab == .contents { tab = .pages }
             }
+            .onChange(of: tab) { _, _ in selection = nil }
+            .onChange(of: pageIDs) { _, ids in selection?.keep(only: ids) }
+            .onChange(of: selecting, initial: true) { _, on in if on, document.isReadOnly { selection = nil } }
             .navigationTitle(Text(document.pageCountText))
             .navigationBarTitleDisplayMode(.inline)
             .barGround(Color.desk)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    HStack(spacing: Space.x2) {
-                        if tab == .pages {
-                            Button { session.addPage(after: document.pages.count - 1) } label: {
-                                Label("Add Page", systemImage: "plus")
-                            }
-                            .buttonStyle(.plateIcon)
-                            .disabled(document.isReadOnly)
-                        }
-                        Button("Done") { dismiss() }
-                            .buttonStyle(.owlLuna(.primary, inBar: true))
-                            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { doneWidth = $0 }
-                    }
+                if let selection {
+                    PageSelectionTopBar(count: selection.count, everything: everyPageSelected, words: selectAllFitsBar,
+                                        selectAll: { animated { self.selection?.selectAll(pageIDs) } },
+                                        deselectAll: { animated { self.selection?.clear() } },
+                                        done: endSelection, doneWidth: { doneWidth = $0 })
+                } else {
+                    browsingBar
                 }
-                .boardBackground()
-                if tabsFitBar {
-                    ToolbarItem(placement: .principal) {
-                        tabPicker(inBar: true)
-                            .fixedSize()
-                            .accessibilityIdentifier("navigator.tabs")
-                    }
-                    .boardBackground()
-                }
-                if tab == .pages, goToFitsBar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        OwlLunaSearchField(prompt: "Go to page", text: $goToPage, systemImage: "number", isSearch: false, clears: false, identifier: "navigator.goto",
-                                          focus: $goToFocused) {
-                            if pageNumber != nil {
-                                Button(action: go) {
-                                    Image(systemName: "arrow.right")
-                                        .font(.footnote.weight(.bold))
-                                        .foregroundStyle(Color.onPrimaryCloth)
-                                        .frame(width: 28, height: 28)
-                                        .background(Color.primaryCloth, in: RoundedRectangle.thumb)
-                                        .frame(width: 44, height: 44)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(Text("Go"))
-                                .accessibilityIdentifier("navigator.go")
-                            }
-                        }
-                        .keyboardType(.numbersAndPunctuation)
-                        .onSubmit(go)
-                        .frame(width: goToWidth)
-                    }
-                    .boardBackground()
+            }
+            .toolbar {
+                if let selection {
+                    PageSelectionFootBar(count: selection.count, pageCount: document.pages.count, words: footWordsFit, isDuplicating: duplicating,
+                                         move: movePicked, duplicate: duplicatePicked,
+                                         tag: { tagging = .pages(picked()) },
+                                         delete: { confirmingDelete = true })
                 }
             }
             .notice("Delete this page?", isPresented: Binding(isPresent: $pendingDelete),
@@ -126,13 +109,72 @@ struct PageNavigator: View {
                 Button("Cancel", role: .cancel) {}
                 Button("Delete Page", role: .destructive) { if let pendingDelete { document.removePages([pendingDelete]) } }
             }
-            .sheet(item: $tagging) { target in
+            .notice(deleteTitle, isPresented: $confirmingDelete, message: deleteMessage) {
+                Button("Cancel", role: .cancel) {}
+                Button(role: .destructive, action: deletePicked) {
+                    (selection?.count ?? 0) == 1 ? Text("Delete Page") : Text("Delete Pages")
+                }
+            }
+            .sheet(item: $tagging, onDismiss: { if selecting { endSelection() } }) { target in
                 EditorTagSheet(document: document, target: target)
                     .presentationCornerRadius(Radius.sheet)
                     .appModels()
                     .presentationDetents([.medium, .large])
                     .presentationBackground(Color.surface)
             }
+        }
+        .interactiveDismissDisabled(selection?.isEmpty == false)
+    }
+
+    @ToolbarContentBuilder
+    private var browsingBar: some ToolbarContent {
+        ToolbarItem(placement: .confirmationAction) {
+            HStack(spacing: Space.x2) {
+                if tab == .pages {
+                    Button { session.addPage(after: document.pages.count - 1) } label: {
+                        Label("Add Page", systemImage: "plus")
+                    }
+                    .buttonStyle(.plateIcon)
+                    .disabled(document.isReadOnly)
+                }
+                Button("Done") { dismiss() }
+                    .buttonStyle(.owlLuna(.primary, inBar: true))
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { doneWidth = $0 }
+            }
+        }
+        .boardBackground()
+        if tabsFitBar {
+            ToolbarItem(placement: .principal) {
+                tabPicker(inBar: true)
+                    .fixedSize()
+                    .accessibilityIdentifier("navigator.tabs")
+            }
+            .boardBackground()
+        }
+        if tab == .pages, goToFitsBar {
+            ToolbarItem(placement: .topBarLeading) {
+                OwlLunaSearchField(prompt: "Go to page", text: $goToPage, systemImage: "number", isSearch: false, clears: false, identifier: "navigator.goto",
+                                  focus: $goToFocused) {
+                    if pageNumber != nil {
+                        Button(action: go) {
+                            Image(systemName: "arrow.right")
+                                .font(.footnote.weight(.bold))
+                                .foregroundStyle(Color.onPrimaryCloth)
+                                .frame(width: 28, height: 28)
+                                .background(Color.primaryCloth, in: RoundedRectangle.thumb)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("Go"))
+                        .accessibilityIdentifier("navigator.go")
+                    }
+                }
+                .keyboardType(.numbersAndPunctuation)
+                .onSubmit(go)
+                .frame(width: goToWidth)
+            }
+            .boardBackground()
         }
     }
 
@@ -160,23 +202,6 @@ struct PageNavigator: View {
         session.go(to: index)
     }
 
-    private var grid: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                if dynamicTypeSize.isAccessibilitySize {
-                    LazyVStack(spacing: Space.x3) { cells }
-                        .padding(Space.x4)
-                } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 130, maximum: 180), spacing: Space.x5, alignment: .top)],
-                              spacing: Space.x6) { cells }
-                        .padding(Space.x5)
-                }
-            }
-            .safeAreaInset(edge: .top, spacing: 0) { if !goToFitsBar { goToRow } }
-            .onAppear { if let page = session.shownPage { proxy.scrollTo(page.id, anchor: .center) } }
-        }
-    }
-
     private var goToRow: some View {
         HStack(spacing: Space.x3) {
             TextField("Go to page", text: $goToPage, prompt: Text("Go to page").foregroundStyle(Color.textSecondary))
@@ -198,77 +223,6 @@ struct PageNavigator: View {
         .background(Color.desk)
     }
 
-    private var cells: some View {
-        ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
-            cell(page, at: index)
-        }
-    }
-
-    private func cell(_ page: NotebookPage, at index: Int) -> some View {
-        let isCurrent = index == currentPage
-        return Button { open(index) } label: {
-            PageThumbnailCell(document: document, page: page, index: index, isCurrent: isCurrent)
-        }
-        .buttonStyle(.plain)
-        .hoverEffect(.lift)
-        .overlay { if dropTarget == page.id { insertionBar(after: dropsAfter(index)) } }
-        .heldMenu(Text("Page \(index + 1)"), when: !document.isReadOnly, draggable: true) { menu(for: page, at: index) }
-        .onDrag {
-            dragging = page.id
-            let provider = NSItemProvider()
-            provider.register(PageReference(id: page.id))
-            return provider
-        }
-        .dropDestination(for: PageReference.self) { items, _ in
-            dropTarget = nil
-            guard !document.isReadOnly, let item = items.first, let destination = document.index(of: page.id) else { return false }
-            return move(item.id, to: destination)
-        } isTargeted: { targeted in
-            if targeted { dropTarget = page.id } else if dropTarget == page.id { dropTarget = nil }
-        }
-        .accessibilityLabel(isCurrent ? Text("Page \(index + 1) of \(document.pages.count), current") : Text("Page \(index + 1) of \(document.pages.count)"))
-        .accessibilityValue(Text([page.isBoard ? String(localized: "Whiteboard") : nil, page.bookmark == nil ? nil : String(localized: "Bookmarked"),
-                                  page.tags.isEmpty ? nil : String(localized: "tagged \(page.tags.formatted(.list(type: .and)))")]
-            .compactMap { $0 }.joined(separator: ", ")))
-        .accessibilityHint(Text("Opens this page"))
-        .accessibilityActions {
-            if !document.isReadOnly, index > 0 { Button("Move earlier") { move(page.id, to: index - 1) } }
-            if !document.isReadOnly, index < document.pages.count - 1 { Button("Move later") { move(page.id, to: index + 1) } }
-        }
-        .id(page.id)
-    }
-
-    /// A page dropped on a later page takes its place and lands after it; on an earlier one, before it.
-    private func dropsAfter(_ index: Int) -> Bool {
-        guard let dragging, let from = document.index(of: dragging) else { return false }
-        return from < index
-    }
-
-    /// Sits in the gap on the side the page will land.
-    private func insertionBar(after: Bool) -> some View {
-        let vertical = !dynamicTypeSize.isAccessibilitySize
-        let shift = ((vertical ? Space.x5 : Space.x3) / 2 + 1.5) * (after ? 1 : -1)
-        let alignment: Alignment = vertical ? (after ? .trailing : .leading) : (after ? .bottom : .top)
-        return InsertionRule(vertical: vertical)
-            .stroke(Color.mustard, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [6, 5]))
-            .frame(width: vertical ? 3 : nil, height: vertical ? nil : 3)
-            .offset(x: vertical ? shift : 0, y: vertical ? 0 : shift)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
-    @discardableResult
-    private func move(_ pageID: UUID, to destination: Int) -> Bool {
-        guard !document.isReadOnly, let from = document.index(of: pageID), from != destination,
-              document.pages.indices.contains(destination) else { return false }
-        withAnimation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion)) {
-            document.movePage(from: from, to: destination)
-        }
-        AccessibilityNotification.Announcement(String(localized: "Moved to page \(destination + 1)")).post()
-        return true
-    }
-
     private var pageNumber: Int? {
         guard let number = Int(goToPage.trimmingCharacters(in: .whitespaces)), (1...max(document.pages.count, 1)).contains(number) else { return nil }
         return number
@@ -279,162 +233,69 @@ struct PageNavigator: View {
         open(number - 1)
     }
 
+    // MARK: Selecting
+
+    /// The widths that say whether the bars' words fit, measured off screen.
     @ViewBuilder
-    private func menu(for page: NotebookPage, at index: Int) -> some View {
-        if !document.isReadOnly {
-            Button { session.addPage(after: index) } label: {
-                Label("Insert Page After", systemImage: "doc.badge.plus")
-            }
-            Button { Task { await session.duplicatePage(at: index) } } label: {
-                Label("Duplicate", systemImage: "plus.square.on.square")
-            }
-            if page.bookmark == nil {
-                Button { document.setBookmark("", forPage: page.id) } label: { Label("Bookmark", systemImage: "bookmark") }
-            } else {
-                Button { document.setBookmark(nil, forPage: page.id) } label: { Label("Remove Bookmark", systemImage: "bookmark.slash") }
-            }
-            Button { tagging = .page(page.id) } label: { Label("Tags…", systemImage: "tag") }
-            if index > 0 {
-                Button { move(page.id, to: index - 1) } label: { Label("Move Earlier", systemImage: "arrow.backward") }
-            }
-            if index < document.pages.count - 1 {
-                Button { move(page.id, to: index + 1) } label: { Label("Move Later", systemImage: "arrow.forward") }
-            }
-            MenuBreak()
-            Button(role: .destructive) { pendingDelete = page.id } label: { Label("Delete", systemImage: "trash") }
-        }
+    private func selectionMeasures(_ selection: PageSelection) -> some View {
+        Button("Deselect All") {}
+            .buttonStyle(.owlLuna(.secondary, inBar: true))
+            .fixedSize()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { selectAllWidth = $0 }
+            .hidden()
+        PageSelectionCount(count: selection.count)
+            .fixedSize()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { countWidth = $0 }
+            .hidden()
+        PageSelectionFootMeasure()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { footWidth = $0 }
+            .hidden()
     }
-}
 
-/// The dashed rule marking where a dragged page, or a dragged tab, will land.
-struct InsertionRule: Shape {
-    let vertical: Bool
-
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: vertical ? CGPoint(x: rect.midX, y: rect.minY) : CGPoint(x: rect.minX, y: rect.midY))
-            path.addLine(to: vertical ? CGPoint(x: rect.midX, y: rect.maxY) : CGPoint(x: rect.maxX, y: rect.midY))
-        }
+    private func animated(_ change: () -> Void) {
+        withAnimation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), change)
     }
-}
 
-/// A grid tile, or a row at accessibility sizes; the current page is stitched and wears the notebook's ribbon.
-struct PageThumbnailCell: View {
-    let document: NotebookDocument
-    let page: NotebookPage
-    let index: Int
-    let isCurrent: Bool
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @PaperNight private var night
-    @AppStorage(SettingsKey.evenHighlights) private var evenHighlights = false
-    @State private var image: UIImage?
-    @State private var ribbonDropped = false
+    private func endSelection() {
+        animated { selection = nil }
+    }
 
-    var body: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize { row } else { tile }
-        }
-        .contentShape(Rectangle())
-        .task(id: "\(page.id)-\(page.inkHash ?? "")-\(page.appearanceKey)-\(night)-\(evenHighlights)") {
-            image = await document.thumbnail(for: page, night: night)
+    private func picked() -> [UUID] { selection?.ordered(in: pageIDs) ?? [] }
+
+    /// The pages stay selected where they land, so they can be moved again.
+    private func movePicked(toSlot slot: Int, saying announcement: String) {
+        let ids = picked()
+        guard !ids.isEmpty else { return }
+        animated { document.movePages(ids, toSlot: slot) }
+        landings += 1
+        AccessibilityNotification.Announcement(announcement).post()
+    }
+
+    private func duplicatePicked() {
+        let ids = picked()
+        guard !ids.isEmpty, !duplicating else { return }
+        duplicating = true
+        Task {
+            await document.duplicatePages(ids)
+            duplicating = false
+            endSelection()
         }
     }
 
-    private var tile: some View {
-        VStack(spacing: Space.x2) {
-            thumbnail
-            VStack(spacing: 0) {
-                Text(index + 1, format: .number)
-                    .font(.caption.weight(isCurrent ? .bold : .regular).monospacedDigit())
-                    .foregroundStyle(isCurrent ? Color.ink : Color.textSecondary)
-                if isCurrent { Text("Current").metaStyle(.caption) }
-                if page.isBoard { Text("Whiteboard").metaStyle(.caption) }
-            }
-        }
+    private func deletePicked() {
+        let ids = picked()
+        guard !ids.isEmpty else { return }
+        document.removePages(ids, actionName: ids.count == 1 ? String(localized: "Delete Page") : String(localized: "Delete Pages"))
+        endSelection()
     }
 
-    private var row: some View {
-        HStack(spacing: Space.x4) {
-            thumbnail.frame(width: 80)
-            VStack(alignment: .leading, spacing: Space.x1) {
-                Text("Page \(index + 1) of \(document.pages.count)")
-                    .font(.headline.weight(isCurrent ? .bold : .semibold))
-                    .foregroundStyle(Color.ink)
-                if isCurrent { Text("Current").metaStyle(.subheadline) }
-                Text(paperName).font(.subheadline).foregroundStyle(Color.textSecondary)
-                if !page.tags.isEmpty { Text(Tags.line(page.tags)).font(.subheadline).foregroundStyle(Color.textSecondary) }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(Space.x3)
-        .background(Color.surface, in: RoundedRectangle.plate)
+    private var deleteTitle: Text {
+        let count = selection?.count ?? 0
+        if count == 1 { return Text("Delete this page?") }
+        return everyPageSelected ? Text("Delete all \(count) pages?") : Text("Delete \(count) pages?")
     }
 
-    private var thumbnail: some View {
-        Group {
-            if let image {
-                Image(uiImage: image).resizable()
-            } else {
-                Rectangle().fill(Color(uiColor: page.paperShown(night: night)))
-            }
-        }
-        .aspectRatio(page.shownSize.width / max(page.shownSize.height, 1), contentMode: .fit)
-        .overlay { Rectangle().strokeBorder(Color.hairline, lineWidth: 1) }
-        .overlay { if isCurrent { StitchedSelection() } }
-        .overlay(alignment: .topTrailing) { if isCurrent { ribbon } }
-        .overlay(alignment: .topLeading) { if page.bookmark != nil { bookmarkFlag } }
-        .overlay(alignment: .bottomLeading) { if !page.tags.isEmpty { TagMark().padding(6) } }
-        .padding(4)
-    }
-
-    private var ribbon: some View {
-        let cloth = document.manifest.cover.cloth
-        return RibbonShape()
-            .fill(cloth.color)
-            .overlay { RibbonShape().stroke(Color.labelCream, lineWidth: contrast == .increased ? 1.5 : 0) }
-            .shadow(color: .black.opacity(0.2), radius: 0.5, y: 0.5)
-            .frame(width: 12, height: 30)
-            .padding(.trailing, 10)
-            .offset(y: ribbonDropped || reduceMotion ? -4 : -22)
-            .opacity(ribbonDropped || reduceMotion ? 1 : 0)
-            .onAppear { withAnimation(Motion.ribbon.delay(0.2)) { ribbonDropped = true } }
-    }
-
-    private var bookmarkFlag: some View {
-        RibbonShape()
-            .fill(Color.mustard)
-            .overlay { RibbonShape().stroke(Color.onMustard.opacity(contrast == .increased ? 0.8 : 0.25), lineWidth: 1) }
-            .frame(width: 12, height: 24)
-            .padding(.leading, 10)
-            .offset(y: -4)
-            .accessibilityHidden(true)
-    }
-
-    private var paperName: String {
-        switch page.background {
-        case .template where page.isBoard: String(localized: "Whiteboard, \(page.paperColor.displayName)")
-        case .template: "\(page.template?.displayName ?? PaperTemplate.blank.displayName), \(page.paperColor.displayName)"
-        case .pdf: String(localized: "PDF page")
-        case .image: String(localized: "Photo")
-        case .unknown: String(localized: "Page")
-        }
-    }
-}
-
-extension NotebookDocument {
-    /// "1 page", "12 pages".
-    var pageCountText: String {
-        String(localized: "\(pages.count) pages")
-    }
-
-    /// Thumbnail reflecting unsaved ink when the page is in memory, otherwise the cached saved one.
-    func thumbnail(for page: NotebookPage, night: Bool = false) async -> UIImage? {
-        if hasUnsavedInk(page.id), let ink = loadedInk(page.id) {
-            let assets = package.assetsDirectory
-            return await Task.detached(priority: .utility) { PageThumbnailer.render(page: page, ink: ink, assets: assets, night: night) }.value
-        }
-        return await PageThumbnailer.thumbnail(package: package, page: page, night: night)
+    private var deleteMessage: Text {
+        everyPageSelected ? Text("The notebook will keep one blank page. You can undo this.") : Text("You can undo this.")
     }
 }

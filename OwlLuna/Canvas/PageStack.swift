@@ -2076,8 +2076,16 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         return changed
     }
 
+    /// What takes a deleted page's place: the nearest page after it that stays, else the nearest before it.
+    private func survivor(replacing id: UUID, in updated: [NotebookPage]) -> UUID? {
+        let kept = Set(updated.map(\.id))
+        guard !kept.contains(id), let old = index(of: id) else { return nil }
+        return pages[(old + 1)...].first { kept.contains($0.id) }?.id ?? pages[..<old].last { kept.contains($0.id) }?.id ?? updated.first?.id
+    }
+
     private func relayout(_ updated: [NotebookPage], changed: Set<UUID>) {
         let anchorID = pages.indices.contains(currentPage) ? pages[currentPage].id : nil
+        let successorID = anchorID.flatMap { survivor(replacing: $0, in: updated) }
         let anchorOffset = anchorID.flatMap { id in index(of: id).map { scrollView.contentOffset.y - layout.frames[$0].minY * effectiveScale } }
         let pendingID = pendingPage.flatMap { pages.indices.contains($0) ? pages[$0].id : nil }
         let wasSolo = layout.solo
@@ -2089,10 +2097,10 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             arrange(solo: nil)
             bake(zoom: stackZoom)
             if pages.isEmpty { return updateWindow(force: true) }
-            return session.go(to: min(wasSolo, pages.count - 1), animated: false)
+            return session.go(to: successorID.flatMap(index(of:)) ?? min(wasSolo, pages.count - 1), animated: false)
         }
         // The page shown on its own that was deleted gives way to the one that takes its place.
-        if let wasSingle = layout.single, singleID.flatMap(index(of:)) == nil, !pages.isEmpty { singleID = pages[min(wasSingle, pages.count - 1)].id }
+        if let wasSingle = layout.single, singleID.flatMap(index(of:)) == nil, !pages.isEmpty { singleID = successorID ?? pages[min(wasSingle, pages.count - 1)].id }
         rebuildLayout()
         for id in changed where slots[id] != nil { removeSlot(id) }
         for (id, slot) in slots {
@@ -2117,6 +2125,13 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         updateInsets()
         updateWindow(force: true)
         if !inkSelection.isEmpty { setInkSelection(inkSelection.filter { index(of: $0.key) != nil }, turn: inkTurn) }
+        if layout.single == nil, let target = successorID.flatMap(index(of:)) {
+            // Not scrollToPage, which opens a whiteboard: one that takes a deleted page's place stays a card.
+            pendingPage = nil
+            scrollView.setContentOffset(clamped(CGPoint(x: scrollView.contentOffset.x, y: pageTopOffset(target))), animated: false)
+            updateWindow()
+            session.pageDidChange(target)
+        }
         if let pendingPage { session.pageDidChange(pendingPage) }
     }
 
@@ -2302,6 +2317,11 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         isModalShowing = showing
         if showing { session.dish = nil }
         if !showing, textView == nil { anchor.becomeFirstResponder() }
+    }
+
+    func reclaimKeys() {
+        guard textView == nil, view.window?.firstResponderInside == nil else { return }
+        anchor.becomeFirstResponder()
     }
 
     func setDrawingPolicy(_ policy: PKCanvasViewDrawingPolicy) {

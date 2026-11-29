@@ -396,6 +396,70 @@ final class NotebookDocument {
         undoManager.setActionName(String(localized: "Move Page"))
     }
 
+    /// Moves several pages together, in their own order, into the gap at `slot` (see `PageOrder.moving`).
+    /// One undo step. False when the order would not change.
+    @discardableResult
+    func movePages(_ ids: [UUID], toSlot slot: Int) -> Bool {
+        guard !isReadOnly else { return false }
+        let order = manifest.pages.map(\.id), moving = Set(ids)
+        let moved = PageOrder.moving(moving, toSlot: slot, in: order)
+        guard moved != order else { return false }
+        let several = order.filter(moving.contains).count > 1
+        applyOrder(moved, actionName: several ? String(localized: "Move Pages") : String(localized: "Move Page"))
+        return true
+    }
+
+    /// Pages the order doesn't name stay, after the ones it does, as they were; names that aren't pages are skipped.
+    private func applyOrder(_ order: [UUID], actionName: String) {
+        let before = manifest.pages.map(\.id)
+        let known = Dictionary(manifest.pages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var named = Set<UUID>()
+        let pages = order.compactMap { named.insert($0).inserted ? known[$0] : nil } + manifest.pages.filter { !named.contains($0.id) }
+        guard pages.count == manifest.pages.count, pages.map(\.id) != before else { return }
+        manifest.pages = pages
+        structureChanged()
+        undoManager.registerUndo(withTarget: self) { $0.applyOrder(before, actionName: actionName) }
+        undoManager.setActionName(actionName)
+    }
+
+    /// Copies several pages and sets the copies down together after the last of them, in their order.
+    /// One undo step. Returns where the first copy went. A page deleted while the ink loads isn't copied.
+    @discardableResult
+    func duplicatePages(_ ids: [UUID]) async -> Int? {
+        guard !isReadOnly else { return nil }
+        let chosen = Set(ids)
+        var loaded: [UUID: PKDrawing] = [:]
+        for page in manifest.pages where chosen.contains(page.id) { loaded[page.id] = await ink(page.id) }
+        var copies: [NotebookPage] = [], inked: [UUID: PKDrawing] = [:], last: Int?
+        for (index, page) in manifest.pages.enumerated() where chosen.contains(page.id) {
+            guard let drawing = inks[page.id]?.drawing ?? loaded[page.id] else { continue }
+            var copy = page.duplicated()
+            copy.inkHash = nil
+            copies.append(copy)
+            if !drawing.strokes.isEmpty { inked[copy.id] = drawing }
+            last = index
+        }
+        guard let last else { return nil }
+        insertPages(copies, at: last + 1, ink: inked, actionName: copies.count > 1 ? String(localized: "Duplicate Pages") : String(localized: "Duplicate Page"))
+        return last + 1
+    }
+
+    /// Sets the tags of several pages as one undo step. Pages not named keep theirs.
+    func setTags(_ tags: [UUID: [String]], actionName: String = String(localized: "Tag Pages")) {
+        guard !isReadOnly else { return }
+        var before: [UUID: [String]] = [:]
+        for (pageID, names) in tags {
+            let names = Tags.merged(names)
+            guard let index = index(of: pageID), manifest.pages[index].tags != names else { continue }
+            before[pageID] = manifest.pages[index].tags
+            manifest.pages[index].tags = names
+        }
+        guard !before.isEmpty else { return }
+        structureChanged()
+        undoManager.registerUndo(withTarget: self) { $0.setTags(before, actionName: actionName) }
+        undoManager.setActionName(actionName)
+    }
+
     /// Returns where the copy went.
     @discardableResult
     func duplicatePage(at index: Int) async -> Int? {

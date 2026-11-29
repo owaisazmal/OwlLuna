@@ -45,7 +45,7 @@ The App Store version comes later. To build it yourself, see [Getting started](#
 - Fourteen paper templates (ruled, grid, dotted, Cornell, planners, music staff, storyboard and more), nine paper colours, and Letter, A4, A5 and widescreen pages.
 - Your own paper from a PDF page or a picture.
 - New notebook starters and Quick Note (⇧⌘N).
-- A page navigator for jumping, reordering, inserting, duplicating and deleting pages.
+- A page navigator for jumping, reordering, inserting, duplicating and deleting pages, one at a time or several selected together.
 - Bookmarks, and links to another page, another notebook or a web address.
 
 ### PDFs and pictures

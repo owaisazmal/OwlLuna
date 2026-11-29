@@ -228,6 +228,14 @@ Widget links (`owlluna://today`, `quicknote`, `continue`, `notebook/<id>`) and A
 
 `SpotlightIndexer` sends only notebooks that changed, going by a stamp file in the caches folder; if iPadOS clears that file, the whole Spotlight domain is rebuilt. `WidgetBridge` writes a `WidgetSnapshot` into the App Group container. UI-test libraries (`-storageRoot`) never reach either.
 
+## Selecting pages
+
+`PageNavigator` owns a `PageSelection?`, nil while nothing is being selected, and hands it to `PageGrid`, which ticks pages and drags them. The bars and the Move card are in `PageSelectionBar.swift` and `PageMoveCard.swift`. Pages that move together go through `NotebookDocument.movePages(_:toSlot:)`. A slot is a gap counted in the order before the move, and `PageOrder.moving` lifts the pages out and sets them down there in their own order. `movePages`, `duplicatePages`, `setTags` and `removePages` are one undo step each.
+
+A drag carries a `PageReference` whose `stack` lists every page lifted. A drag's preview is drawn once, so the tiles leave their thumbnails in `PageImages`, which holds them weakly. When the page on show is deleted, `PageStackController.relayout` shows the nearest page after it that stays, else the one before.
+
+The editor's `ResponderAnchor` stays first responder under a sheet, so SwiftUI shortcuts inside the sheet never fire. `PageSelectionKeys` takes first responder while selecting, for ⌘A, Delete, Escape and ⌘Z, and hands it back through `reclaimKeys()`. A Shift-click is read from the touch's `modifierFlags` by a recogniser on the window (`ShiftProbe`) that never takes a touch.
+
 ## Tags and smart shelves
 
 Notebook tags are `library.tags` in the manifest and page tags are `tags` on the page, both extra fields so older builds keep them. Page tags aren't part of `appearanceKey`, so tagging never re-renders a thumbnail. `Tags.key` folds case and accents, so two spellings are one tag. There is no table of tags: the sidebar counts them from the index's `tagsRaw` and `pageTagsRaw`.

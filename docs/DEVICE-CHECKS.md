@@ -528,6 +528,18 @@ Only checked in the simulator and in tests. Use a written notebook of ten pages,
 
 Expect: the Pencil and a resting palm never turn a page. A short drag springs back, and a long swipe or a flick turns one page. Zoomed in, the first pan stops at the side and only the next swipe from there turns. Find and the zoom window go to the page they need.
 
+## Selecting pages
+
+Only checked in the simulator and in tests. A Shift-click and Escape have never been tried with a real keyboard. Use a notebook of 30 pages or more.
+
+1. Open the page navigator, hold a page and tap Select. Tap a few more pages, then one of them again.
+2. Drag a selected page onto a page further on, holding near the foot of the grid until it scrolls.
+3. Move › To the Start, To the End, and After Page… with a number. Then Duplicate, Tags… and Delete, with one Undo after each.
+4. With a keyboard or on a Mac: Shift-click a page some way from the one ticked last, then ⌘A, Delete, ⌘Z and Escape.
+5. Repeat step 1 at the largest text size and on an iPhone.
+
+Expect: a tap ticks a page and never opens it. The selected pages travel as one stack with their count and land together, in their order, where the mustard rule shows. Move leaves them selected and the grid scrolls to them. Each action is one Undo, and deleting the page on show leaves the editor on the page that took its place. Shift-click ticks the whole run, and Escape stops selecting with the navigator still open. At large text every row has a box, and on an iPhone the foot bar shows symbols.
+
 ## Whiteboards
 
 A board has only been laid out at 5× in the simulator, never written on with a Pencil.
