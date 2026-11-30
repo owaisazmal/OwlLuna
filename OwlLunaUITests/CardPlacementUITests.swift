@@ -3,7 +3,8 @@ import XCTest
 /// New's card stands under New, however the library's bar has been made again since it was last opened.
 @MainActor
 final class CardPlacementUITests: XCTestCase {
-    override func setUpWithError() throws {
+    override func setUp() async throws {
+        try await super.setUp()
         continueAfterFailure = false
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "an iPhone's library has no bar that changes width")
     }

@@ -4,8 +4,9 @@
 
 import json
 import os
-import subprocess
 import sys
+
+from simctl import simctl
 
 DEVICES = {
     "ipad": ("iPad Pro 11-inch", lambda name: name.startswith("iPad Pro 11"), lambda name: name.startswith("iPad")),
@@ -13,10 +14,6 @@ DEVICES = {
     "iphone": ("iPhone 17", lambda name: name == "iPhone 17",
                lambda name: name.startswith("iPhone") and name != "iPhone Duo"),
 }
-
-
-def simctl(*arguments):
-    return subprocess.run(["xcrun", "simctl", *arguments], stdout=subprocess.PIPE, text=True, check=True).stdout
 
 
 def version(runtime):
@@ -34,7 +31,7 @@ def find(runtimes, devices, wanted):
 
 def main():
     label, model, stand_in = DEVICES[sys.argv[1]]
-    every = [runtime for runtime in json.loads(simctl("list", "runtimes", "available", "--json"))["runtimes"]
+    every = [runtime for runtime in json.loads(simctl("list", "runtimes", "available", "--json", capture=True).stdout)["runtimes"]
              if runtime["platform"] == "iOS"]
     names = ", ".join(runtime["identifier"] for runtime in every) or "none"
     # A version such as 18 or 18.6 keeps to the runtimes it names.
@@ -45,7 +42,7 @@ def main():
         print(f"::error::This runner has no {what} ({names}).", flush=True)
         return 1
     runtimes.sort(key=version, reverse=True)
-    devices = json.loads(simctl("list", "devices", "available", "--json"))["devices"]
+    devices = json.loads(simctl("list", "devices", "available", "--json", capture=True).stdout)["devices"]
 
     found = find(runtimes, devices, model) or find(runtimes, devices, stand_in)
     if not found:
@@ -56,7 +53,7 @@ def main():
         udid, name = existing[0]["udid"], existing[0]["name"]
     else:
         name = models[0]["name"]
-        udid = simctl("create", f"CI {name}", models[0]["identifier"], runtime["identifier"]).strip()
+        udid = simctl("create", f"CI {name}", models[0]["identifier"], runtime["identifier"], capture=True).stdout.strip()
 
     if not model(name):
         print(f"::notice title=Stand-in device::No runtime has an {label}, so this job uses {name}.", flush=True)
@@ -64,7 +61,7 @@ def main():
         print(f"::notice title=Older iOS runtime::iOS {runtimes[0]['version']} has no {label}, "
               f"so this job uses iOS {runtime['version']}.", flush=True)
     print(f"Booting {name} on {runtime['identifier']}", flush=True)
-    subprocess.run(["xcrun", "simctl", "boot", udid], check=True)
+    simctl("boot", udid)
     with open(os.environ["GITHUB_ENV"], "a") as env:
         print(f"SIMULATOR_UDID={udid}", file=env)
     return 0

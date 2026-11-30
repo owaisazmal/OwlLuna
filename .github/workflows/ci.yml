@@ -141,7 +141,7 @@ jobs:
 
       - name: Wait for the simulator
         id: ready
-        run: xcrun simctl bootstatus "$SIMULATOR_UDID"
+        run: python3 .github/scripts/simctl.py bootstatus "$SIMULATOR_UDID"
 
       # On a slow runner a different test misses a deadline each time, so a test fails the job only if it fails twice:
       # run-tests.py runs what failed once more in a fresh test runner, and the report lists it as a warning.
@@ -306,10 +306,10 @@ jobs:
           echo "XCTESTRUN=$(ls "$RUNNER_TEMP"/Products/*.xctestrun)" >> "$GITHUB_ENV"
 
       - name: Wait for the simulator
-        run: xcrun simctl bootstatus "$SIMULATOR_UDID"
+        run: python3 .github/scripts/simctl.py bootstatus "$SIMULATOR_UDID"
 
       - name: Set the appearance
-        run: xcrun simctl ui "$SIMULATOR_UDID" appearance ${{ matrix.appearance }}
+        run: python3 .github/scripts/simctl.py ui "$SIMULATOR_UDID" appearance ${{ matrix.appearance }}
 
       - name: UI tests
         env:

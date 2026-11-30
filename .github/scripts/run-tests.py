@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from simctl import simctl
+
 TEST_CASE = re.compile(r"Test Case '-\[(\w+)\.(\w+) (\w+)\]' (started|passed|failed|skipped)")
 # Past this many, something other than a slow runner is wrong, and the whole selection is run again.
 MOST = 40
@@ -43,10 +45,10 @@ def failed_tests(log):
 
 def reboot():
     udid = os.environ["SIMULATOR_UDID"]
-    subprocess.run(["xcrun", "simctl", "shutdown", udid])
-    subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], check=True)
+    simctl("shutdown", udid, check=False)
+    simctl("bootstatus", udid, "-b")
     if appearance := os.environ.get("APPEARANCE"):
-        subprocess.run(["xcrun", "simctl", "ui", udid, "appearance", appearance], check=True)
+        simctl("ui", udid, "appearance", appearance)
 
 
 def main():

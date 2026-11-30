@@ -3,7 +3,8 @@ import XCTest
 /// Taps of fingers on the pages run the actions chosen in Settings: two fingers undo and three redo until changed.
 @MainActor
 final class FingerTapUITests: XCTestCase {
-    override func setUpWithError() throws {
+    override func setUp() async throws {
+        try await super.setUp()
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
     }

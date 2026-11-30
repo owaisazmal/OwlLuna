@@ -4,7 +4,8 @@ import XCTest
 /// after the app has been left and come back to.
 @MainActor
 final class PointerHighlightUITests: XCTestCase {
-    override func setUpWithError() throws {
+    override func setUp() async throws {
+        try await super.setUp()
         continueAfterFailure = true
         try XCTSkipUnless(XCUIDevice.shared.supportsPointerInteraction, "no pointer on this device")
     }
