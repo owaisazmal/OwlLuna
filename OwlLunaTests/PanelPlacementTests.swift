@@ -107,7 +107,7 @@ final class PanelSpotTests: XCTestCase {
 @MainActor @Observable
 private final class Stand {
     var isOpen = false
-    var x: CGFloat = 300
+    var x: CGFloat = 40
     @ObservationIgnored weak var card: UIView?
 
     var cardFrame: CGRect? { card.flatMap { $0.window == nil ? nil : $0.convert($0.bounds, to: nil) } }
@@ -125,7 +125,7 @@ private struct CardReader: UIViewRepresentable {
     func updateUIView(_ view: UIView, context: Context) { stand.card = view }
 }
 
-/// A control 80 by 40 at (x, 200), whose card is 200 by 100.
+/// A control 80 by 40 at (x, 200), whose card is 200 by 100: near enough the left for the card to fit under it on a phone.
 private struct StandView: View {
     let stand: Stand
 
@@ -179,7 +179,7 @@ final class PanelPlacementTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(300))
         stand.isOpen = true
         let frame = await card(stand)
-        XCTAssertEqual(frame, under(300))
+        XCTAssertEqual(frame, under(40))
     }
 
     func testACardAskedForBeforeItsControlIsOnShowOpensUnderIt() async throws {
@@ -190,7 +190,7 @@ final class PanelPlacementTests: XCTestCase {
         window.rootViewController = host
         window.makeKeyAndVisible()
         let frame = await card(stand)
-        XCTAssertEqual(frame, under(300))
+        XCTAssertEqual(frame, under(40))
     }
 
     func testACardAskedForWhileItsControlIsInNoWindowWaitsForIt() async throws {
@@ -204,7 +204,7 @@ final class PanelPlacementTests: XCTestCase {
         XCTAssertNil(stand.cardFrame, "nothing to hang it from yet")
         (holder ?? window).addSubview(host.view)
         let frame = await card(stand)
-        XCTAssertEqual(frame, under(300), "under its control, not in the corner")
+        XCTAssertEqual(frame, under(40), "under its control, not in the corner")
     }
 
     func testAnOpenCardFollowsItsControl() async throws {
@@ -213,19 +213,19 @@ final class PanelPlacementTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(300))
         stand.isOpen = true
         let first = await card(stand)
-        XCTAssertEqual(first, under(300))
-        stand.x = 500
-        let moved = await card(stand, at: under(500).origin)
-        XCTAssertEqual(moved, under(500), "the card goes with its control")
+        XCTAssertEqual(first, under(40))
+        stand.x = 140
+        let moved = await card(stand, at: under(140).origin)
+        XCTAssertEqual(moved, under(140), "the card goes with its control")
     }
 
     func testACardOpenedAsItsControlMovesStandsWhereTheControlEndsUp() async throws {
         let stand = Stand()
         _ = try show(stand)
         try await Task.sleep(for: .milliseconds(300))
-        stand.x = 500
+        stand.x = 140
         stand.isOpen = true
-        let frame = await card(stand, at: under(500).origin)
-        XCTAssertEqual(frame, under(500), "not where the control was before this layout")
+        let frame = await card(stand, at: under(140).origin)
+        XCTAssertEqual(frame, under(140), "not where the control was before this layout")
     }
 }

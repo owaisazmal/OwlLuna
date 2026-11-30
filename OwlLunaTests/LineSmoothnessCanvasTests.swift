@@ -672,10 +672,11 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         open.controller.setZoom(3)
         await pause(0.6)
 
-        // The canvases of the first two pages, drawn at the top of their pages, go to the last two: the one above the screen shows the foot of its page.
+        // The first page's canvas, drawn on screen at the top of its page, goes to page 2 or 3 as the pool hands it out, above the screen at the foot of its page.
         open.controller.scrollToPage(4)
         await pause(0.8)
-        let canvas = try XCTUnwrap(open.controller.canvas(forPage: 3))
+        let canvas = open.canvas
+        XCTAssertTrue([2, 3].contains { open.controller.canvas(forPage: $0) === canvas })
         XCTAssertGreaterThan(canvas.frame.minY, 0)
         let left = tileLayers(in: canvas).filter { $0.contents == nil && !$0.convert($0.bounds, to: canvas.layer).intersects(canvas.bounds) }
         XCTAssertFalse(left.isEmpty, "PencilKit keeps the tiles of the window the canvas had, without a picture")
