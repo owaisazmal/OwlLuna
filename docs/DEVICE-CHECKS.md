@@ -188,6 +188,20 @@ Use a notebook with a ruled page, an imported PDF page and a Chalkboard page. Do
 
 Expect: the switch is off at first, stays as it was left, and only the highlighter's card shows it. With it on, lines from one highlighter show no crossing, a later colour covers an earlier one, and print under a highlight stays as dark as beside it. On Chalkboard and in Dark the highlights have the colours they have with the switch off. While a stroke is drawn, a crossing with an older highlight is darker and evens out when the tip lifts, with no blink, and no stroke is lost however fast they follow. What an eraser takes goes as it passes and stays gone when it lifts, and one Undo restores one rub. Turning the switch changes the page at once, without a flash and without the notebook counting as changed. The page list, the cover and every export match the page.
 
+## Line Smoothness
+
+The shapes and the timing were set on finger strokes made in the simulator. Nothing here has been tried with an Apple Pencil. Use a notebook with a ruled page and a whiteboard.
+
+1. Settings › Apple Pencil › Line Smoothness. Slide the knob to each stop, tap a stop, and write on the slip with the Pencil. With Draw With › Apple Pencil Only drag a finger down the slip, then with Pencil and Finger write with it. Slide the knob with writing on the slip, then tap Clear.
+2. At each stop write a line of your usual handwriting with the pen and with the fineliner, small and large: printed capitals (M, W, Z, V, E, N) and joined writing (e, l, o, a, n, u, 8). Then the fountain pen, the pencil and the highlighter.
+3. At Sharper and at Roundest write as fast as you can for a minute with your palm on the glass, dotting i's and crossing t's. Then tap Undo ten times and Redo ten times.
+4. With a stop other than Standard: rest half a second at the end of a line, circle a word and hold, scribble over a word with Scribble to Erase on, write along the ruler, write in the zoom window, write at 5×, and write on a whiteboard.
+5. Film step 3 at 240 fps, on a 120 Hz iPad if you have one.
+
+Expect: the knob settles on a stop and the readout names it. The writing on the slip changes with the knob, and under Apple Pencil Only a finger scrolls Settings across the slip. At Standard nothing changes at lift. At Sharper corners come out square and loops stay loops. At Rounder and Roundest corners are rounded, more at Roundest, and letters stay readable. A line changes once, just after the tip lifts, with no frame in which the stroke is missing, and the pencil and the highlighter never change. No stroke is lost however fast you write: count the strokes written against the page. One Undo takes one whole stroke and Redo brings back the reshaped one. In step 4 a held line straightens from what was drawn, the loop and the scribble work as at Standard, a ruled line stays straight, and the zoom window and the page show the same ink. Note which letters come out wrong at each stop, and whether the change at lift is too late or too early to look right.
+
+Tunable (`LineSmoothing.shape`, `LineSmoothing.Reach`, `CanvasRest`): Sharper takes a turn of 50° or more for a corner and moves no point more than 3 pt. Rounder and Roundest start rounding 5 and 8 pt from a corner. The canvas is given the reshaped stroke 30 ms after it lands, or 200 ms after the touches lift.
+
 ## Lasso
 
 The simulator has no Pencil, so only fingers have tried the lasso.

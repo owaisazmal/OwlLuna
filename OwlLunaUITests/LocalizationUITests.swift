@@ -49,7 +49,7 @@ final class LocalizationUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars[settings].waitForExistence(timeout: 10), "Settings is translated")
         sleep(1)
         attach(app, "\(tag)-settings")
-        app.swipeUp()
+        app.scrollSettings()
         sleep(1)
         attach(app, "\(tag)-settings-end")
     }

@@ -68,6 +68,14 @@ On iPadOS 27 PencilKit opens its own menu (Select All, Insert Space) when a fing
 
 PencilKit draws a pen's, fineliner's or fountain pen's nib 2 pt narrower all round than its point size, so `ShapeSnap.pointSize(for:)` sizes the points of a shape drawn from the tray to match a hand-drawn stroke. Those sizes were measured with a finger and need a Pencil check.
 
+## Line smoothness
+
+PencilKit has no smoothing of its own, so Settings › Line Smoothness (`LineSmoothness`) reshapes a pen, fineliner or fountain pen stroke after PencilKit hands it over. `LineSmoothing.reshaped` works on the control points, in points on the screen so it feels the same at any zoom. Sharper finds a corner the hand rounded, fits its two legs and puts the tip where they meet, given three times. Rounder and Roundest swap each corner for an arc and steady the line between corners with a narrow low-pass. Loops, cusps and both ends stay where they are. The path is replaced in place, so the stroke keeps its date, seed and id. Grainy inks and the highlighter are left, because PencilKit lays new grain for every rebuilt path.
+
+In the landing pass the page's canvas holds the reshaped stroke (`PageCanvasView.hold`) and its `ink` gives the document that stroke in place of the one drawn. So a stroke is still one undo step, and the drawn one is never saved, mirrored or recorded. The canvas itself goes on showing the stroke as drawn until `CanvasRest` says it can be given a drawing: 30 ms after the landing with no drawing touch on either of the page's canvases, or 200 ms after the touches lift. Measured in the simulator: a drawing given while a finger is down costs the stroke being drawn, and one given in the landing pass blinks the stroke that just landed about half the time. Anything else that puts a drawing on the canvas drops what is held. The catch-up also waits until PencilKit has drawn the stroke as it landed, and a tile lost after it is drawn again at the next rest, never from the render's callback.
+
+A stroke Draw and Hold straightens is judged as drawn and not reshaped. Strokes along the ruler, the strokes of Circle and Hold and Scribble to Erase, and writing that waits for Handwriting to Text are left as drawn. The slip in Settings (`SmoothnessTryPad`) keeps what is written on it as drawn and shows it at the stop chosen, by the same rule. All of this was set on finger strokes made in the simulator and needs a Pencil check.
+
 ## Pictures, stickers and bookmarks
 
 A page's `items` (back to front, in page points) and its `bookmark` are extra fields on the page in the manifest, so older builds keep them as unknown fields. An item of an unknown kind is kept and not drawn.

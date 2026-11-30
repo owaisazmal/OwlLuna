@@ -990,7 +990,7 @@ final class EditorModesUITests: XCTestCase {
         let backUp = app.buttons["settings.backup.create"]
         // Far enough up that the row a finished backup adds under it is on screen too.
         let foot = app.windows.firstMatch.frame.maxY - 160
-        for _ in 0..<6 where !backUp.exists || !backUp.isHittable || backUp.frame.maxY > foot { app.swipeUp() }
+        for _ in 0..<6 where !backUp.exists || !backUp.isHittable || backUp.frame.maxY > foot { app.scrollSettings() }
         XCTAssertTrue(backUp.waitForExistence(timeout: 5))
         attach(app, "settings-backup")
         backUp.tap()

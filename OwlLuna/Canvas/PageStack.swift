@@ -1127,22 +1127,55 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         if inkSelection[id] != nil { setInkSelection([:]) }
         let before = document.loadedInk(id)
         let rest = canvas === zoomCanvas ? nil : strokeHold.takeHold(for: canvasView.drawing.strokes.last)
+        let drawn = addedStroke(on: canvas, since: before)
         if pencilGesture(on: canvas, pageID: id, before: before, rest: rest) {
             // What a scribble left of handwriting that was waiting to be read still is.
             if !unreadWriting.isEmpty { readWritingAfterARest() }
             return
         }
+        // Writing that is to become type isn't straightened into shapes on the way, and is read as it was written.
+        let typing = noteWriting(on: canvas, pageID: id, before: before)
+        let snapped = typing || canvas === zoomCanvas ? nil : shape(of: drawn, on: canvas, rest: rest)
+        if !typing, snapped == nil { smooth(drawn, on: canvas) }
         document.canvasDidChangeInk(id, to: canvas.ink)
         mirrorInk(from: canvas, pageID: id)
-        // Writing that is to become type isn't straightened into shapes on the way.
-        let typing = noteWriting(on: canvas, pageID: id, before: before)
+        tidyAtRest(canvas)
         let straighten = { [weak self, weak canvas] in
-            guard let self, let canvas, canvas !== zoomCanvas, !typing else { return }
-            straightenLastStroke(on: canvas, pageID: id, before: before, rest: rest)
+            guard let self, let canvas, let drawn, let snapped else { return }
+            replaceLastStroke(drawn, with: snapped.stroke, on: canvas, pageID: id, actionName: String(localized: "Straighten Shape"),
+                              announcement: String(localized: "Straightened: \(snapped.shape.displayName)"))
         }
         let readingText = snapHighlighter(on: canvas, pageID: id, before: before, otherwise: straighten)
         if canvas === zoomCanvas { return zoomStrokeEnded(canvas, before: before) }
         if !readingText { straighten() }
+    }
+
+    // MARK: Line smoothness
+
+    /// The stroke that landed is held for the page as Line Smoothness reshapes it, while its canvas goes on showing it as drawn. One drawn along the ruler is left.
+    private func smooth(_ drawn: PKStroke?, on canvas: PageCanvasView) {
+        let level = LineSmoothness.current
+        guard level != .standard, let drawn, canvas.tool is PKInkingTool, !canvas.rulerIsOut, !document.isReadOnly,
+              let reshaped = LineSmoothing.reshaped(drawn, level, zoom: canvas.zoomScale) else { return }
+        canvas.hold(reshaped, for: drawn)
+    }
+
+    /// Once the page's canvases can be given a drawing, a moment after a landing or when the touches on them have lifted, they are given the strokes held reshaped, and one that lost a tile is drawn again.
+    private func tidyAtRest(_ canvas: PageCanvasView) {
+        guard canvas.isHolding || canvas.both.contains(where: \.awaitsRedraw) else { return }
+        canvas.canvasRest.whenAtRest { [weak self, weak canvas] in
+            guard let self, let canvas else { return }
+            guard !canvas.isInUse else { return tidyAtRest(canvas) }
+            if canvas.isHolding {
+                // Not before PencilKit has drawn the stroke as it landed; then each canvas given a drawing has its next render looked over for a lost tile.
+                guard canvas.isReadyToShowHeld() else { return tidyAtRest(canvas) }
+                applyingDrawing { for shown in canvas.showHeld() { shown.tileChecks = max(shown.tileChecks, 1) } }
+            }
+            for layer in canvas.both where layer.awaitsRedraw {
+                layer.awaitsRedraw = false
+                if layer.hasBlankInkTile { applyingDrawing { layer.redrawTiles() } }
+            }
+        }
     }
 
     // MARK: Handwriting to Text
@@ -1271,12 +1304,10 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         return strokes.last
     }
 
-    /// Draw and hold: a stroke that ended with the pen at rest is redrawn as the line, circle or figure it looks like.
-    private func straightenLastStroke(on canvas: PageCanvasView, pageID: UUID, before: PKDrawing?, rest: TimeInterval?) {
-        guard let rest, rest >= ShapeSnap.holdDuration, ShapeSnap.isEnabled, canvas.tool is PKInkingTool, !canvas.rulerIsOut,
-              let drawn = addedStroke(on: canvas, since: before), let snapped = ShapeSnap.snapped(drawn) else { return }
-        replaceLastStroke(drawn, with: snapped.stroke, on: canvas, pageID: pageID, actionName: String(localized: "Straighten Shape"),
-                          announcement: String(localized: "Straightened: \(snapped.shape.displayName)"))
+    /// Draw and hold: the line, circle or figure a stroke that ended with the pen at rest looks like, judged as it was drawn.
+    private func shape(of drawn: PKStroke?, on canvas: PageCanvasView, rest: TimeInterval?) -> (stroke: PKStroke, shape: SnappedShape)? {
+        guard let rest, rest >= ShapeSnap.holdDuration, ShapeSnap.isEnabled, canvas.tool is PKInkingTool, !canvas.rulerIsOut, let drawn else { return nil }
+        return ShapeSnap.snapped(drawn)
     }
 
     /// A highlighter stroke drawn along a line of a PDF page's own text is laid over that line: straight, and as tall
@@ -1369,15 +1400,16 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         if inkTrial?.rendering.remove(ObjectIdentifier(drawn)) != nil { DispatchQueue.main.async { [weak self] in self?.showTriedInk() } }
         if drawn.tileChecks > 0 {
             drawn.tileChecks -= 1
-            if drawn.hasBlankInkTile { redrawTiles(of: drawn) } else { drawn.tileChecks = 0 }
+            if drawn.hasBlankInkTile { redrawTilesAtRest(of: drawn) } else { drawn.tileChecks = 0 }
         }
         guard !firstInkReported, canvas.pageID == firstInkPage, canvas.isLoaded, !drawn.drawing.strokes.isEmpty else { return }
         reportFirstInk()
     }
 
-    private func redrawTiles(of canvas: PageCanvasView) {
-        guard !canvas.owner.isInUse else { return }
-        applyingDrawing { canvas.redrawTiles() }
+    /// A lost tile is drawn again once the page is at rest: that gives the canvas two drawings, and with a touch down the first would cost the stroke being drawn.
+    private func redrawTilesAtRest(of drawn: PageCanvasView) {
+        drawn.awaitsRedraw = true
+        tidyAtRest(drawn.owner)
     }
 
     private func reportFirstInk() {

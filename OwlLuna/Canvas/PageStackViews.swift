@@ -10,6 +10,8 @@ final class PageCanvasView: PKCanvasView {
     var strokeCount: Int?
     /// Renders still to be looked over for a lost tile after ink was put on from the page's side.
     var tileChecks = 0
+    /// A render found a tile of this canvas blank where ink runs, and it waits to be drawn again when the page is at rest.
+    var awaitsRedraw = false
     private let holdGuard = LoneFingerHoldGuard()
     /// How many of PencilKit's handwriting holds wait for the guard, for tests.
     private(set) var guardedHolds = 0
@@ -46,6 +48,11 @@ final class PageCanvasView: PKCanvasView {
     /// The veil's shape for those patches at the ground's scale, kept from one stroke to the next.
     private var seen: (scale: CGFloat, path: CGMutablePath)?
     private let trail = TouchTrail()
+    /// Strokes the page already holds reshaped while the canvas goes on showing them as drawn: by when each was drawn, with how many points.
+    private var held: [Date: (points: Int, reshaped: PKStroke)] = [:]
+    private var atRest: CanvasRest?
+    /// How many rests the held strokes have waited for PencilKit to draw the ink as it landed.
+    private var heldWaits = 0
 
     /// Where a page's ink lies: the highlighter's under and the rest over, or all of it on one of the two canvases.
     private enum InkLay { case apart, under, over }
@@ -87,6 +94,7 @@ final class PageCanvasView: PKCanvasView {
         under.drawingGestureRecognizer.addTarget(self, action: #selector(groundTouched))
         under.addGestureRecognizer(trail)
         ground = under
+        _ = canvasRest
         tint(under)
         if let superview { superview.insertSubview(under, belowSubview: self) }
     }
@@ -163,7 +171,7 @@ final class PageCanvasView: PKCanvasView {
     /// All the page's ink, from both canvases, in the order the page keeps it.
     var ink: PKDrawing {
         get {
-            guard let ground else { return drawing }
+            guard let ground else { return withHeld(drawing) }
             if let whole { return whole }
             var merged = lay == .under ? UnseenInk.shown(ground.drawing) : drawing
             let under = lay == .apart ? UnseenInk.shown(ground.drawing).strokes : []
@@ -183,15 +191,94 @@ final class PageCanvasView: PKCanvasView {
                 merged = over.isEmpty ? UnseenInk.shown(ground.drawing) : PKDrawing(strokes: strokes + over[o...] + under[u...])
             }
             marks = merged.strokes.map { $0.ink.inkType == .marker }
+            merged = withHeld(merged)
             whole = merged
             return merged
         }
         set { put(newValue, handingOver: false) }
     }
 
+    // MARK: Strokes held reshaped
+
+    /// Tells when this page's two canvases can be given a drawing. A touch on either counts if it could draw: with Pencil-only drawing a finger scrolls and a palm rests.
+    var canvasRest: CanvasRest {
+        let rest = atRest ?? CanvasRest()
+        atRest = rest
+        for canvas in both { rest.watch(canvas) { [weak self] touch in self?.drawingPolicy != .pencilOnly || touch.type == .pencil } }
+        return rest
+    }
+
+    /// Whether the canvas still shows as drawn a stroke the page holds reshaped.
+    var isHolding: Bool { !held.isEmpty }
+
+    /// The page holds `reshaped` in place of `drawn`, which the canvas goes on showing until `showHeld`.
+    func hold(_ reshaped: PKStroke, for drawn: PKStroke) {
+        held[drawn.path.creationDate] = (drawn.path.count, reshaped)
+        whole = nil
+    }
+
+    /// The reshaped stroke the page holds in place of one on a canvas, if that one is still whole as it was drawn.
+    private func reshaped(for stroke: PKStroke) -> PKStroke? {
+        guard let waiting = held[stroke.path.creationDate], stroke.mask == nil, stroke.path.count == waiting.points,
+              stroke.transform == waiting.reshaped.transform else { return nil }
+        return waiting.reshaped
+    }
+
+    /// `laid` as the page holds it, with each stroke that is held reshaped in place of the one drawn. One no canvas has whole any more is forgotten.
+    private func withHeld(_ laid: PKDrawing) -> PKDrawing {
+        guard !held.isEmpty else { return laid }
+        var found: Set<Date> = []
+        let strokes = laid.strokes.map { stroke -> PKStroke in
+            guard let reshaped = reshaped(for: stroke) else { return stroke }
+            found.insert(stroke.path.creationDate)
+            return reshaped
+        }
+        if found.count != held.count { held = held.filter { found.contains($0.key) } }
+        return found.isEmpty ? laid : PKDrawing(strokes: strokes)
+    }
+
+    /// Whether the canvases can be given the strokes held reshaped: PencilKit has drawn every tile ink runs through, or has had twenty rests to. Given a drawing before it has drawn a stroke that just landed, a canvas shows nothing of that stroke for a moment.
+    func isReadyToShowHeld() -> Bool {
+        guard heldWaits < 20, both.contains(where: \.hasBlankInkTile) else { return true }
+        heldWaits += 1
+        return false
+    }
+
+    /// Gives the canvases the reshaped strokes in place of the ones drawn, and returns those it gave a drawing: only a canvas that has one, and its own drawing with those strokes changed.
+    @discardableResult
+    func showHeld() -> [PageCanvasView] {
+        guard !held.isEmpty else { return [] }
+        heldWaits = 0
+        var shown: [PageCanvasView] = []
+        isLaying = true
+        for canvas in both {
+            var drawing = canvas.drawing
+            let strokes = drawing.strokes
+            guard strokes.contains(where: { reshaped(for: $0) != nil }) else { continue }
+            drawing.strokes = strokes.map { reshaped(for: $0).map(Self.redrawn) ?? $0 }
+            canvas.drawing = drawing
+            shown.append(canvas)
+        }
+        isLaying = false
+        held.removeAll()
+        whole = nil
+        return shown
+    }
+
+    /// From iOS 27 PencilKit is known to draw again a stroke it knows once its path has changed. Before, the canvas is given a new stroke to be sure.
+    private static func redrawn(_ stroke: PKStroke) -> PKStroke {
+        if #available(iOS 27.0, *) { return stroke }
+        return PKStroke(ink: stroke.ink, path: stroke.path, transform: stroke.transform, mask: stroke.mask, randomSeed: stroke.randomSeed)
+    }
+
     /// Ink a tool change moves from one canvas to the other is taken off the first only once the second has drawn
     /// it, so it never blinks.
     private func put(_ ink: PKDrawing, handingOver: Bool) {
+        held.removeAll()
+        heldWaits = 0
+        // Nothing waits to be shown any more, but a canvas that lost a tile still waits for its rest; an emptied one has nothing to draw again.
+        if ink.strokes.isEmpty { for canvas in both { canvas.awaitsRedraw = false } }
+        if !both.contains(where: \.awaitsRedraw) { atRest?.cancel() }
         guard let ground else { return drawing = ink }
         let strokes = ink.strokes
         marks = strokes.map { $0.ink.inkType == .marker }
@@ -475,10 +562,10 @@ final class PageCanvasView: PKCanvasView {
         owner.isLaying = false
     }
 
-    /// Whether a tile PencilKit has drawn is empty where a stroke runs through it. When memory runs short PencilKit
-    /// can lose a tile's render and leave it blank until the strokes change.
+    /// Whether a tile in the canvas's window is empty where a stroke runs through it: PencilKit can lose a tile's render when memory runs short and leave it blank until the strokes change. Tiles left outside the window keep no picture and don't count.
     var hasBlankInkTile: Bool {
-        let blank = tileLayers(in: self).filter { $0.contents == nil && !$0.isHidden }.map { $0.convert($0.bounds, to: layer) }
+        let shown = bounds
+        let blank = tileLayers(in: self).filter { $0.contents == nil && !$0.isHidden }.map { $0.convert($0.bounds, to: layer).intersection(shown) }.filter { !$0.isEmpty }
         let scale = zoomScale, ink = drawing
         guard !blank.isEmpty, blank.contains(where: { $0.intersects(ink.bounds.scaled(by: scale)) }) else { return false }
         for stroke in ink.strokes where !UnseenInk.isUnseen(stroke) {

@@ -22,7 +22,7 @@ final class PencilGestureUITests: XCTestCase {
         if !settings.isHittable { app.buttons["ToggleSidebar"].firstMatch.tap() }
         settings.tap()
         let scribble = app.switches["settings.pencil.scribble"]
-        for _ in 0..<6 where !scribble.exists || !scribble.isHittable { app.swipeUp() }
+        for _ in 0..<6 where !scribble.exists || !scribble.isHittable { app.scrollSettings() }
         XCTAssertTrue(scribble.waitForExistence(timeout: 5))
         XCTAssertEqual(scribble.value as? String, "0", "scribble erasing starts off")
         scribble.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()

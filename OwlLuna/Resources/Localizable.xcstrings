@@ -7024,6 +7024,28 @@
         }
       }
     },
+    "A pen or fineliner line takes its shape as you lift. The fountain pen only gets sharper, and ink already on the page stays as it is." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Linie mit Stift oder Fineliner nimmt ihre Form beim Abheben an. Der Füllfederhalter wird nur kantiger, und Tinte, die schon auf der Seite ist, bleibt, wie sie ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una línea de bolígrafo o rotulador fino toma su forma al levantar la punta. La pluma estilográfica solo se vuelve más angulosa, y la tinta que ya está en la página se queda como está."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un trait de stylo ou de feutre fin prend sa forme quand vous levez la pointe. Le stylo-plume devient seulement plus anguleux, et l’encre déjà sur la page reste telle quelle."
+          }
+        }
+      }
+    },
     "A quiet month" : {
       "localizations" : {
         "de" : {
@@ -10540,6 +10562,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entourer pour sélectionner"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leeren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer"
           }
         }
       }
@@ -19299,6 +19343,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ligne"
+          }
+        }
+      }
+    },
+    "Line Smoothness" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linienglättung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suavizado del trazo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lissage du trait"
           }
         }
       }
@@ -30015,6 +30081,50 @@
         }
       }
     },
+    "Rounder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más redondo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus rond"
+          }
+        }
+      }
+    },
+    "Roundest" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am rundesten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El más redondo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le plus rond"
+          }
+        }
+      }
+    },
     "Ruler" : {
       "localizations" : {
         "de" : {
@@ -30225,6 +30335,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comme le Mac"
+          }
+        }
+      }
+    },
+    "Sample" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exemple"
           }
         }
       }
@@ -31215,6 +31347,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Partager la transcription…"
+          }
+        }
+      }
+    },
+    "Sharper" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kantiger"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más anguloso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus anguleux"
           }
         }
       }
@@ -32426,6 +32580,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Presser"
+          }
+        }
+      }
+    },
+    "Standard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estándar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
           }
         }
       }
@@ -41690,6 +41866,28 @@
         }
       }
     },
+    "Write here to try it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreib hier, um es auszuprobieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe aquí para probarlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrivez ici pour essayer"
+          }
+        }
+      }
+    },
     "Write in any direction. Drag with two fingers to move, and pinch to zoom." : {
       "localizations" : {
         "de" : {
@@ -41818,6 +42016,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rédaction de questions à partir de vos notes…"
+          }
+        }
+      }
+    },
+    "Writing Slip" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreibzettel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoja de prueba"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feuillet d’essai"
           }
         }
       }

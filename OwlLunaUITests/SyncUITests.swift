@@ -29,7 +29,7 @@ final class SyncUITests: XCTestCase {
         XCTAssertTrue(first.buttons["notebook.Physics II 3"].waitForExistence(timeout: 30))
         openSettings(first)
         let status = first.staticTexts["settings.sync.status"]
-        for _ in 0..<6 where !status.exists { first.swipeUp() }
+        for _ in 0..<6 where !status.exists { first.scrollSettings() }
         XCTAssertTrue(status.waitForExistence(timeout: 30), "the first sync finishes")
         attach(first, "sync-settings")
         first.terminate()
@@ -44,7 +44,7 @@ final class SyncUITests: XCTestCase {
         attach(second, "sync-arrived")
         openSettings(second)
         let received = second.staticTexts["settings.sync.status"]
-        for _ in 0..<6 where !received.exists { second.swipeUp() }
+        for _ in 0..<6 where !received.exists { second.scrollSettings() }
         XCTAssertTrue(received.waitForExistence(timeout: 30), "the sync finished without an error")
         // By now a later sync may have replaced "3 notebooks received", but none may have had anything else to report.
         for word in ["sent", "waiting", "conflicted", "deletion"] {
@@ -59,7 +59,7 @@ final class SyncUITests: XCTestCase {
         XCTAssertTrue(app.buttons["notebook.Physics II 3"].waitForExistence(timeout: 30))
         openSettings(app)
         let toggle = app.switches["settings.sync.toggle"]
-        for _ in 0..<6 where !toggle.exists { app.swipeUp() }
+        for _ in 0..<6 where !toggle.exists { app.scrollSettings() }
         XCTAssertTrue(toggle.waitForExistence(timeout: 10))
         XCTAssertTrue(toggle.isEnabled, "the switch can be set before iCloud is there")
         XCTAssertTrue(app.staticTexts["settings.sync.unavailable"].waitForExistence(timeout: 5), "and the row beneath says why nothing syncs yet")
@@ -74,7 +74,7 @@ final class SyncUITests: XCTestCase {
         XCTAssertTrue(first.buttons["notebook.Physics II 3"].waitForExistence(timeout: 30))
         openSettings(first)
         let status = first.staticTexts["settings.sync.status"]
-        for _ in 0..<6 where !status.exists { first.swipeUp() }
+        for _ in 0..<6 where !status.exists { first.scrollSettings() }
         XCTAssertTrue(status.waitForExistence(timeout: 30), "the first account's sync finishes")
         first.terminate()
 
@@ -97,7 +97,7 @@ final class SyncUITests: XCTestCase {
         XCTAssertTrue(allow.waitForNonExistence(timeout: 10))
         openSettings(second)
         let sent = second.staticTexts["settings.sync.status"]
-        for _ in 0..<6 where !sent.exists { second.swipeUp() }
+        for _ in 0..<6 where !sent.exists { second.scrollSettings() }
         XCTAssertTrue(sent.waitForExistence(timeout: 30), "the sync with the second account finished without an error")
         attach(second, "sync-account-allowed")
         second.terminate()

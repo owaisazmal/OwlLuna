@@ -111,6 +111,7 @@ enum SettingsKey {
     static let onThisDayHiddenDay = "onThisDayHiddenDay"
     static let keepsWritingHistory = "keepsWritingHistory"
     static let snapsShapes = "snapsShapes"
+    static let lineSmoothness = "lineSmoothness"
     static let scribbleErases = "scribbleErases"
     static let circleSelects = "circleSelects"
     static let pencilDoubleTap = "pencilDoubleTap"

@@ -68,7 +68,7 @@ final class FingerTapUITests: XCTestCase {
         settings.tap()
         let doubleTap = app.buttons["settings.fingers.doubleTap"], two = app.buttons["settings.fingers.twoFingerTap"]
         let three = app.buttons["settings.fingers.threeFingerTap"]
-        for _ in 0..<8 where !three.exists || !three.isHittable { app.swipeUp() }
+        for _ in 0..<8 where !three.exists || !three.isHittable { app.scrollSettings() }
         XCTAssertTrue(three.waitForExistence(timeout: 5))
         XCTAssertEqual(doubleTap.value as? String, "Off")
         XCTAssertEqual(two.value as? String, "Undo")

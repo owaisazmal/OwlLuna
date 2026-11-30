@@ -64,7 +64,7 @@ final class TallySlipUITests: XCTestCase {
         if !settings.isHittable { app.buttons["ToggleSidebar"].firstMatch.tap() }
         settings.tap()
         let keeps = app.switches["Keep Writing History"]
-        for _ in 0..<8 where !keeps.exists || !keeps.isHittable { app.swipeUp() }
+        for _ in 0..<8 where !keeps.exists || !keeps.isHittable { app.scrollSettings() }
         XCTAssertTrue(keeps.waitForExistence(timeout: 5))
         XCTAssertEqual(keeps.value as? String, "1")
         keeps.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()

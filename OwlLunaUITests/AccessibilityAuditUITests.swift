@@ -122,11 +122,12 @@ final class AccessibilityAuditUITests: XCTestCase {
 
         /// Audits a sheet at the top, then again scrolled to the end, so text below the fold is checked while it's on screen.
         func checkSheet(_ screen: String, scrolling container: XCUIElement, formText: [String] = [], popover: Bool = false,
-                        cutBy list: XCUIElement? = nil) throws {
+                        cutBy list: XCUIElement? = nil, scroll: (() -> Void)? = nil) throws {
             try check(screen, modal: true, formText: formText, popover: popover, cutBy: list)
             guard container.exists else { return }
-            container.swipeUp(velocity: .fast)
-            container.swipeUp(velocity: .fast)
+            for _ in 0..<2 {
+                if let scroll { scroll() } else { container.swipeUp(velocity: .fast) }
+            }
             sleep(3)
             try check("\(screen) (end)", modal: true, scrolled: true, formText: formText, popover: popover, cutBy: list)
         }
@@ -238,7 +239,8 @@ final class AccessibilityAuditUITests: XCTestCase {
                                   "Stop Using Daily Journal", "About", "Sync with iCloud", "iCloud isn't available", "Sync Now",
                                   "Back Up Library", "Restore from a Backup", "Straighten Shapes", "Print Today's Events",
                                   "Find Notebooks in Spotlight", "Notebooks can be found", "Touch and hold a notebook", "A backup is one file",
-                                  "Report a Problem or Request a Feature", "OwlLuna is free and open source"])
+                                  "Report a Problem or Request a Feature", "OwlLuna is free and open source"],
+                       scroll: { app.scrollSettings() })
         app.buttons["Done"].firstMatch.tap()
 
         guard openNotebookMenu(textbook, item: "Change Cover…") else { return }

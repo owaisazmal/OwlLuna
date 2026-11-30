@@ -18,6 +18,14 @@ extension XCUIApplication {
         return field
     }
 
+    /// Scrolls Settings on with a flick at its edge. A swipe from the middle can start on the Line Smoothness slip, where a finger that draws writes and the page stays put.
+    func scrollSettings() {
+        let page = scrollViews.containing(.any, identifier: "settings.pencil.smoothness").firstMatch
+        guard page.exists else { return swipeUp() }
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.75))
+            .press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.25)), withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
     /// Opens the editor's More menu and taps `row`, opening the card that holds it first.
     func chooseFromMore(_ row: String, in card: String) {
         buttons["More"].firstMatch.tap()
