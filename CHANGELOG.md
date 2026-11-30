@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.0-build.8] - 2026-11-29
+
 ### Added
 
 - A PDF shared to OwlLuna, opened from Files or dropped on its icon can go into a notebook you already have. A card asks where it goes: New Notebook comes first and does what it always did, then the four notebooks you opened last, and Another Notebook… lists the rest with a search. The pages go after the notebook's last page, several PDFs in the order they came, and Open on the slip goes to the first of them. Tap away from the card and nothing is imported. With no notebook yet the PDF becomes one without asking. A PDF dropped on a shelf, and Import PDF, are as before.
@@ -280,7 +282,8 @@ The first build for TestFlight testers. No accounts, no ads and no tracking.
 
 - The app is now called OwlLuna. Notebooks and backups from before the rename still open.
 
-[Unreleased]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.7...HEAD
+[Unreleased]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.8...HEAD
+[1.0.0-build.8]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.7...v1.0.0-build.8
 [1.0.0-build.7]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.6...v1.0.0-build.7
 [1.0.0-build.6]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.5...v1.0.0-build.6
 [1.0.0-build.5]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.4...v1.0.0-build.5
