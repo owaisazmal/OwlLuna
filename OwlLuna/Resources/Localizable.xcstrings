@@ -7200,6 +7200,28 @@
         }
       }
     },
+    "Across the Top" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oben in der Reihe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la fila de arriba"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans la rangée du haut"
+          }
+        }
+      }
+    },
     "Actual Size" : {
       "localizations" : {
         "de" : {
@@ -8502,6 +8524,28 @@
         }
       }
     },
+    "Also in More" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ebenfalls in „Mehr“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También en Más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aussi dans Plus"
+          }
+        }
+      }
+    },
     "Another Notebook" : {
       "localizations" : {
         "de" : {
@@ -9218,6 +9262,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sauvegarde"
+          }
+        }
+      }
+    },
+    "Beside the title, over the page. Shows every page. Touch and hold it to go to a page by its number." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neben dem Titel, über der Seite. Zeigt alle Seiten. Halte sie gedrückt, um über die Seitenzahl zu einer Seite zu gehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Junto al título, sobre la página. Muestra todas las páginas. Mantenlo pulsado para ir a una página por su número."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À côté du titre, au-dessus de la page. Affiche toutes les pages. Touchez-le longuement pour aller à une page par son numéro."
           }
         }
       }
@@ -10452,6 +10518,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisir le papier…"
+          }
+        }
+      }
+    },
+    "Choose Shapes in Tools, then a line, arrow, circle, rectangle or triangle from the strip beside the column, and drag it out on the page." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle „Formen“ in „Werkzeuge“, dann eine Linie, einen Pfeil, einen Kreis, ein Rechteck oder ein Dreieck im Streifen neben der Spalte, und zieh die Form auf der Seite auf."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige Figuras en Herramientas; luego una línea, una flecha, un círculo, un rectángulo o un triángulo en la franja junto a la columna, y arrástrala en la página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez Formes dans Outils, puis une ligne, une flèche, un cercle, un rectangle ou un triangle dans la bande à côté de la colonne, et faites-la glisser sur la page."
+          }
+        }
+      }
+    },
+    "Choose Shapes in Tools, then a line, arrow, circle, rectangle or triangle from the strip under the row, and drag it out on the page." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle „Formen“ in „Werkzeuge“, dann eine Linie, einen Pfeil, einen Kreis, ein Rechteck oder ein Dreieck im Streifen unter der Reihe, und zieh die Form auf der Seite auf."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige Figuras en Herramientas; luego una línea, una flecha, un círculo, un rectángulo o un triángulo en la franja bajo la fila, y arrástrala en la página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez Formes dans Outils, puis une ligne, une flèche, un cercle, un rectangle ou un triangle dans la bande sous la rangée, et faites-la glisser sur la page."
           }
         }
       }
@@ -13473,6 +13583,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dessin"
+          }
+        }
+      }
+    },
+    "Drawing Shapes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formen zeichnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dibujar figuras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessiner des formes"
           }
         }
       }
@@ -16583,6 +16715,28 @@
         }
       }
     },
+    "Holds the rows listed under In More below, and also the paper, finding words, flashcards, presenting and what draws." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enthält die unten aufgeführten Zeilen und dazu Papier, Wörter suchen, Karteikarten, Präsentieren und womit gezeichnet wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contiene las filas que se indican abajo, además del papel, buscar palabras, las tarjetas, presentar y con qué se dibuja."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contient les lignes listées plus bas, ainsi que le papier, la recherche de mots, les cartes, la présentation et ce qui dessine."
+          }
+        }
+      }
+    },
     "Hue" : {
       "localizations" : {
         "de" : {
@@ -17395,6 +17549,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En mode sombre, ce papier s’affiche en sombre. Il conserve sa couleur à l’exportation."
+          }
+        }
+      }
+    },
+    "In More, Under Whiteboard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In „Mehr“ unter „Whiteboard“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Más, en Pizarra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Plus, sous Tableau blanc"
+          }
+        }
+      }
+    },
+    "In the Column" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Spalte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la columna"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans la colonne"
           }
         }
       }
@@ -24487,6 +24685,28 @@
         }
       }
     },
+    "Opens Ruler, Shapes, Handwriting to Text and Zoom Window, then Picture, Text Box, Sticker, Link and Study Tape. It turns mustard while Ruler, Shapes or Handwriting to Text is on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Lineal, Formen, Handschrift zu Text und Zoomfenster, dann Bild, Textfeld, Sticker, Link und Lernklebeband. Die Taste wird senffarben, solange Lineal, Formen oder Handschrift zu Text an ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Regla, Figuras, Escritura a texto y Ventana de zoom, y luego Imagen, Cuadro de texto, Pegatina, Enlace y Cinta de estudio. Se vuelve color mostaza mientras Regla, Figuras o Escritura a texto está activado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre Règle, Formes, Écriture en texte et Fenêtre de zoom, puis Image, Zone de texte, Autocollant, Lien et Ruban de révision. Le bouton devient moutarde tant que Règle, Formes ou Écriture en texte est activé."
+          }
+        }
+      }
+    },
     "Opens the address in your browser. Touch and hold to move or resize." : {
       "localizations" : {
         "de" : {
@@ -24685,6 +24905,28 @@
         }
       }
     },
+    "Opens the ruler, shapes, Handwriting to Text and things to add to the page" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Lineal, Formen, Handschrift zu Text und was du der Seite hinzufügen kannst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la regla, las figuras, Escritura a texto y lo que puedes añadir a la página"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre la règle, les formes, Écriture en texte et ce que vous pouvez ajouter à la page"
+          }
+        }
+      }
+    },
     "Opens the whiteboard" : {
       "localizations" : {
         "de" : {
@@ -24703,6 +24945,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvre le tableau blanc"
+          }
+        }
+      }
+    },
+    "Opens this guide." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet diese Hilfe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre esta guía."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre ce guide."
           }
         }
       }
@@ -24879,6 +25143,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Autres étiquettes"
+          }
+        }
+      }
+    },
+    "Over the Page" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über der Seite"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre la página"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au-dessus de la page"
           }
         }
       }
@@ -30449,6 +30735,28 @@
         }
       }
     },
+    "Saves this page or the whole notebook as a PDF, pictures, SVG or text." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichert diese Seite oder das ganze Notizbuch als PDF, Bilder, SVG oder Text."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda esta página o todo el cuaderno como PDF, imágenes, SVG o texto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistre cette page ou tout le carnet en PDF, images, SVG ou texte."
+          }
+        }
+      }
+    },
     "Scan %@" : {
       "localizations" : {
         "de" : {
@@ -31809,6 +32117,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’affiche"
+          }
+        }
+      }
+    },
+    "Shows or hides the pens, the eraser, the lasso and Tools." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blendet die Stifte, den Radierer, das Lasso und „Werkzeuge“ ein oder aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra u oculta los bolígrafos, la goma, el lazo y Herramientas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche ou masque les stylos, la gomme, le lasso et Outils."
           }
         }
       }
@@ -40613,6 +40943,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Police"
+          }
+        }
+      }
+    },
+    "Under Page. Marks this page so it is easy to come back to." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter „Seite“. Markiert diese Seite, damit du leicht zu ihr zurückfindest."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Página. Marca esta página para volver a ella fácilmente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous Page. Marque cette page pour y revenir facilement."
           }
         }
       }

@@ -9,3 +9,4 @@ build/
 .swiftpm/
 .build/
 Config/Signing.local.xcconfig
+docs/DEVICE-CHECKS.md

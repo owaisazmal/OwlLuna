@@ -569,17 +569,18 @@ Expect: ink lands under the tip and is sharp at any distance, with no blank tile
 
 ## iPhone
 
-Only checked in the simulator, on an iPhone Duo (iOS 27.1, folded), an iPhone 17, an iPhone 17 Pro and an iPhone 18 Pro Max. Use an iPhone signed in to the same test Apple Account as the iPads, and an iPhone Duo if you can.
+Only checked in the simulator, on an iPhone Duo (iOS 27.1 folded, iOS 27.2 folded and opened), an iPhone 17, an iPhone 17 Pro and an iPhone 18 Pro Max. Use an iPhone signed in to the same test Apple Account as the iPads, and an iPhone Duo if you can.
 
 1. Write with a finger. Scroll and pinch with two fingers, then rest the side of your hand on the page while writing.
-2. On a folded Duo, use the column on the right: change shelves from its tabs, make a notebook from New, and in the editor take each pen, the eraser and the lasso, Undo, Add and More. Tap the title and the page count at the top of the page.
-3. Unfold the Duo with a notebook open, then fold it again. Do the same in the library.
-4. On another iPhone, go back from the shelf with the plate at the top left and choose the same place again. Turn the phone to landscape in the library and the editor.
-5. Write a page on the iPhone and let it sync to an iPad, then the other way. Open Settings and read the notes under iCloud, Recordings and Search.
-6. On a Duo with iOS 27.2 or later, write with an Apple Pencil (USB-C), then with a finger, then look at Settings › Input.
-7. On the smallest iPhone you have, ideally an iPhone SE or a mini, go through the library, a notebook, the tool tray, More and Settings, upright and on its side.
+2. On a folded Duo, use the column on the right: change shelves from its tabs, make a notebook from New, and in the editor take each pen, the eraser and the lasso, Undo, Add and More. Tap the title and the page count at the top of the page. From Tools, turn the Ruler on and off, then pick Shapes and draw a rectangle from the column beside the rail.
+3. Unfold the Duo with a notebook open. Hold it sideways, zoom all the way out and scroll between pages with two fingers, then hold it upright and use Tools and Shapes from the band, then fold it again. Do the same in the library, choosing a folder from the tabs both ways.
+4. In a notebook, add a whiteboard, open More › Whiteboard › Whiteboard Guide, tap Done and at once tap beside the closing sheet. Do it opened and folded.
+5. On another iPhone, go back from the shelf with the plate at the top left and choose the same place again. Turn the phone to landscape in the library and the editor.
+6. Write a page on the iPhone and let it sync to an iPad, then the other way. Open Settings and read the notes under iCloud, Recordings and Search.
+7. On a Duo with iOS 27.2 or later, write with an Apple Pencil (USB-C), then with a finger, then look at Settings › Input.
+8. On the smallest iPhone you have, ideally an iPhone SE or a mini, go through the library, a notebook, the tool tray, More and Settings, upright and on its side.
 
-Expect: a finger draws from the first launch, two fingers never draw, and a resting hand makes no marks. On the small iPhone every control can be reached and nothing is cut off. After the Pencil's first stroke only the Pencil draws, and Draw With is back in Settings. Nothing in the column sits under the camera or the status bar, and menus open beside it. Unfolding keeps the page and shelf you were on, with the sidebar and the Pages column beside them. The same notebook opens on both devices with its pages and ink. Notes say iPhone, never iPad, and until a Pencil is used Settings has no Draw With, Double-Tap or Squeeze.
+Expect: a finger draws from the first launch, two fingers never draw, and a resting hand makes no marks. On the small iPhone every control can be reached and nothing is cut off. After the Pencil's first stroke only the Pencil draws, and Draw With is back in Settings. Nothing in the column sits under the camera or the status bar, and menus open beside it. The Tools plate turns mustard while the Ruler, Shapes or Handwriting to Text is on, and the shapes stand beside the rail, or under the band upright. Unfolding keeps the page and shelf you were on. Opened, the editor's buttons and tools stand in the column on the right when sideways and in a row across the top when upright, with the title over the page and the Pages column beside it, and scrolling never freezes. Opened, the library has no sidebar: its tabs stand in the column when sideways and hang from the band when upright. The guide names the column or the band, and the notebook stays open after the tap beside its sheet. The same notebook opens on both devices with its pages and ink. Notes say iPhone, never iPad, and until a Pencil is used Settings has no Draw With, Double-Tap or Squeeze.
 
 ## Mac
 

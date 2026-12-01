@@ -368,6 +368,13 @@ enum ToolExtra: String, Codable, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
 
     static let starters: [ToolExtra] = [.picture, .text]
+    /// The Tools card's first run: helpers that stay on until they are turned off.
+    static let helpers: [ToolExtra] = [.ruler, .shapes, .typing, .zoomWindow]
+    /// Its second run: things put on the page.
+    static let additions: [ToolExtra] = [.picture, .text, .sticker, .link, .tape]
+
+    /// The ruler, the shapes and Handwriting to Text change what the pen does while they are on.
+    var changesThePen: Bool { self == .ruler || self == .shapes || self == .typing }
 
     var title: String {
         switch self {
@@ -546,6 +553,20 @@ final class Toolbox {
         save()
         if choice == .eraser { post() }
     }
+
+    /// Whether a helper is on. The zoom window is the editor's, so it is asked about.
+    func isOn(_ extra: ToolExtra, zoomWindowOpen: Bool = false) -> Bool {
+        switch extra {
+        case .ruler: isRulerActive
+        case .shapes: shape != nil
+        case .typing: typesHandwriting
+        case .zoomWindow: zoomWindowOpen
+        case .picture, .text, .sticker, .link, .tape: false
+        }
+    }
+
+    /// The helpers on that change what the pen does, in the Tools card's order.
+    var penHelpersOn: [ToolExtra] { ToolExtra.helpers.filter { $0.changesThePen && isOn($0) } }
 
     func setExtra(_ extra: ToolExtra, shown: Bool) {
         guard extras.contains(extra) != shown else { return }

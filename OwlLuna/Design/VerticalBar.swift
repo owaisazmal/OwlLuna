@@ -131,6 +131,18 @@ private struct WindowReader<Value: Equatable>: UIViewRepresentable {
         var onChange: ((Value?) -> Void)?
         private var last: Value??
 
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            var traits: [UITrait] = [UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]
+            #if !targetEnvironment(macCatalyst)
+            if #available(iOS 27.1, *) { traits += UITraitCollection.systemTraitsAffectingVerticalBarEdge }
+            #endif
+            // A turn can move the safe area before the vertical bar's edge changes, so read again when it does.
+            registerForTraitChanges(traits) { (view: ReaderView, _: UITraitCollection) in view.report() }
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
             report()

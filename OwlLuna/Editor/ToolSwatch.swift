@@ -99,15 +99,18 @@ struct ToolSwatchButtonStyle: ButtonStyle {
 struct TrayIconStyle: ButtonStyle {
     var isOn = false
     var width = ToolTray.button
+    /// Mustard, for a plate whose helpers are changing what the pen does.
+    var mustard = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Icon(configuration: configuration, isOn: isOn, width: width)
+        Icon(configuration: configuration, isOn: isOn, width: width, mustard: mustard)
     }
 
     private struct Icon: View {
         let configuration: Configuration
         let isOn: Bool
         let width: CGFloat
+        let mustard: Bool
         @Environment(\.isEnabled) private var isEnabled
         @Environment(\.accessibilityShowBorders) private var showBorders
 
@@ -116,10 +119,16 @@ struct TrayIconStyle: ButtonStyle {
                 .labelStyle(.iconOnly)
                 .font(.body.weight(.medium))
                 .imageScale(.large)
-                .foregroundStyle(Color.ink)
+                .foregroundStyle(mustard ? Color.onMustard : Color.ink)
                 .opacity(isEnabled ? 1 : 0.35)
                 .frame(width: ToolSwatch.side, height: ToolSwatch.side)
-                .background { if isOn || (configuration.isPressed && isEnabled) || showBorders { ToolSwatch.shape.fill(Color.well) } }
+                .background {
+                    if mustard {
+                        ToolSwatch.shape.fill(Color.mustard).overlay { if configuration.isPressed { ToolSwatch.shape.fill(Color.black.opacity(0.12)) } }
+                    } else if isOn || (configuration.isPressed && isEnabled) || showBorders {
+                        ToolSwatch.shape.fill(Color.well)
+                    }
+                }
                 .overlay { if isOn { ToolSwatch.shape.strokeBorder(Color.accentColor, lineWidth: 2) } }
                 .frame(width: width, height: ToolTray.button)
                 .contentShape(Rectangle())

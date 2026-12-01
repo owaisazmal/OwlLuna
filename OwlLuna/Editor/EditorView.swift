@@ -173,9 +173,11 @@ fileprivate struct EditorContent: View {
     /// The bar's buttons that a narrow bar, the rail or the band has no room for are rows of More.
     private var barInMore: Bool { isNarrow || inStrip }
 
-    /// An open whiteboard has its own button in the bar, where there is room for one.
-    private var showsBoardMenu: Bool { session.openBoard != nil && !isNarrow }
+    /// An open whiteboard has its own button in the bar, where there is room for one; otherwise its rows are in More.
+    private var showsBoardMenu: Bool { session.openBoard != nil && !isNarrow && !inStrip }
     private var showsLeaveBoard: Bool { showsBoardMenu && session.pageBehindBoard != nil }
+    /// Where the whiteboard guide finds each control: the column, the band, a narrow pane's More, or the bar and tray.
+    private var guideLayout: WhiteboardGuide.Layout { railBar != nil ? .rail : bandBar != nil ? .band : isNarrow ? .narrow : .bar }
 
     /// With two notebooks in the window, keyboard shortcuts go to the one last touched.
     private var isActivePane: Bool { pane == .single || window?.active == nil || window?.active == document.id }
@@ -402,7 +404,7 @@ fileprivate struct EditorContent: View {
                 .appModels()
         }
         .sheet(isPresented: Binding(get: { showingBoardGuide && !showsBoardMenu }, set: { showingBoardGuide = $0 })) {
-            WhiteboardGuide().presentationBackground(Color.surface)
+            WhiteboardGuide(layout: guideLayout).presentationBackground(Color.surface)
                 .presentationCornerRadius(Radius.sheet)
                 .appModels()
         }
@@ -714,6 +716,7 @@ fileprivate struct EditorContent: View {
             if session.showsTools, !document.isReadOnly {
                 rule
                 ToolTray(session: session, room: 0, vertical: down, inBand: !down, use: use)
+                ToolsCard(session: session, use: use)
             }
             rule
             AnyView(addMenu).buttonStyle(TrayIconStyle())
@@ -722,6 +725,8 @@ fileprivate struct EditorContent: View {
         }
         .labelStyle(.iconOnly)
         .environment(\.panelsOpenBeside, down)
+        .shapeStripBeside(session: session, rail: down ? railBar : nil, band: down ? nil : bandBar,
+                          clearing: down ? (showsPagesColumn && side == railBar?.edge ? PagesColumn.width : 0) : Space.x2 + Self.headHeight)
         .dynamicTypeSize(...barTextLimit)
     }
 
@@ -759,7 +764,7 @@ fileprivate struct EditorContent: View {
 
     /// The bar lets a long title run under the buttons, so the title is given what they leave.
     private var titleRoom: CGFloat {
-        if inStrip { return max(paneWidth - 150, 44) }
+        if inStrip { return max(paneWidth - (showsPagesColumn ? PagesColumn.width : 0) - 150, 44) }
         let buttons = isNarrow ? buttonGroupWidth : undoGroupWidth + buttonGroupWidth + Space.x4 + (showsBoardMenu ? 52 + Space.x4 : 0)
         return max(paneWidth - buttons - 90 - (showsLeaveBoard ? leaveBoardWidth + Space.x2 : 0), 44)
     }
@@ -1283,7 +1288,7 @@ fileprivate struct EditorContent: View {
             Label("Whiteboard", systemImage: "scribble.variable")
         }
         .panel("Whiteboard Guide", isPresented: Binding(get: { showingBoardGuide && showsBoardMenu }, set: { showingBoardGuide = $0 }), adapts: true) {
-            WhiteboardGuide()
+            WhiteboardGuide(layout: guideLayout)
         }
         .accessibilityHint(Text("Fits the whiteboard, shows the pages and opens the guide"))
         .accessibilityIdentifier("editor.board.menu")

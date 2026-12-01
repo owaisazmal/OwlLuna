@@ -47,6 +47,9 @@ struct LibraryRootView: View {
     @State private var rootWidth: CGFloat = 0
     @State private var detailWidth: CGFloat = 0
     @State private var verticalBar: VerticalBar?
+    @State private var topBand: TopBand?
+    /// An iPhone Duo turning has neither strip for a moment, and the library keeps its places' layout until one comes back.
+    @State private var turning = false
     @State private var showingShelves = false
     @State private var shelfRequests = ShelfRequests()
 
@@ -55,8 +58,12 @@ struct LibraryRootView: View {
 
     private var folder: FolderRecord? { scope?.folder(in: folders) }
 
-    /// A folded iPhone Duo keeps the library's places in its vertical bar instead of a sidebar.
-    private var railBar: VerticalBar? { sizeClass == .compact ? verticalBar : nil }
+    /// An iPhone Duo keeps the library's places in its vertical bar instead of a sidebar, or opened upright along its top band.
+    private var strip: ThumbIndex.Strip? {
+        .of(bar: verticalBar, band: topBand, compact: sizeClass == .compact, phone: Device.isPhone)
+    }
+    private var railBar: VerticalBar? { if case .column(let bar) = strip { bar } else { nil } }
+    private var inStrip: Bool { strip != nil || turning }
 
     private var shelf: some View {
         ShelfView(scope: scope ?? .all, zoomNamespace: zoom, onOpen: { openNotebook($0.id) },
@@ -67,17 +74,11 @@ struct LibraryRootView: View {
 
     @ViewBuilder
     private var library: some View {
-        if let railBar {
+        if inStrip {
             NavigationStack { shelf }
-                .overlay {
-                    ThumbIndex(scope: $scope, bar: railBar, onCreate: { creating = true }, onQuickNote: quickNote, onWhiteboard: newWhiteboard,
-                               onShelves: { showingShelves = true }, onSettings: { showingSettings = true })
-                        .padding(.top, railBar.top)
-                        .padding(.bottom, railBar.bottom)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: railBar.edge == .leading ? .leading : .trailing)
-                        .ignoresSafeArea()
-                }
+                .overlay { thumbIndex }
                 .environment(\.verticalBar, railBar)
+                .environment(\.libraryInStrip, true)
                 .sheet(isPresented: $showingShelves) {
                     NavigationStack {
                         LibrarySidebar(scope: $scope, showingSettings: Binding(get: { false }, set: { if $0 { openSettingsFromShelves() } }),
@@ -103,6 +104,29 @@ struct LibraryRootView: View {
         }
     }
 
+    /// The thumb index down the vertical bar, clear of the status bar, or along the top band, from the screen's edge.
+    @ViewBuilder
+    private var thumbIndex: some View {
+        if let strip {
+            let index = ThumbIndex(scope: $scope, strip: strip, onCreate: { creating = true }, onQuickNote: quickNote, onWhiteboard: newWhiteboard,
+                                   onShelves: { showingShelves = true }, onSettings: { showingSettings = true })
+            switch strip {
+            case .column(let bar):
+                index
+                    .padding(.top, bar.top)
+                    .padding(.bottom, bar.bottom)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: bar.edge == .leading ? .leading : .trailing)
+                    .ignoresSafeArea()
+            case .band(let band):
+                index
+                    .padding(.leading, band.leading)
+                    .padding(.trailing, band.trailing)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .ignoresSafeArea()
+            }
+        }
+    }
+
     /// The shelves sheet goes before Settings comes up in its place.
     private func openSettingsFromShelves() {
         showingShelves = false
@@ -121,6 +145,12 @@ struct LibraryRootView: View {
             .environment(shelfRequests)
             .accessibilityHidden(editorCoversLibrary)
             .disabled(editorCoversLibrary)
+            .onChange(of: strip) { old, new in turning = old != nil && new == nil }
+            .task(id: turning) {
+                guard turning else { return }
+                try? await Task.sleep(for: .seconds(1))
+                if !Task.isCancelled { turning = false }
+            }
 
             if !usesZoom, let open {
                 EditorPanes(primary: open, sceneID: sceneID) { self.open = nil }
@@ -135,7 +165,7 @@ struct LibraryRootView: View {
         .animation(.easeInOut(duration: 0.18), value: open)
         .incomingPDFs(incoming, active: !usesZoom || open == nil, leading: sidebarWidth, clearsSearch: open == nil,
                       edge: open == nil ? .bottom : .top)
-        .fullScreenCover(item: Binding(get: { usesZoom ? open : nil }, set: { open = $0 })) { item in
+        .editorCover($open, enabled: usesZoom, window: window) { item in
             EditorPanes(primary: item, sceneID: sceneID) { open = nil }
                 .environment(window)
                 .appModels(app)
@@ -177,13 +207,14 @@ struct LibraryRootView: View {
             window.scene = $0
         })
         .background(VerticalBarReader { verticalBar = $0 })
+        .background(TopBandReader { topBand = $0 })
         .keyboardShortcut(for: { creating = true }, enabled: libraryInFront)
         .background {
             if libraryInFront {
                 Group {
                     Button("Quick Note", action: quickNote).keyboardShortcut("n", modifiers: [.command, .shift])
                     Button("Today's Page", action: openToday).keyboardShortcut("t", modifiers: .command)
-                    if #available(iOS 26, *), sizeClass == .regular {
+                    if #available(iOS 26, *), sizeClass == .regular, !inStrip {
                         Button(sidebarBeside ? "Hide Sidebar" : "Show Sidebar") { sidebar.toggle() }
                             .keyboardShortcut("s", modifiers: [.command, .control])
                     }
@@ -231,7 +262,7 @@ struct LibraryRootView: View {
     private var sidebarBeside: Bool { rootWidth - detailWidth > 1 }
 
     /// How much of the window the sidebar takes beside the shelves, which a card with no button of its own centres beside.
-    private var sidebarWidth: CGFloat { open == nil && railBar == nil && sizeClass == .regular && sidebarBeside ? rootWidth - detailWidth : 0 }
+    private var sidebarWidth: CGFloat { open == nil && !inStrip && sizeClass == .regular && sidebarBeside ? rootWidth - detailWidth : 0 }
 
     /// A link is carried out at once, unless the app is still starting or the launch splash is up. A PDF, shared from
     /// Files or dropped on the app's icon, waits the same way to be asked where it goes.

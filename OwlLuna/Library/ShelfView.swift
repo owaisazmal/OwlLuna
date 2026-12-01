@@ -30,7 +30,7 @@ struct ShelfView: View {
     @Environment(LibraryChangeCenter.self) private var changes
     @Environment(AppModel.self) private var app: AppModel?
     @Environment(ShelfRequests.self) private var requests: ShelfRequests?
-    @Environment(\.verticalBar) private var verticalBar
+    @Environment(\.libraryInStrip) private var inStrip
     @Query private var records: [NotebookRecord]
     @Query(sort: \FolderRecord.sortIndex) private var folders: [FolderRecord]
     @AppStorage(SettingsKey.librarySort) private var sort: LibrarySortOrder = .opened
@@ -184,7 +184,7 @@ struct ShelfView: View {
             Task { importPDFs(.success(await IncomingPDFs.receive(providers))) }
         })
         .safeAreaInset(edge: .top, spacing: 0) {
-            if verticalBar != nil {
+            if inStrip {
                 HStack(spacing: Space.x2) {
                     searchField
                     railActions(visible)
@@ -216,7 +216,7 @@ struct ShelfView: View {
         .background(SearchActivator(isSearching: searchFocused, isCovered: isCovered) { searchFocused = true })
         .toolbar { toolbar(visible) }
         .toolbar { if isSelecting { selectionBar(visible) } }
-        .toolbar(verticalBar == nil ? .automatic : .hidden, for: .navigationBar)
+        .toolbar(inStrip ? .hidden : .automatic, for: .navigationBar)
         .fileImporter(isPresented: $importingPDF, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { result in
             importPDFs(result)
         }
@@ -801,7 +801,7 @@ struct ShelfView: View {
         } label: { Label("Sort", systemImage: "arrow.up.arrow.down") }
     }
 
-    /// Beside the search field on a folded iPhone Duo, whose bar is a rail of places with New at its head.
+    /// Beside the search field on an iPhone Duo, whose bar is a thumb index of places with New at its head.
     private func railActions(_ visible: [NotebookRecord]) -> some View {
         HStack(spacing: Space.x2) {
             if isSelecting {

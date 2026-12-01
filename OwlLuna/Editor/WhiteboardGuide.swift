@@ -41,72 +41,227 @@ struct WhiteboardTip: View {
     }
 }
 
-/// Every button round an open whiteboard, with its name and what it does.
+/// Every button round an open whiteboard, with its name and what it does, as the editor lays them out.
 struct WhiteboardGuide: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.panelClose) private var panelClose
+    /// Where the editor keeps its controls, so the guide names each one where it is.
+    enum Layout: Equatable {
+        /// The bar across the top with a button of its own for the whiteboard, and the tray of tools at the foot.
+        case bar
+        /// A pane too narrow for that button: the whiteboard's rows are in More, and the tray is at the foot.
+        case narrow
+        /// The column down the side of an iPhone Duo folded or opened sideways, with no tray.
+        case rail
+        /// The row along the band across the top of an iPhone Duo opened out and held upright, with no tray.
+        case band
+    }
 
-    private struct Entry: Identifiable {
+    struct Entry: Identifiable, Equatable {
         let symbol: String
         let title: String
         let detail: String
         var id: String { title }
     }
 
-    private var moving: [Entry] {
+    struct Part: Identifiable, Equatable {
+        let title: String
+        let entries: [Entry]
+        var id: String { title }
+
+        init(_ title: String, _ entries: [Entry]) {
+            self.title = title
+            self.entries = entries
+        }
+    }
+
+    let layout: Layout
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.panelClose) private var panelClose
+
+    /// What the guide says in a layout, in the order it says it.
+    static func parts(for layout: Layout) -> [Part] {
+        switch layout {
+        case .bar:
+            [Part(String(localized: "Moving Around"), moving),
+             Part(String(localized: "The Whiteboard Button"), board),
+             Part(String(localized: "At the Top"), top),
+             Part(String(localized: "At the Bottom"), tray)]
+        case .narrow:
+            [Part(String(localized: "Moving Around"), moving),
+             Part(String(localized: "At the Top"), narrowTop),
+             Part(String(localized: "In More, Under Whiteboard"), boardRows),
+             Part(String(localized: "Also in More"), narrowMore),
+             Part(String(localized: "At the Bottom"), tray)]
+        case .rail, .band:
+            [Part(String(localized: "Moving Around"), moving),
+             Part(layout == .rail ? String(localized: "In the Column") : String(localized: "Across the Top"), stripControls),
+             Part(String(localized: "Over the Page"), [stripPageNumber]),
+             Part(String(localized: "In More, Under Whiteboard"), boardRows),
+             Part(String(localized: "Also in More"), stripMore),
+             Part(String(localized: "Drawing Shapes"), stripShapes(for: layout))]
+        }
+    }
+
+    private static var moving: [Entry] {
         [Entry(symbol: "hand.draw", title: String(localized: "Move"),
                detail: String(localized: "Drag with two fingers. If only Apple Pencil draws, one finger moves the whiteboard too.")),
          Entry(symbol: "plus.magnifyingglass", title: String(localized: "Zoom"),
                detail: String(localized: "Pinch to step back and see more, or to come closer and write small."))]
     }
 
-    private var board: [Entry] {
+    private static var board: [Entry] {
         [Entry(symbol: "scribble.variable", title: String(localized: "Whiteboard"),
                detail: String(localized: "At the top while a whiteboard is open. It holds the three below, and this guide.")),
-         Entry(symbol: "arrow.up.left.and.arrow.down.right", title: String(localized: "Show Everything"),
-               detail: String(localized: "Steps back until everything on the whiteboard is in view.")),
-         Entry(symbol: "1.magnifyingglass", title: String(localized: "Actual Size"),
-               detail: String(localized: "Returns to writing size, where you are looking.")),
-         Entry(symbol: "rectangle.stack", title: String(localized: "Pages"),
-               detail: String(localized: "Every page of the notebook. Among them a whiteboard is a card: tap the card to open it again."))]
+         showEverything, actualSize, pages]
     }
 
-    private var top: [Entry] {
-        [Entry(symbol: "chevron.backward", title: String(localized: "Library"),
-               detail: String(localized: "Saves the notebook and goes back to your shelves.")),
-         Entry(symbol: "book.pages", title: String(localized: "Back to Pages"),
-               detail: String(localized: "Closes the whiteboard and goes back to the page you were on.")),
-         Entry(symbol: "arrow.uturn.backward", title: String(localized: "Undo and Redo"),
-               detail: String(localized: "Takes back the last thing you did, or does it again.")),
-         Entry(symbol: "plus", title: String(localized: "Add"),
-               detail: String(localized: "A page, another whiteboard, a picture, a text box, a sticker or a link.")),
-         Entry(symbol: "mic", title: String(localized: "Record Audio"),
-               detail: String(localized: "Records sound while you write, to play back along with your ink.")),
-         Entry(symbol: "waveform", title: String(localized: "Recordings"),
-               detail: String(localized: "What has been recorded in this notebook.")),
+    /// The whiteboard's rows when the bar has no button of its own for it.
+    private static var boardRows: [Entry] {
+        [backToPages, showEverything, actualSize, pages,
+         Entry(symbol: "questionmark.circle", title: String(localized: "Whiteboard Guide"),
+               detail: String(localized: "Opens this guide."))]
+    }
+
+    private static var top: [Entry] {
+        [library, backToPages, undoRedo, add, recordAudio, recordings,
          Entry(symbol: "pencil.tip.crop.circle", title: String(localized: "Tools"),
                detail: String(localized: "Shows or hides the tray of tools at the bottom.")),
          Entry(symbol: "ellipsis.circle", title: String(localized: "More"),
                detail: String(localized: "Change the paper, find words, make flashcards, present, and choose what draws.")),
-         Entry(symbol: "bookmark", title: String(localized: "Bookmark"),
-               detail: String(localized: "Marks this page so it is easy to come back to.")),
-         Entry(symbol: "number", title: String(localized: "Page Number"),
-               detail: String(localized: "Shows every page. Touch and hold it to go to a page by its number."))]
+         bookmark, pageNumber]
     }
 
-    private var tray: [Entry] {
-        [Entry(symbol: "pencil.tip", title: String(localized: "Pens"),
-               detail: String(localized: "Tap a pen to write with it. Tap it again to change its kind, colour and width.")),
-         Entry(symbol: "plus", title: String(localized: "New Pen"),
-               detail: String(localized: "Adds a pen like the one in hand, in another colour.")),
-         Entry(symbol: "eraser", title: String(localized: "Eraser"),
-               detail: String(localized: "Takes whole strokes, or part of one. Tap it again to choose.")),
-         Entry(symbol: "lasso", title: String(localized: "Lasso"),
-               detail: String(localized: "Draw round ink, then drag it somewhere else.")),
+    private static var narrowTop: [Entry] { [library, undoRedo, add, moreHoldingLists, bookmark, pageNumber] }
+
+    private static var narrowMore: [Entry] {
+        [recordAudio, recordings,
+         Entry(symbol: "pencil.tip.crop.circle", title: String(localized: "Tools"),
+               detail: String(localized: "Shows or hides the tray of tools at the bottom.")),
+         export]
+    }
+
+    private static var tray: [Entry] {
+        [pens, newPen, eraser, lasso,
          Entry(symbol: "slider.horizontal.3", title: String(localized: "Customise Tools"),
                detail: String(localized: "Chooses the shortcuts that stand beside the tools, like Picture and Text Box.")),
          Entry(symbol: "square.on.circle", title: String(localized: "Shapes"),
                detail: String(localized: "Tie it on from Customise Tools, then pick a line, arrow, circle, rectangle or triangle and drag it out on the page."))]
+    }
+
+    /// The rail's column and the band's row hold the same controls in the same order.
+    private static var stripControls: [Entry] {
+        [library, undoRedo, pens, newPen, eraser, lasso,
+         Entry(symbol: "pencil.and.ruler", title: String(localized: "Tools"),
+               detail: String(localized: "Opens Ruler, Shapes, Handwriting to Text and Zoom Window, then Picture, Text Box, Sticker, Link and Study Tape. It turns mustard while Ruler, Shapes or Handwriting to Text is on.")),
+         add, moreHoldingLists]
+    }
+
+    private static var stripMore: [Entry] {
+        [recordAudio, recordings,
+         Entry(symbol: "pencil.tip.crop.circle", title: String(localized: "Tools"),
+               detail: String(localized: "Shows or hides the pens, the eraser, the lasso and Tools.")),
+         export,
+         Entry(symbol: "bookmark", title: String(localized: "Bookmark Page"),
+               detail: String(localized: "Under Page. Marks this page so it is easy to come back to."))]
+    }
+
+    /// Shapes come from the Tools plate; their strip stands beside the column, or under the row.
+    static func stripShapes(for layout: Layout) -> [Entry] {
+        let detail = layout == .rail
+            ? String(localized: "Choose Shapes in Tools, then a line, arrow, circle, rectangle or triangle from the strip beside the column, and drag it out on the page.")
+            : String(localized: "Choose Shapes in Tools, then a line, arrow, circle, rectangle or triangle from the strip under the row, and drag it out on the page.")
+        return [Entry(symbol: "square.on.circle", title: String(localized: "Shapes"), detail: detail)]
+    }
+
+    private static var library: Entry {
+        Entry(symbol: "chevron.backward", title: String(localized: "Library"),
+              detail: String(localized: "Saves the notebook and goes back to your shelves."))
+    }
+
+    private static var backToPages: Entry {
+        Entry(symbol: "book.pages", title: String(localized: "Back to Pages"),
+              detail: String(localized: "Closes the whiteboard and goes back to the page you were on."))
+    }
+
+    private static var showEverything: Entry {
+        Entry(symbol: "arrow.up.left.and.arrow.down.right", title: String(localized: "Show Everything"),
+              detail: String(localized: "Steps back until everything on the whiteboard is in view."))
+    }
+
+    private static var actualSize: Entry {
+        Entry(symbol: "1.magnifyingglass", title: String(localized: "Actual Size"),
+              detail: String(localized: "Returns to writing size, where you are looking."))
+    }
+
+    private static var pages: Entry {
+        Entry(symbol: "rectangle.stack", title: String(localized: "Pages"),
+              detail: String(localized: "Every page of the notebook. Among them a whiteboard is a card: tap the card to open it again."))
+    }
+
+    private static var undoRedo: Entry {
+        Entry(symbol: "arrow.uturn.backward", title: String(localized: "Undo and Redo"),
+              detail: String(localized: "Takes back the last thing you did, or does it again."))
+    }
+
+    private static var add: Entry {
+        Entry(symbol: "plus", title: String(localized: "Add"),
+              detail: String(localized: "A page, another whiteboard, a picture, a text box, a sticker or a link."))
+    }
+
+    private static var recordAudio: Entry {
+        Entry(symbol: "mic", title: String(localized: "Record Audio"),
+              detail: String(localized: "Records sound while you write, to play back along with your ink."))
+    }
+
+    private static var recordings: Entry {
+        Entry(symbol: "waveform", title: String(localized: "Recordings"),
+              detail: String(localized: "What has been recorded in this notebook."))
+    }
+
+    private static var export: Entry {
+        Entry(symbol: "square.and.arrow.up", title: String(localized: "Export"),
+              detail: String(localized: "Saves this page or the whole notebook as a PDF, pictures, SVG or text."))
+    }
+
+    private static var bookmark: Entry {
+        Entry(symbol: "bookmark", title: String(localized: "Bookmark"),
+              detail: String(localized: "Marks this page so it is easy to come back to."))
+    }
+
+    private static var pageNumber: Entry {
+        Entry(symbol: "number", title: String(localized: "Page Number"),
+              detail: String(localized: "Shows every page. Touch and hold it to go to a page by its number."))
+    }
+
+    /// The running head over the page, in place of the page's ribbons.
+    private static var stripPageNumber: Entry {
+        Entry(symbol: "number", title: String(localized: "Page Number"),
+              detail: String(localized: "Beside the title, over the page. Shows every page. Touch and hold it to go to a page by its number."))
+    }
+
+    private static var moreHoldingLists: Entry {
+        Entry(symbol: "ellipsis.circle", title: String(localized: "More"),
+              detail: String(localized: "Holds the rows listed under In More below, and also the paper, finding words, flashcards, presenting and what draws."))
+    }
+
+    private static var pens: Entry {
+        Entry(symbol: "pencil.tip", title: String(localized: "Pens"),
+              detail: String(localized: "Tap a pen to write with it. Tap it again to change its kind, colour and width."))
+    }
+
+    private static var newPen: Entry {
+        Entry(symbol: "plus", title: String(localized: "New Pen"),
+              detail: String(localized: "Adds a pen like the one in hand, in another colour."))
+    }
+
+    private static var eraser: Entry {
+        Entry(symbol: "eraser", title: String(localized: "Eraser"),
+              detail: String(localized: "Takes whole strokes, or part of one. Tap it again to choose."))
+    }
+
+    private static var lasso: Entry {
+        Entry(symbol: "lasso", title: String(localized: "Lasso"),
+              detail: String(localized: "Draw round ink, then drag it somewhere else."))
     }
 
     var body: some View {
@@ -133,10 +288,7 @@ struct WhiteboardGuide: View {
                         .font(.subheadline)
                         .foregroundStyle(Color.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    section("Moving Around", moving)
-                    section("The Whiteboard Button", board)
-                    section("At the Top", top)
-                    section("At the Bottom", tray)
+                    ForEach(Self.parts(for: layout)) { section($0) }
                 }
                 .padding(.horizontal, Space.x5)
                 .padding(.top, Space.x2)
@@ -147,12 +299,12 @@ struct WhiteboardGuide: View {
         .background(Color.surface)
     }
 
-    private func section(_ title: LocalizedStringKey, _ entries: [Entry]) -> some View {
+    private func section(_ part: Part) -> some View {
         VStack(alignment: .leading, spacing: Space.x2) {
-            Text(title).metaStyle(.footnote).accessibilityAddTraits(.isHeader)
+            Text(verbatim: part.title).metaStyle(.footnote).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
-                ForEach(entries) { entry in
-                    if entry.id != entries.first?.id { Rectangle().fill(Color.hairline).frame(height: 1).padding(.leading, 60) }
+                ForEach(part.entries) { entry in
+                    if entry.id != part.entries.first?.id { Rectangle().fill(Color.hairline).frame(height: 1).padding(.leading, 60) }
                     HStack(alignment: .top, spacing: Space.x3) {
                         Image(systemName: entry.symbol)
                             .font(.body.weight(.medium))

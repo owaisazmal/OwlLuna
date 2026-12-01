@@ -264,13 +264,7 @@ struct ToolTray: View {
     }
 
     private func extraButton(_ extra: ToolExtra) -> some View {
-        let isOn = switch extra {
-        case .ruler: toolbox.isRulerActive
-        case .zoomWindow: session.isZoomWindowOpen
-        case .typing: toolbox.typesHandwriting
-        case .shapes: toolbox.shape != nil
-        default: false
-        }
+        let isOn = toolbox.isOn(extra, zoomWindowOpen: session.isZoomWindowOpen)
         return Button { use(extra) } label: { Label(extra.title, systemImage: extra.symbol) }
             .buttonStyle(TrayIconStyle(isOn: isOn))
             .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -289,14 +283,16 @@ struct ToolTray: View {
 }
 
 /// The shapes a drag on the page draws, on a strip over the tray, with Undo at its end. The shape picked wears the
-/// frame the tool in hand does.
-private struct ShapeStrip: View {
+/// frame the tool in hand does. Beside an iPhone Duo's rail it is a column.
+struct ShapeStrip: View {
     let session: EditorSession
     let toolbox: Toolbox
-    let button: CGFloat
+    var button = ToolTray.button
+    var axis = Axis.horizontal
 
     var body: some View {
-        HStack(spacing: 0) {
+        let across = axis == .horizontal
+        (across ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))) {
             ForEach(ShapeKind.allCases) { kind in
                 let chosen = toolbox.shape == kind
                 Button { pick(kind) } label: { Label(kind.title, systemImage: kind.symbol) }
@@ -304,14 +300,14 @@ private struct ShapeStrip: View {
                     .accessibilityAddTraits(chosen ? .isSelected : [])
                     .accessibilityIdentifier("editor.tools.shape.\(kind.rawValue)")
             }
-            Rectangle().fill(Color.hairline).frame(width: 1, height: 24).padding(.horizontal, Space.x2)
+            Rectangle().fill(Color.hairline).frame(width: across ? 1 : 24, height: across ? 24 : 1).padding(across ? .horizontal : .vertical, Space.x2)
             Button { session.document.undoManager.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
                 .buttonStyle(TrayIconStyle(width: button))
                 .disabled(!session.canUndo)
                 .accessibilityIdentifier("editor.tools.shapes.undo")
         }
-        .padding(.horizontal, Space.x2)
-        .frame(height: ToolTray.height)
+        .padding(across ? .horizontal : .vertical, Space.x2)
+        .frame(width: across ? nil : ToolTray.height, height: across ? ToolTray.height : nil)
         .board(in: RoundedRectangle.bar)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Shapes"))
