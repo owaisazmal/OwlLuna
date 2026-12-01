@@ -14,12 +14,22 @@ extension XCTestCase {
         let barFrame = bar.flatMap { $0.exists ? $0.frame.insetBy(dx: -4, dy: -4) : nil }
         let sheetTexts = sheet.flatMap { $0.exists ? $0.staticTexts.allElementsBoundByIndex.map(\.frame) : nil } ?? []
         let listFrame = list.flatMap { $0.exists ? $0.frame : nil }
+        // On an iPhone Duo the thumb index and the search row over the shelf are the library's bar.
+        let duoIndex = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'index.'")).allElementsBoundByIndex.map(\.frame)
+        let duoSearch = app.descendants(matching: .any)["library.search"].firstMatch
+        let duoBar = duoIndex.isEmpty ? [] : duoIndex + (duoSearch.exists ? [duoSearch.frame] : [])
         var recheck: [(identifier: String, label: String, frame: CGRect)] = []
         try app.performAccessibilityAudit(for: types) { issue in
             let element = issue.element
             print("AUDIT [\(screen)] \(issue.compactDescription) | type \(element.map { String($0.elementType.rawValue) } ?? "-") '\(element?.label ?? "nil")' \(element?.frame ?? .zero)")
             if issue.auditType == .contrast || issue.auditType == .dynamicType, let element, element.frame.minY < barMaxY {
                 print("AUDIT [\(screen)] ignored on system bar: \(element.label)")
+                return true
+            }
+            // Its text stops at the bar's size like any bar's, and holding a tab shows its whole name in the Large Content Viewer.
+            if issue.auditType == .dynamicType || issue.auditType == .textClipped, let element,
+               duoBar.contains(where: { $0.insetBy(dx: -1, dy: -1).contains(element.frame) }) {
+                print("AUDIT [\(screen)] ignored on the Duo's bar: \(element.label)")
                 return true
             }
             // Text typed on a page is the user's content: they set its size, and it zooms with the page as ink does.

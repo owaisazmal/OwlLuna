@@ -758,7 +758,7 @@ struct ShelfView: View {
     // MARK: Toolbar and menus
 
     private var searchField: some View {
-        OwlLunaSearchField("Search", text: $searchText, capsTextSize: searchInBar, identifier: "library.search", focus: $searchFocused)
+        OwlLunaSearchField("Search", text: $searchText, capsTextSize: searchInBar || inStrip, identifier: "library.search", focus: $searchFocused)
     }
 
     /// A bar without room for the search field would drop it into the overflow menu, so there it sits under the bar.

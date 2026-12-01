@@ -135,8 +135,16 @@ final class SliceUITests: XCTestCase {
         func open(page: Int) {
             app.buttons["editor.ribbon"].tap()
             let thumbnail = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Page \(page) of 300")).firstMatch
-            XCTAssertTrue(thumbnail.waitForExistence(timeout: 10))
-            thumbnail.tap()
+            if thumbnail.waitForExistence(timeout: 10) {
+                thumbnail.tap()
+            } else {
+                // A narrow navigator lays out only the rows near the screen, so a page further on is reached by its number.
+                let field = app.descendants(matching: .any)["navigator.goto"]
+                XCTAssertTrue(field.waitForExistence(timeout: 5))
+                field.tap()
+                field.typeText("\(page)")
+                app.buttons["navigator.go"].tap()
+            }
             if app.buttons["Done"].firstMatch.exists { app.buttons["Done"].firstMatch.tap() }
         }
         open(page: 9)
