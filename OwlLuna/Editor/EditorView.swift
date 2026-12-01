@@ -86,6 +86,7 @@ fileprivate struct EditorContent: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalBar) private var verticalBar
     @State private var paneWidth: CGFloat = 1024
+    @State private var topBand: TopBand?
     @State private var pickingBeside = false
     @State private var showingRecordingsSheet = false
     @State private var showingPages = false
@@ -162,8 +163,15 @@ fileprivate struct EditorContent: View {
     }
     private var isCompact: Bool { sizeClass == .compact || isNarrow }
 
-    /// A folded iPhone Duo keeps the bar and the tools in its vertical bar, and the title and page over the page's top margin.
-    private var railBar: VerticalBar? { pane == .single && sizeClass == .compact ? verticalBar : nil }
+    /// Where the system keeps a vertical bar, as an iPhone Duo does folded and opened sideways, the bar and the tools
+    /// stand in it, and the title and page go over the page's top margin.
+    private var railBar: VerticalBar? { pane == .single ? verticalBar : nil }
+    /// Opened and held upright it keeps a band across the top instead, and they stand in a row along it.
+    private var bandBar: TopBand? { pane == .single && railBar == nil ? topBand : nil }
+    /// Whether the bar's buttons and the tools are in the system's column or band, in place of the app's bar and tray.
+    private var inStrip: Bool { railBar != nil || bandBar != nil }
+    /// The bar's buttons that a narrow bar, the rail or the band has no room for are rows of More.
+    private var barInMore: Bool { isNarrow || inStrip }
 
     /// An open whiteboard has its own button in the bar, where there is room for one.
     private var showsBoardMenu: Bool { session.openBoard != nil && !isNarrow }
@@ -191,16 +199,22 @@ fileprivate struct EditorContent: View {
                 pageStack
                 if side == .trailing { AnyView(sidePanels) }
             }
-            .background(Color.desk.ignoresSafeArea())
+            .background {
+                Color.desk.ignoresSafeArea()
+                TopBandReader { topBand = $0 }
+            }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { paneWidth = $0 }
-            .verticalRail(session.mode == .writing ? railBar : nil) { AnyView(rail) }
+            .systemBar(rail: session.mode == .writing ? railBar : nil, band: session.mode == .writing ? bandBar : nil) {
+                AnyView(stripBar(.vertical))
+            } row: {
+                AnyView(stripBar(.horizontal))
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbar(session.mode == .writing && railBar == nil ? .visible : .hidden, for: .navigationBar)
+            .modifier(EditorBar(shown: session.mode == .writing && !inStrip))
         }
         .makesRoomForTrafficLights()
-        .onChange(of: railBar != nil, initial: true) { _, railed in
+        .onChange(of: inStrip, initial: true) { _, railed in
             guard session.toolsInRail != railed else { return }
             session.toolsInRail = railed
             session.canvas?.toolTrayDidChange()
@@ -267,7 +281,7 @@ fileprivate struct EditorContent: View {
             .overlay(alignment: side.topCorner) {
                 switch session.mode {
                 // In a narrow pane the bar for caught ink takes the ribbons' place, as it does in Select Ink.
-                case .writing: if railBar == nil, !(isCompact && session.inkSelectionCount > 0) { ribbons }
+                case .writing: if !inStrip, !(isCompact && session.inkSelectionCount > 0) { ribbons }
                 case .focus: focusExit
                 case .presenting, .replaying, .selecting, .finding, .selectingText: EmptyView()
                 }
@@ -286,7 +300,7 @@ fileprivate struct EditorContent: View {
                     arrangeBar
                 } else {
                     VStack(spacing: 0) {
-                        if railBar != nil, session.mode == .writing { AnyView(runningHead) }
+                        if inStrip, session.mode == .writing { AnyView(runningHead) }
                         returnBar
                         if session.mode == .writing, session.openBoard != nil, !boardTipSeen { boardTip }
                     }
@@ -303,7 +317,7 @@ fileprivate struct EditorContent: View {
                         .floatingBar()
                         .padding(.bottom, Space.x5)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
-                } else if session.showsToolTray, !isCovered, railBar == nil {
+                } else if session.showsToolTray, !isCovered, !inStrip {
                     // The tray keeps its place when a keyboard comes up; it is put away while a text box is typed in.
                     ToolTray(session: session, room: paneWidth, use: use)
                         .padding(.bottom, ToolTray.gap + session.zoomPanelLift)
@@ -684,35 +698,43 @@ fileprivate struct EditorContent: View {
         close()
     }
 
-    /// The bar's buttons and the tools, one above another down the vertical bar.
-    private var rail: some View {
-        VStack(spacing: 0) {
+    /// The bar's buttons and the tools, one above another down the vertical bar, or side by side along the top band.
+    private func stripBar(_ axis: Axis) -> some View {
+        let down = axis == .vertical
+        let rule = Rectangle().fill(Color.hairline)
+            .frame(width: down ? 24 : 1, height: down ? 1 : 24)
+            .padding(down ? .vertical : .horizontal, Space.x1)
+        return (down ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))) {
             Button(action: leave) { Label("Library", systemImage: "chevron.backward") }
                 .buttonStyle(.plateIcon)
                 .keyboardShortcut((window?.tabs.count ?? 0) > 1 ? nil : shortcut("w", always: true))
                 .accessibilityIdentifier("editor.back")
-                .padding(.bottom, Space.x1)
+                .padding(down ? .bottom : .trailing, Space.x1)
             undoButtons.buttonStyle(TrayIconStyle())
             if session.showsTools, !document.isReadOnly {
-                Rectangle().fill(Color.hairline).frame(width: 24, height: 1).padding(.vertical, Space.x1)
-                ToolTray(session: session, room: 0, vertical: true, use: use)
+                rule
+                ToolTray(session: session, room: 0, vertical: down, inBand: !down, use: use)
             }
-            Rectangle().fill(Color.hairline).frame(width: 24, height: 1).padding(.vertical, Space.x1)
+            rule
             AnyView(addMenu).buttonStyle(TrayIconStyle())
+            if session.recorder.isRecording { RecordButton(recorder: session.recorder, isCompact: true) }
             AnyView(moreMenu).buttonStyle(TrayIconStyle())
         }
         .labelStyle(.iconOnly)
-        .environment(\.panelsOpenBeside, true)
+        .environment(\.panelsOpenBeside, down)
         .dynamicTypeSize(...barTextLimit)
     }
+
+    /// The running head's plates are this tall.
+    private static let headHeight: CGFloat = 36
 
     /// The title and the page, set in the top margin over the page as a running head.
     private var runningHead: some View {
         let page = min(session.currentPage + 1, document.pages.count), count = document.pages.count
         return HStack(spacing: Space.x2) {
-            AnyView(titleMenu.environment(\.panelAnchorHeight, 36))
+            AnyView(titleMenu.environment(\.panelAnchorHeight, Self.headHeight))
                 .padding(.horizontal, Space.x2)
-                .frame(height: 36)
+                .frame(height: Self.headHeight)
                 .plate(in: RoundedRectangle.plate, fill: Color.surface)
             Spacer(minLength: Space.x2)
             Button { showingPages = true } label: {
@@ -720,7 +742,7 @@ fileprivate struct EditorContent: View {
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(cloth.onCloth)
                     .padding(.horizontal, Space.x3)
-                    .frame(height: 36)
+                    .frame(height: Self.headHeight)
                     .background { RoundedRectangle.plate.fill(cloth.color) }
             }
             .buttonStyle(.plain)
@@ -737,7 +759,7 @@ fileprivate struct EditorContent: View {
 
     /// The bar lets a long title run under the buttons, so the title is given what they leave.
     private var titleRoom: CGFloat {
-        if railBar != nil { return max(paneWidth - 150, 44) }
+        if inStrip { return max(paneWidth - 150, 44) }
         let buttons = isNarrow ? buttonGroupWidth : undoGroupWidth + buttonGroupWidth + Space.x4 + (showsBoardMenu ? 52 + Space.x4 : 0)
         return max(paneWidth - buttons - 90 - (showsLeaveBoard ? leaveBoardWidth + Space.x2 : 0), 44)
     }
@@ -1374,7 +1396,8 @@ fileprivate struct EditorContent: View {
                 NoticeBanner(notice: notice, action: bannerAction(notice.kind)) { document.dismissNotice(notice) }
             }
         }
-        .padding(.top, Space.x2)
+        // Under the running head, where there is one.
+        .padding(.top, Space.x2 + (inStrip && session.mode == .writing ? Self.headHeight + Space.x2 : 0))
         .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: document.notices)
     }
 
@@ -1432,7 +1455,7 @@ fileprivate struct EditorContent: View {
     /// A few named rows, each opening a short card of its own.
     private var moreMenu: some View {
         OwlLunaMenu {
-            if isNarrow {
+            if barInMore {
                 if !session.recorder.isRecording {
                     Button { session.recorder.startRecording() } label: { Label("Record Audio", systemImage: "mic") }
                         .disabled(document.isReadOnly)
@@ -1723,6 +1746,24 @@ extension EditorContent {
             try await use(data)
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+/// The editor's bar has no background, and is put away outside writing and where the rail or the band stand in for it.
+/// It never shrinks as the pages scroll, as iOS 27 has a bar do: the pages would keep their place by scrolling back,
+/// the bar would come back for that, and the two would go on taking turns until the app froze.
+private struct EditorBar: ViewModifier {
+    let shown: Bool
+
+    func body(content: Content) -> some View {
+        let bar = content
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbar(shown ? .visible : .hidden, for: .navigationBar)
+        if #available(iOS 27.0, *) {
+            bar.toolbarMinimizationBehavior(.never, for: .navigationBar)
+        } else {
+            bar
         }
     }
 }

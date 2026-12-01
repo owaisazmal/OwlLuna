@@ -8,8 +8,10 @@ struct ToolTray: View {
     let session: EditorSession
     /// The width of the pane the tray stands in.
     let room: CGFloat
-    /// Down the vertical bar of a folded iPhone Duo the tray is a column of the pens, the eraser and the lasso.
+    /// Down the vertical bar of an iPhone Duo the tray is a column of the pens, the eraser and the lasso.
     var vertical = false
+    /// Along the band across the top of an opened iPhone Duo held upright it is the same, in a row.
+    var inBand = false
     let use: (ToolExtra) -> Void
     @State private var toolbox = Toolbox.shared
     @State private var hidden: Edge.Set = []
@@ -50,7 +52,7 @@ struct ToolTray: View {
     }
 
     var body: some View {
-        if vertical { column } else { tray }
+        if vertical { column } else if inBand { row } else { tray }
     }
 
     /// The pens scroll when the column is too short for them all.
@@ -60,7 +62,26 @@ struct ToolTray: View {
         return VStack(spacing: 0) {
             penRow(pens, axis: .vertical)
                 .frame(maxHeight: rows * Self.slot)
+                .mask { edgeFade(true, axis: .vertical) }
             Rectangle().fill(Color.hairline).frame(width: 24, height: 1).padding(.vertical, Space.x1)
+            eraserButton
+            lassoButton
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Tools"))
+        .accessibilityIdentifier("editor.tools.tray")
+    }
+
+    /// The pens scroll when the band leaves too little room for them all.
+    private var row: some View {
+        let pens = toolbox.shelf.usable
+        let slots = CGFloat(pens.count + (toolbox.shelf.isFull ? 0 : 1))
+        return HStack(spacing: 0) {
+            penRow(pens)
+                .frame(maxWidth: slots * Self.slot)
+                .frame(height: Self.button)
+                .mask { edgeFade(true) }
+            rule
             eraserButton
             lassoButton
         }
@@ -80,15 +101,7 @@ struct ToolTray: View {
         HStack(spacing: 0) {
             penRow(pens)
                 .frame(width: plan.pens, height: Self.button)
-                .mask {
-                    HStack(spacing: 0) {
-                        LinearGradient(colors: [.black.opacity(scrolls && hidden.contains(.leading) ? 0 : 1), .black], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: Self.fade)
-                        Color.black
-                        LinearGradient(colors: [.black, .black.opacity(scrolls && hidden.contains(.trailing) ? 0 : 1)], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: Self.fade)
-                    }
-                }
+                .mask { edgeFade(scrolls) }
             rule
             eraserButton
             lassoButton
@@ -109,6 +122,19 @@ struct ToolTray: View {
             .alignmentGuide(.top) { $0[.bottom] + Space.x2 }
         }
         .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: toolbox.shape == nil)
+    }
+
+    /// The pens fade out at an end they run on past.
+    private func edgeFade(_ scrolls: Bool, axis: Axis = .horizontal) -> some View {
+        let across = axis == .horizontal
+        let start = scrolls && hidden.contains(across ? .leading : .top), end = scrolls && hidden.contains(across ? .trailing : .bottom)
+        return (across ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))) {
+            LinearGradient(colors: [.black.opacity(start ? 0 : 1), .black], startPoint: across ? .leading : .top, endPoint: across ? .trailing : .bottom)
+                .frame(width: across ? Self.fade : nil, height: across ? nil : Self.fade)
+            Color.black
+            LinearGradient(colors: [.black, .black.opacity(end ? 0 : 1)], startPoint: across ? .leading : .top, endPoint: across ? .trailing : .bottom)
+                .frame(width: across ? Self.fade : nil, height: across ? nil : Self.fade)
+        }
     }
 
     private var rule: some View {
@@ -136,8 +162,12 @@ struct ToolTray: View {
             .scrollBounceBehavior(.basedOnSize, axes: axis == .horizontal ? .horizontal : .vertical)
             .scrollIndicators(.hidden)
             .onScrollGeometryChange(for: Edge.Set.self) { geometry in
-                // A tray with no width yet has no edges to report.
-                guard room > 0, axis == .horizontal else { return [] }
+                // A tray with no width yet has no edges to report. The column and the band's row always have their room.
+                guard room > 0 || inBand || vertical else { return [] }
+                if axis == .vertical {
+                    let y = geometry.contentOffset.y, end = geometry.contentSize.height - geometry.containerSize.height
+                    return (y > 1 ? Edge.Set.top : []).union(y < end - 1 ? .bottom : [])
+                }
                 let x = geometry.contentOffset.x, end = geometry.contentSize.width - geometry.containerSize.width
                 return (x > 1 ? Edge.Set.leading : []).union(x < end - 1 ? .trailing : [])
             } action: { _, edges in hidden = edges }

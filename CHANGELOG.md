@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- On an iPhone Duo opened out, the editor is laid out like the folded cover, so the page gets the room the bar and the tray took. Held sideways, back, Undo, Redo, the pens, Eraser, Lasso, Add and More stand in the column down the right under the clock; held upright, they stand in a row in the band across the top. The notebook's title and page number sit over the top of the page, nothing floats over its foot, and the Pages column stays beside it. Record Audio, Recordings, Show Tools and Export are in More, as on the cover.
+- Pens that run on past the end of the rail or the band fade out there instead of being cut off.
+
+### Fixed
+
+- On an iPhone Duo opened out, OwlLuna no longer freezes while you scroll between pages, which happened most when zoomed out. iOS 27 shrinks the bar at the top as you scroll, the pages scrolled back to keep their place on the screen, and the bar came back for that, over and over, until OwlLuna stopped answering and could only be closed. The editor's bar now stays as it is.
+- On a folded iPhone Duo, a recording started from More can be stopped from the rail, where a Stop button stands while it runs. Before, the only way to stop it was to leave the notebook.
+- On an iPhone Duo, notices such as "One finger writes" come down under the notebook's title and page number instead of behind them.
+
 ## [1.0.0-build.8] - 2026-11-29
 
 ### Added
