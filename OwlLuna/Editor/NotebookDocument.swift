@@ -495,6 +495,11 @@ final class NotebookDocument {
         return page
     }
 
+    /// A page for the end of the notebook, like the last page that has paper; the notebook's own paper when none has.
+    func newPageAtEnd() -> NotebookPage {
+        newPage(after: manifest.pages.lastIndex { !$0.isBoard && ($0.template != nil || $0.notebookPaper != nil) })
+    }
+
     /// Template and colour together, as one undo step.
     func setPaper(template: PaperTemplate, color: PaperColor, forPage pageID: UUID) {
         guard let index = index(of: pageID) else { return }

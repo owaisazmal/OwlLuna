@@ -1428,7 +1428,7 @@ fileprivate struct EditorContent: View {
     private var addMenu: some View {
         OwlLunaMenu {
             Button { session.addPage(after: session.currentPage) } label: { Label("Page After Current", systemImage: "doc.badge.plus") }
-            Button { session.addPage() } label: { Label("Page at End", systemImage: "arrow.down.doc") }
+            Button { session.addPageAtEnd() } label: { Label("Page at End", systemImage: "arrow.down.doc") }
             Button { paperMode = .add(after: session.currentPage) } label: { Label("Choose Paper…", systemImage: "square.grid.3x3") }
             Button { session.addBoard(after: session.currentPage) } label: { Label("Whiteboard", systemImage: "scribble.variable") }
                 .accessibilityIdentifier("editor.add.board")

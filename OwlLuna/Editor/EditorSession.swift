@@ -690,6 +690,15 @@ final class EditorSession {
         go(to: position)
     }
 
+    /// Adds a page like the last one at the end and makes it current: a pull past the last page, the card under it
+    /// and Page at End all add this way.
+    func addPageAtEnd() {
+        guard !document.isReadOnly else { return }
+        let position = document.pages.count
+        document.insertPages([document.newPageAtEnd()], at: position)
+        go(to: position)
+    }
+
     /// Inserts at `position`, kept within the notebook, and makes the first new page current.
     func insert(_ pages: [NotebookPage], at position: Int, actionName: String = String(localized: "Add Page")) {
         let position = min(max(position, 0), document.pages.count)

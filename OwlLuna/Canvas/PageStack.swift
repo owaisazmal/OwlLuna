@@ -33,9 +33,15 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private var document: NotebookDocument { session.document }
     private let scrollView = PageScrollView()
     private let contentView = UIView()
-    private lazy var addPageCard = AddPageCard { [weak self] in self?.session.addPage() }
+    private lazy var addPageCard = AddPageCard { [weak self] in self?.addPageAtEnd() }
     /// The room under the last page the card takes, with the gap above the tools; kept while a pinch is under way.
     private var addPageRoom: CGFloat = 0
+    /// A drag past the last page and what it shows, which follows the pages while it falls back once let go.
+    private var endPull = PageEndPullGesture(reach: PageEndPull.reach)
+    private let endPullView = PageEndPull()
+    private var endPullFalls = false
+    /// How fast the finger was moving along the pull as it lifted, in points a second.
+    private var endPullLift: CGFloat = 0
     private let anchor = ResponderAnchor()
     private let toolbox: Toolbox
     private let undoProxy: CanvasUndoProxy
@@ -248,6 +254,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         scrollView.addSubview(contentView)
         addPageCard.isHidden = true
         scrollView.addSubview(addPageCard)
+        endPullView.isHidden = true
+        scrollView.addSubview(endPullView)
         anchor.undoProxy = undoProxy
         anchor.onResign = { [weak self] in DispatchQueue.main.async { self?.reclaimAnchor() } }
         anchor.frame = .zero
@@ -856,7 +864,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
                 let slot = slots[page.id] ?? makeSlot(page, at: index)
                 if slot.canvas == nil, slot.card == nil { attachCanvas(page, to: slot) }
             }
-            offerPageTurns()
+            offerPageActions()
             pinInk()
             let prefetch = isSolo ? window : max(0, visible.lowerBound - 3)...min(count - 1, visible.upperBound + 3)
             document.prefetchInk(pages[prefetch].map(\.id))
@@ -1090,6 +1098,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         canvas.isLoaded = false
         canvas.overrideUserInterfaceStyle = .light
         slots[id]?.canvas = nil
+        canvas.pageActions = nil
         applyingDrawing { canvas.ink = PKDrawing() }
         if pool.count < 3 { pool.append(canvas) }
     }
@@ -2116,6 +2125,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     }
 
     private func relayout(_ updated: [NotebookPage], changed: Set<UUID>) {
+        cancelEndPull()
         let anchorID = pages.indices.contains(currentPage) ? pages[currentPage].id : nil
         let successorID = anchorID.flatMap { survivor(replacing: $0, in: updated) }
         let anchorOffset = anchorID.flatMap { id in index(of: id).map { scrollView.contentOffset.y - layout.frames[$0].minY * effectiveScale } }
@@ -2175,8 +2185,10 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         updateTopTap()
         scrollView.showsVerticalScrollIndicator = !isSolo
         scrollView.showsHorizontalScrollIndicator = !isSolo
-        // A page on its own gives sideways, so a swipe past its edge can turn it.
+        // A page on its own gives sideways, so a swipe past its edge can turn it. The stack gives at its foot, so a
+        // pull past the last page can add one even when every page fits.
         scrollView.alwaysBounceHorizontal = layout.single != nil
+        scrollView.alwaysBounceVertical = layout.alone == nil && !Device.isMac
         fitScale = fitScale(forWidth: bounds.width)
         minimumZoom = isSolo ? Whiteboard.minimumZoom : smallestZoom
     }
@@ -2225,6 +2237,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     /// Lays out one whiteboard alone, or the stack of pages again. Whatever was on show is built afresh.
     private func arrange(solo id: UUID?) {
+        cancelEndPull()
         rememberView()
         if zoomPanel != nil {
             closeZoomWindow()
@@ -2542,6 +2555,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private func lockDidChange() {
         for canvas in canvases.values where canvas.isLoaded { setDrawingEnabled(canDraw, canvas) }
         toolTrayDidChange()
+        cancelEndPull()
+        offerPageActions()
     }
 
     /// The box round newly caught ink stands upright; ink still caught keeps its box at that `turn`. A trial is
@@ -3770,6 +3785,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private func reflow() {
         guard lastBounds != .zero else { return rebuildLayout() }
         if isSolo { return }
+        cancelEndPull()
         let page = pendingPage ?? currentPage
         if let window = zoomWindow, index(of: window.pageID) != page {
             closeZoomWindow()
@@ -3886,15 +3902,119 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private static let turnNudge: CGFloat = 16
     private static let turnFlick: CGFloat = 300
 
-    /// VoiceOver turns the page from the page itself in single flow.
-    private func offerPageTurns() {
-        let actions: [UIAccessibilityCustomAction]? = layout.single == nil ? nil : [
+    /// VoiceOver turns the page from the page itself in single flow, and adds a page from the last one.
+    private func offerPageActions() {
+        let turns: [UIAccessibilityCustomAction] = layout.single == nil ? [] : [
             UIAccessibilityCustomAction(name: String(localized: "Next Page")) { [weak self] _ in self?.turnPage(by: 1) ?? false },
             UIAccessibilityCustomAction(name: String(localized: "Previous Page")) { [weak self] _ in self?.turnPage(by: -1) ?? false },
         ]
-        for slot in slots.values {
-            if let canvas = slot.canvas, (canvas.pageActions == nil) != (actions == nil) { canvas.pageActions = actions }
-            if let card = slot.card, (card.accessibilityCustomActions == nil) != (actions == nil) { card.accessibilityCustomActions = actions }
+        let add = UIAccessibilityCustomAction(name: String(localized: "Add Page")) { [weak self] _ in
+            guard let self, canAddAtEnd else { return false }
+            addPageAtEnd()
+            return true
+        }
+        let lastID = canAddAtEnd ? pages.last?.id : nil
+        for (id, slot) in slots {
+            let actions = turns + (id == lastID ? [add] : [])
+            let wanted = actions.isEmpty ? nil : actions, names = wanted?.map(\.name)
+            if let canvas = slot.canvas, canvas.pageActions?.map(\.name) != names { canvas.pageActions = wanted }
+            if let card = slot.card, card.accessibilityCustomActions?.map(\.name) != names { card.accessibilityCustomActions = wanted }
+        }
+    }
+
+    // MARK: Adding a page at the end
+
+    /// Pages can be added from the pages themselves: not while they are locked or read only, or a whiteboard is open.
+    private var canAddAtEnd: Bool { !isLocked && !document.isReadOnly && !isSolo && !pages.isEmpty }
+
+    /// The pull also sits out a zoom, typing, ink being held or shaped, and every page but the last in single flow.
+    /// It is off on the Mac, where a trackpad's scroll and its momentum haven't been tried with it.
+    private var canPullToAdd: Bool {
+        !Device.isMac && canAddAtEnd && !scrollView.isZooming && !scrollView.isZoomBouncing && textView == nil
+            && lassoMoveOrigin == nil && inkShaping == nil && (layout.single.map { $0 == pages.count - 1 } ?? true)
+    }
+
+    /// Adds a page like the last one at the end and shows it, saying which page it is.
+    private func addPageAtEnd() {
+        session.addPageAtEnd()
+        AccessibilityNotification.Announcement(String(localized: "Page \(document.pages.count) of \(document.pages.count)")).post()
+    }
+
+    /// The scroll along the way the pull goes: down the stack, or sideways past a page on its own.
+    private var pullOffset: CGFloat { layout.single == nil ? scrollView.contentOffset.y : scrollView.contentOffset.x }
+
+    /// Where that scroll is at the end of the last page.
+    private var pullEnd: CGFloat {
+        layout.single == nil ? max(-scrollView.contentInset.top, scrollView.contentSize.height + scrollView.contentInset.bottom - scrollView.bounds.height)
+            : sideOffsets.maxX
+    }
+
+    /// The view is given the paper and scale as the drag begins, so its paper is drawn before it shows. In single
+    /// flow the next page comes in from the right in every language, and so does its sheet.
+    private func beginEndPull() {
+        endPullLift = 0
+        endPull.begin(at: pullOffset, end: pullEnd, allowed: canPullToAdd)
+        guard endPull.isPulling else { return }
+        endPullFalls = false
+        endPullView.side = layout.single == nil ? .below : .trailing
+        let direction: UISemanticContentAttribute = layout.single == nil ? .unspecified : .forceLeftToRight
+        if endPullView.semanticContentAttribute != direction { endPullView.semanticContentAttribute = direction }
+        endPullView.page = document.newPageAtEnd()
+        endPullView.scale = effectiveScale
+    }
+
+    /// Moves and fills the view as the drag goes; nothing else is laid out.
+    private func trackEndPull() {
+        if endPullFalls { endPullView.frame = endPullFrame(room: pullOffset - pullEnd) }
+        guard endPull.isPulling else { return }
+        let offset = pullOffset, room = offset - pullEnd
+        if endPull.move(to: offset) { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+        guard room > 0 || !endPullView.isHidden else { return }
+        endPullView.frame = endPullFrame(room: room)
+        endPullView.progress = endPull.progress
+        endPullView.isHidden = false
+    }
+
+    /// Under the last page and the iPhone's card, or beside the page on its own.
+    private func endPullFrame(room: CGFloat) -> CGRect {
+        let scale = effectiveScale
+        if let single = layout.single {
+            return PageEndPullGesture.frame(.trailing, page: layout.frames[single].scaled(by: scale), edge: scrollView.contentSize.width, room: room)
+        }
+        let card = addPageCard.isHidden ? 0 : addPageRoom
+        return PageEndPullGesture.frame(.below, page: (layout.frames.last ?? .zero).scaled(by: scale), edge: scrollView.contentSize.height + card, room: room)
+    }
+
+    /// The finger lifted: armed and let go rather than flung, the page is added once the scroll has let go; otherwise
+    /// the view falls back with the pages. Says whether a page is being added.
+    private func finishEndPull() -> Bool {
+        let pulled = endPull.isPulling
+        let adds = endPull.end(velocity: endPullLift) && scrollView.panGestureRecognizer.state != .cancelled && canPullToAdd
+        if pulled { settleEndPull(added: adds) }
+        guard adds else { return false }
+        let count = pages.count
+        DispatchQueue.main.async { [weak self] in
+            guard let self, pages.count == count, canAddAtEnd else { return }
+            scrollView.setContentOffset(scrollView.contentOffset, animated: false)
+            addPageAtEnd()
+        }
+        return true
+    }
+
+    private func cancelEndPull() {
+        let pulled = endPull.isPulling
+        endPull.cancel()
+        if pulled { settleEndPull(added: false) }
+        endPullFalls = false
+    }
+
+    private func settleEndPull(added: Bool) {
+        guard !endPullView.isHidden else { return }
+        endPullFalls = !added
+        endPullView.settle(added: added) { [weak self] in
+            guard let self, !endPull.isPulling else { return }
+            endPullFalls = false
+            endPullView.isHidden = true
         }
     }
 
@@ -4132,6 +4252,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         guard !isBaking else { return }
         updateWindow()
         trackInkDrag()
+        trackEndPull()
     }
 
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
@@ -4142,16 +4263,23 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         pendingPage = nil
         noteEdges()
+        beginEndPull()
         dropLaser()
         if fingersDraw { document.dismissNotices(.twoFingersScroll) }
     }
 
+    func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {
+        endPullLift = (layout.single == nil ? velocity.y : velocity.x) * 1000
+    }
+
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if finishEndPull() { return }
         if let delta = swipedTurn() { turnPage(by: delta) }
     }
 
     func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
         pendingPage = nil
+        cancelEndPull()
         dropLaser()
         addPageCard.isHidden = true
         if fingersDraw { document.dismissNotices(.twoFingersScroll) }

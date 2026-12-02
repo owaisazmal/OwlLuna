@@ -6,8 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Pulling past the last page adds a page like it. With pages in a stack, pull up past the foot of the last page: a thread under it fills as you pull, and letting go once it is full adds the page and scrolls to it. One page at a time, swipe past the last page and the edge of the next sheet slides in, in the same paper, with Release on it once letting go would add it. A short pull falls back and adds nothing, and so does a quick flick, so flicking to the end of a notebook doesn't add pages. Undo takes the page away. VoiceOver has Add Page in the last page's actions. The pull is off on a Mac, while presenting, in a notebook that can only be read, and on an open whiteboard.
+
 ### Changed
 
+- Add › Page at End, and the Add Page card under the last page on an iPhone, add a page like the last page with paper: same ruling, colour and size, passing over PDF pages and whiteboards. Before, they used the notebook's own paper. When no page has paper, they still do.
 - On an iPhone Duo opened out, the editor is laid out like the folded cover, so the page gets the room the bar and the tray took. Held sideways, back, Undo, Redo, the pens, Eraser, Lasso, Add and More stand in the column down the right under the clock; held upright, they stand in a row in the band across the top. The notebook's title and page number sit over the top of the page, nothing floats over its foot, and the Pages column stays beside it. Record Audio, Recordings, Show Tools and Export are in More, as on the cover.
 - Pens that run on past the end of the rail or the band fade out there instead of being cut off.
 - On an iPhone Duo opened out, the library is laid out like the folded cover too, with no sidebar and no bar at the top. Held sideways, the thumb index stands in the column down the right under the clock: New, the shelves' tabs, then Shelves and Settings. Held upright, the tabs hang from the band across the top, the chosen one in cloth and reaching lower, with New at the start and Shelves and Settings at the end; they scroll sideways when there are many. Turning or folding the phone keeps the shelf you chose, and dropping notebooks on a folder's tab still moves them there.
