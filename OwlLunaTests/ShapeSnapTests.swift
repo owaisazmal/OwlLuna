@@ -233,6 +233,22 @@ final class ShapeSnapTests: XCTestCase {
         XCTAssertNil(ShapeSnap.snapped(pencilStroke((0...40).map { CGPoint(x: 200 + 150 * cos(CGFloat($0) / 40 * .pi), y: 300 - 150 * sin(CGFloat($0) / 40 * .pi)) })))
     }
 
+    /// Begun at any corner and drawn either way round, a figure is redrawn starting at the corner nearest where the hand began.
+    func testAFigureIsRedrawnStartingAtTheCornerTheHandBeganAt() throws {
+        let box = [CGPoint(x: 100, y: 100), CGPoint(x: 300, y: 104), CGPoint(x: 296, y: 240), CGPoint(x: 98, y: 236)]
+        let triangle = [CGPoint(x: 200, y: 100), CGPoint(x: 320, y: 300), CGPoint(x: 90, y: 290)]
+        for (figure, name) in [(box, "box"), (triangle, "triangle")] {
+            for turn in figure.indices {
+                let ring = Array(figure[turn...] + figure[..<turn])
+                for (way, corners) in [("forwards", ring), ("backwards", [ring[0]] + ring.dropFirst().reversed())] {
+                    let snapped = try XCTUnwrap(ShapeSnap.snapped(pencilStroke(along(corners + [corners[0]]))), "\(name) from corner \(turn) \(way)")
+                    let first = try XCTUnwrap(snapped.stroke.path.first).location
+                    XCTAssertEqual(ShapeRecognizer.distance(first, corners[0]), 0, accuracy: 8, "\(name) begun at corner \(turn) \(way)")
+                }
+            }
+        }
+    }
+
     private let start = CGPoint(x: 100, y: 300)
 
     /// Half a second of drawing from `time`, coming to rest at `time + 0.5`.

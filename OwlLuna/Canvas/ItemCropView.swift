@@ -26,7 +26,7 @@ final class ItemCropView: UIView, UIGestureRecognizerDelegate {
     private let knobs: [UIView] = (0..<8).map { _ in UIView() }
     private var grab: Grab?
     private var start = PageItem.wholePicture
-    private lazy var pan = UIPanGestureRecognizer(target: self, action: #selector(dragged))
+    private lazy var pan = GripPan(target: self, action: #selector(dragged))
     private lazy var edges = Edge.allCases.map { CropEdgeElement(edge: $0, view: self) }
 
     init(item: PageItem, picture contents: Any?, assets: URL, scale: CGFloat) {
@@ -199,18 +199,18 @@ final class ItemCropView: UIView, UIGestureRecognizerDelegate {
         return edges.isEmpty ? .slide : .edges(edges)
     }
 
-    @objc private func dragged(_ gesture: UIPanGestureRecognizer) {
+    /// What the drag moves is picked where the touch came down, and moves as far as the touch has from there.
+    @objc private func dragged(_ gesture: GripPan) {
         let frame = pictureFrame
         guard frame.width > 0, frame.height > 0 else { return }
-        let moved = gesture.translation(in: self)
+        let down = gesture.start(in: self), point = gesture.location(in: self)
         switch gesture.state {
         case .began:
-            let point = gesture.location(in: self)
-            grab = grab(at: CGPoint(x: point.x - moved.x, y: point.y - moved.y))
+            grab = grab(at: down)
             start = crop
             fallthrough
         case .changed:
-            let delta = CGPoint(x: moved.x / frame.width, y: moved.y / frame.height)
+            let delta = CGPoint(x: (point.x - down.x) / frame.width, y: (point.y - down.y) / frame.height)
             switch grab {
             case .edges(let edges): crop = kept(Self.moved(start, edges: edges, by: delta, least: least))
             case .slide: crop = kept(Self.slid(start, by: delta), slid: true)

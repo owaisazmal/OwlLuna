@@ -13,10 +13,14 @@ final class ShapeStripTests: XCTestCase {
 
     func testADragGivesTheShapeInItsBoxWhicheverWayItGoes() {
         XCTAssertEqual(ShapeKind.line.shape(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 110, y: 12)),
-                       .line(CGPoint(x: 10, y: 11), CGPoint(x: 110, y: 11)), "a line dragged nearly level is made level")
+                       .line(CGPoint(x: 10, y: 10), CGPoint(x: 110, y: 10)), "a line dragged nearly level is made level, with its start where it was")
+        XCTAssertEqual(ShapeKind.line.shape(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 12, y: 110)),
+                       .line(CGPoint(x: 10, y: 10), CGPoint(x: 10, y: 110)), "and one nearly upright, upright")
+        XCTAssertEqual(ShapeKind.line.shape(from: CGPoint(x: 10, y: 110), to: CGPoint(x: 8, y: 10)),
+                       .line(CGPoint(x: 10, y: 110), CGPoint(x: 10, y: 10)), "whichever way it goes")
         XCTAssertEqual(ShapeKind.line.shape(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 60, y: 90)), .line(CGPoint(x: 10, y: 10), CGPoint(x: 60, y: 90)))
         XCTAssertEqual(ShapeKind.arrow.shape(from: CGPoint(x: 110, y: 12), to: CGPoint(x: 10, y: 10), width: 2),
-                       .arrow(CGPoint(x: 110, y: 11), CGPoint(x: 10, y: 11), head: 20), "an arrow points where the drag ends, and is squared as a line is")
+                       .arrow(CGPoint(x: 110, y: 12), CGPoint(x: 10, y: 12), head: 20), "an arrow points where the drag ends, and is squared as a line is")
         XCTAssertEqual(ShapeKind.circle.shape(from: CGPoint(x: 100, y: 100), to: .zero),
                        .ellipse(center: CGPoint(x: 50, y: 50), radii: CGSize(width: 50, height: 50), rotation: 0))
         XCTAssertEqual(ShapeKind.circle.shape(from: .zero, to: CGPoint(x: 200, y: 100)),
@@ -27,6 +31,25 @@ final class ShapeStripTests: XCTestCase {
                        .polygon([CGPoint(x: 0, y: 10), CGPoint(x: 40, y: 10), CGPoint(x: 40, y: 50), CGPoint(x: 0, y: 50)]))
         XCTAssertEqual(ShapeKind.triangle.shape(from: CGPoint(x: 60, y: 40), to: .zero),
                        .polygon([CGPoint(x: 30, y: 0), CGPoint(x: 60, y: 40), CGPoint(x: 0, y: 40)]), "a triangle stands on the box's foot")
+    }
+
+    func testAShapeIsDrawnFromWhereTheDragBegan() throws {
+        let tool = PKInkingTool(.monoline, color: .black, width: 2)
+        let box = CGRect(x: 100, y: 80, width: 160, height: 120)
+        let corners = [CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.minY), CGPoint(x: box.maxX, y: box.maxY), CGPoint(x: box.minX, y: box.maxY)]
+        // A triangle has no corner at the top of its box, so it starts at the vertex nearest the corner the drag began at.
+        let apexes = [CGPoint(x: box.midX, y: box.minY), CGPoint(x: box.midX, y: box.minY), corners[2], corners[3]]
+        for (index, from) in corners.enumerated() {
+            let to = CGPoint(x: box.minX + box.maxX - from.x, y: box.minY + box.maxY - from.y)
+            for (kind, begins) in [(ShapeKind.rectangle, from), (.triangle, apexes[index])] {
+                let stroke = ShapeSnap.stroke(kind.shape(from: from, to: to), tool: tool, startingNear: from)
+                let first = try XCTUnwrap(stroke.path.first).location, last = try XCTUnwrap(stroke.path.last).location
+                XCTAssertEqual(first.x, begins.x, accuracy: 0.01, "\(kind) dragged from \(from)")
+                XCTAssertEqual(first.y, begins.y, accuracy: 0.01, "\(kind) dragged from \(from)")
+                XCTAssertEqual(ShapeRecognizer.distance(last, begins), 0, accuracy: 0.01, "it closes where it began")
+                XCTAssertEqual(PKDrawing(strokes: [stroke]).bounds.width, box.width, accuracy: 8, "and is the same figure")
+            }
+        }
     }
 
     func testAShapeIsDrawnInThePensInkAndReadsAsItself() throws {

@@ -26,6 +26,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - On an iPhone Duo opened out, OwlLuna no longer freezes while you scroll between pages, which happened most when zoomed out. iOS 27 shrinks the bar at the top as you scroll, the pages scrolled back to keep their place on the screen, and the bar came back for that, over and over, until OwlLuna stopped answering and could only be closed. The editor's bar now stays as it is.
 - On a folded iPhone Duo, a recording started from More can be stopped from the rail, where a Stop button stands while it runs. Before, the only way to stop it was to leave the notebook.
 - On an iPhone Duo, notices such as "One finger writes" come down under the notebook's title and page number instead of behind them.
+- A shape drawn from the Shapes strip starts exactly where the pen touches the page. Before, it started a little way along the drag, about 10 points, and further the faster you drew. A line or arrow drawn nearly level or upright is now straightened by moving its end, so its start stays where you began, and a rectangle or triangle is drawn starting from the corner you began at.
+- When cropping a picture, the edge you touch is the one that moves, and it stays under your finger or Pencil instead of trailing behind it. Before, a quick drag that began on an edge could leave the crop as it was.
 
 ## [1.0.0-build.8] - 2026-11-29
 

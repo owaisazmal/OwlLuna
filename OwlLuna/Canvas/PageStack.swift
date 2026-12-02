@@ -134,7 +134,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// While a shape is picked from the strip over the tray: the overlay that takes the drags, and where on which page one began.
     private var shapeOverlay: ShapeOverlay?
     private var shapeDrag: (pageID: UUID, start: CGPoint)?
-    private lazy var shapePan = UIPanGestureRecognizer(target: self, action: #selector(shapePanned))
+    private lazy var shapePan = GripPan(target: self, action: #selector(shapePanned))
     /// Nothing on the page can be changed by hand while it is presented or replayed, while ink or text is being
     /// selected, or while it is being searched.
     private var isLocked: Bool { isPresenting || replay != nil || isSelectingInk || isFinding || textOverlay != nil }
@@ -2447,14 +2447,14 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         shapeOverlay = overlay
     }
 
-    /// A drag on a page draws the picked shape there in the pen's ink, from where it began to where it is, kept to
-    /// the page. Letting go puts it on the page as one undo step.
-    @objc private func shapePanned(_ gesture: UIPanGestureRecognizer) {
+    /// A drag on a page draws the picked shape there in the pen's ink, from where the pen came down to where it is,
+    /// kept to the page. Letting go puts it on the page as one undo step.
+    @objc private func shapePanned(_ gesture: GripPan) {
         guard let overlay = shapeOverlay, let kind = toolbox.shape, let tool = toolbox.pen?.tool, bakedScale > 0 else { return }
-        let point = stackPoint(gesture), moved = gesture.translation(in: contentView)
+        let point = stackPoint(gesture)
         switch gesture.state {
         case .began:
-            let start = CGPoint(x: point.x - moved.x / bakedScale, y: point.y - moved.y / bakedScale)
+            let down = gesture.start(in: contentView), start = CGPoint(x: down.x / bakedScale, y: down.y / bakedScale)
             guard let (id, frame) = stackFrames.first(where: { $0.value.contains(start) }), document.loadedInk(id) != nil else {
                 shapeDrag = nil
                 return

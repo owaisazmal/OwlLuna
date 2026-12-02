@@ -98,16 +98,16 @@ enum ShapeKind: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// A circle is the ellipse in the drag's box, and a true circle when the box is nearly square. A triangle
-    /// stands on the box's foot. An arrow points where the drag ends, its head larger for a wider pen.
+    /// stands on the box's foot. A line or an arrow nearly level or upright is made so by moving its end, never
+    /// its start; an arrow points where the drag ends, its head larger for a wider pen.
     func shape(from a: CGPoint, to b: CGPoint, width: CGFloat = 0) -> SnappedShape {
         let box = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
         switch self {
         case .line:
-            let (start, end) = ShapeRecognizer.squared(a, b)
-            return .line(start, end)
+            return .line(a, ShapeRecognizer.squared(end: b, keepingStart: a))
         case .arrow:
-            let (tail, tip) = ShapeRecognizer.squared(a, b)
-            return .arrow(tail, tip, head: min(14 + 3 * width, ShapeRecognizer.distance(tail, tip) / 3))
+            let tip = ShapeRecognizer.squared(end: b, keepingStart: a)
+            return .arrow(a, tip, head: min(14 + 3 * width, ShapeRecognizer.distance(a, tip) / 3))
         case .circle:
             var radii = CGSize(width: box.width / 2, height: box.height / 2)
             if abs(radii.width - radii.height) < 0.14 * max(radii.width, radii.height) {

@@ -125,9 +125,12 @@ enum ShapeRecognizer {
         return (0..<limit).map { points[min(Int((Double($0) * step).rounded()), points.count - 1)] }
     }
 
+    /// How near level or upright a line has to be to be made exactly so.
+    private static let squareLimit = 3 * CGFloat.pi / 180
+
     /// Within three degrees of level or upright, a line is made exactly so.
     static func squared(_ a: CGPoint, _ b: CGPoint) -> (CGPoint, CGPoint) {
-        let angle = abs(atan2(b.y - a.y, b.x - a.x)), limit = 3 * CGFloat.pi / 180
+        let angle = abs(atan2(b.y - a.y, b.x - a.x)), limit = squareLimit
         if angle < limit || angle > .pi - limit {
             let y = (a.y + b.y) / 2
             return (CGPoint(x: a.x, y: y), CGPoint(x: b.x, y: y))
@@ -137,6 +140,14 @@ enum ShapeRecognizer {
             return (CGPoint(x: x, y: a.y), CGPoint(x: x, y: b.y))
         }
         return (a, b)
+    }
+
+    /// Where a line dragged from `start` to `end` ends once it is made level or upright, as `squared` does, with its start kept.
+    static func squared(end: CGPoint, keepingStart start: CGPoint) -> CGPoint {
+        let angle = abs(atan2(end.y - start.y, end.x - start.x)), limit = squareLimit
+        if angle < limit || angle > .pi - limit { return CGPoint(x: end.x, y: start.y) }
+        if abs(angle - .pi / 2) < limit { return CGPoint(x: start.x, y: end.y) }
+        return end
     }
 
     /// Ramer, Douglas and Peucker: the fewest points that stay within `tolerance` of the path.
@@ -296,7 +307,8 @@ enum ShapeRecognizer {
 
 extension SnappedShape {
     /// The points a stroke is drawn through. PencilKit's path is a smooth curve through its points, so each corner
-    /// is given three times to keep it sharp, and a closed curve runs a little past its start to join up.
+    /// is given three times to keep it sharp, and a closed curve runs a little past its start to join up. A closed
+    /// figure begins at the corner nearest `start`, an ellipse at the angle nearest it.
     func controlPoints(startingNear start: CGPoint) -> [CGPoint] {
         func side(_ a: CGPoint, _ b: CGPoint) -> [CGPoint] {
             let steps = max(1, Int(ShapeRecognizer.distance(a, b) / 24))
@@ -319,8 +331,9 @@ extension SnappedShape {
         case .polyline(let corners):
             return through(corners)
         case .polygon(let corners):
-            guard let first = corners.first else { return [] }
-            return through(corners + [first])
+            guard let near = corners.indices.min(by: { ShapeRecognizer.distance(corners[$0], start) < ShapeRecognizer.distance(corners[$1], start) }) else { return [] }
+            let turned = Array(corners[near...] + corners[..<near])
+            return through(turned + [turned[0]])
         case .ellipse(let centre, let radii, let rotation):
             let around = 2 * CGFloat.pi * max(radii.width, radii.height)
             let count = min(max(Int(around / 8), 28), 160)
