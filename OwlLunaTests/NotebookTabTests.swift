@@ -237,6 +237,155 @@ final class NotebookTabTests: XCTestCase {
         XCTAssertFalse(window.goesToItsWindow(shown))
     }
 
+    // MARK: Places
+
+    private func place(_ zoom: CGFloat = 2) -> EditorPlace {
+        EditorPlace(pageID: UUID(), point: CGPoint(x: 10, y: 20), share: CGPoint(x: 0.5, y: 0.5), zoom: zoom)
+    }
+
+    /// Makes the tab on show report `place`, as its editor does once on screen.
+    private func report(_ place: EditorPlace?, for notebook: UUID, in window: EditorWindow) {
+        window.placeOfShown = (notebook, { place })
+    }
+
+    func testATabComesBackAtThePlaceItWasLeftAt() {
+        let window = EditorWindow()
+        let first = UUID(), second = UUID(), mine = place(3)
+        window.show(OpenNotebook(id: first))
+        window.show(OpenNotebook(id: second))
+        report(mine, for: second, in: window)
+        window.select(first)
+        XCTAssertEqual(window.place(for: OpenNotebook(id: second)), mine)
+        XCTAssertNil(window.place(for: OpenNotebook(id: first)), "a tab never left has no place yet")
+        XCTAssertNil(window.placeOfShown, "the editor that was on show no longer answers")
+        XCTAssertNil(window.place(for: OpenNotebook(id: second, pageID: UUID())), "a tab opened at a page has no place")
+    }
+
+    func testAStepAndAnOtherWindowsSelectionRecordThePlaceToo() {
+        let window = EditorWindow()
+        let ids = [UUID(), UUID(), UUID()]
+        ids.forEach { window.show(OpenNotebook(id: $0)) }
+        let last = place(), middle = place()
+        report(last, for: ids[2], in: window)
+        window.step(1)
+        XCTAssertEqual(window.places[ids[2]], last)
+        report(middle, for: ids[0], in: window)
+        window.step(1)
+        XCTAssertEqual(window.places[ids[0]], middle)
+    }
+
+    func testATabShownAtAPageDropsItsOldPlace() {
+        let window = EditorWindow()
+        let first = UUID(), second = UUID()
+        window.show(OpenNotebook(id: first))
+        window.show(OpenNotebook(id: second))
+        report(place(), for: second, in: window)
+        window.select(first)
+        XCTAssertNotNil(window.places[second])
+        window.show(OpenNotebook(id: second, pageID: UUID()))
+        XCTAssertNil(window.places[second])
+        window.select(first)
+        report(place(), for: first, in: window)
+        window.show(OpenNotebook(id: first, pageID: UUID()))
+        XCTAssertNil(window.places[first], "also when it is the tab on show that is sent to a page")
+    }
+
+    func testAPlaceGoesWithItsTab() {
+        let window = EditorWindow()
+        let ids = [UUID(), UUID(), UUID(), UUID()]
+        ids.forEach { window.show(OpenNotebook(id: $0)) }
+        for id in ids.dropLast() {
+            window.select(id)
+            report(place(), for: id, in: window)
+        }
+        window.select(ids[3])
+        XCTAssertEqual(Set(window.places.keys), Set(ids.dropLast()))
+        window.removeTab(ids[0])
+        XCTAssertNil(window.places[ids[0]], "closed or moved beside")
+        window.keepTabs { $0 != ids[1] }
+        XCTAssertNil(window.places[ids[1]], "a notebook that left the library")
+        XCTAssertNotNil(window.places[ids[2]])
+    }
+
+    func testRemovingTheTabOnShowNeverRecordsItsPlaceForTheNext() {
+        let window = EditorWindow()
+        let first = UUID(), second = UUID(), third = UUID()
+        [first, second, third].forEach { window.show(OpenNotebook(id: $0)) }
+        report(place(), for: third, in: window)
+        window.removeTab(third)
+        XCTAssertNil(window.placeOfShown)
+        XCTAssertEqual(window.selected, second)
+        window.select(first)
+        XCTAssertNil(window.places[second], "the tab that took its place never showed an editor")
+        XCTAssertNil(window.places[third])
+    }
+
+    func testAStalePlaceIsNeverRecordedForAnotherTab() {
+        let window = EditorWindow()
+        let first = UUID(), locked = UUID(), third = UUID()
+        [first, locked, third].forEach { window.show(OpenNotebook(id: $0)) }
+        window.select(first)
+        report(place(), for: first, in: window)
+        window.show(OpenNotebook(id: locked))
+        XCTAssertNotNil(window.places[first])
+        // The locked notebook's editor never appeared, so nothing is registered for it.
+        window.select(third)
+        XCTAssertNil(window.places[locked])
+        XCTAssertNil(window.places[third])
+
+        window.select(first)
+        let before = window.places[first]
+        window.placeOfShown = (locked, { self.place() })
+        window.select(third)
+        XCTAssertEqual(window.places[first], before, "a closure tied to another notebook records nothing")
+    }
+
+    func testATabWhoseEditorSaysNothingKeepsItsOldPlace() {
+        let window = EditorWindow()
+        let first = UUID(), second = UUID(), kept = place(4)
+        window.show(OpenNotebook(id: first))
+        window.show(OpenNotebook(id: second))
+        report(kept, for: second, in: window)
+        window.select(first)
+        window.select(second)
+        report(nil, for: second, in: window)
+        window.select(first)
+        XCTAssertEqual(window.places[second], kept)
+    }
+
+    func testGoingBackToTheLibraryKeepsPlacesOfSeveralTabsOnly() {
+        let window = EditorWindow()
+        let first = UUID(), second = UUID(), early = place(), shown = place(5)
+        window.show(OpenNotebook(id: first))
+        report(early, for: first, in: window)
+        window.show(OpenNotebook(id: second))
+        report(shown, for: second, in: window)
+        window.recordShown()
+        _ = window.park()
+        XCTAssertEqual(window.places[first], early)
+        XCTAssertEqual(window.places[second], shown, "the tab on show when the editor closed")
+        XCTAssertNil(window.placeOfShown)
+        XCTAssertEqual(window.place(for: window.tabs[1]), shown, "and the library opens them as they were left")
+
+        window.removeTab(first)
+        report(place(), for: second, in: window)
+        window.recordShown()
+        _ = window.park()
+        XCTAssertTrue(window.places.isEmpty, "a notebook on its own keeps nothing")
+    }
+
+    func testATabBeyondTheLimitTakesItsPlaceAway() {
+        let window = EditorWindow()
+        let ids = (0..<EditorWindow.tabLimit).map { _ in UUID() }
+        ids.forEach { window.show(OpenNotebook(id: $0)) }
+        window.select(ids[0])
+        report(place(), for: ids[0], in: window)
+        window.select(ids[1])
+        window.show(OpenNotebook(id: UUID()))
+        XCTAssertFalse(window.tabs.contains { $0.id == ids[0] })
+        XCTAssertNil(window.places[ids[0]])
+    }
+
     func testAWindowRemembersItsTabs() {
         let scene = "test-\(UUID().uuidString)"
         let shown = UUID(), beside = UUID(), tabs = [UUID(), shown, UUID()]

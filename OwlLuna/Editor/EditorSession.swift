@@ -58,6 +58,8 @@ protocol EditorCanvasControlling: AnyObject {
     func setSelectingText(_ selecting: Bool)
     func selectAllText()
     func highlightSelectedText(_ color: HighlightColor)
+    /// Where the pages are now, for a tab to come back to. Nil until they are on screen.
+    func place() -> EditorPlace?
 }
 
 struct ItemSelection: Equatable {
@@ -185,12 +187,19 @@ final class EditorSession {
     /// The last page that isn't a whiteboard, for leaving a whiteboard by.
     @ObservationIgnored private var lastPage: UUID?
 
-    init(document: NotebookDocument, initialPageID: UUID? = nil) {
+    /// Where the pages were left when this notebook's tab was last on show. The canvas opens there.
+    let initialPlace: EditorPlace?
+    /// Where the pages are now, for the tab to come back to.
+    var place: EditorPlace? { canvas?.place() }
+
+    init(document: NotebookDocument, initialPageID: UUID? = nil, initialPlace: EditorPlace? = nil) {
         self.document = document
         recorder = NotebookRecorder(document: document)
         finder = NotebookFinder(document: document)
         let saved = document.manifest.library.currentPage
-        currentPage = max(0, min(initialPageID.flatMap(document.index(of:)) ?? saved, document.pages.count - 1))
+        let placed = initialPageID == nil ? initialPlace.flatMap { document.index(of: $0.pageID) } : nil
+        self.initialPlace = placed == nil ? nil : initialPlace
+        currentPage = max(0, min(initialPageID.flatMap(document.index(of:)) ?? placed ?? saved, document.pages.count - 1))
         // A Mac shows no Draw With choice, so a pointer always draws there.
         drawingInput = Device.isMac
             ? .anyInput

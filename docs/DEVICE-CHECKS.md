@@ -505,6 +505,8 @@ Two windows, in Split View and then Stage Manager:
 
 Expect: a notebook open in one window is brought forward there, never opened twice. The pen is shared, both windows save, and the other window carries on.
 
+Place, with two tabs: in the first, pinch in, scroll partway down and to one side, switch to the second tab and back. Repeat at Fit Page (⌘9), on an open whiteboard, in single flow, after turning the iPad while the other tab is on show, and after a visit to the library. Expect each tab back at the same zoom with the same part of the page in view, with no jump from the top of the page. A link to a page in the first tab still opens at that page.
+
 Many tabs, on an Xcode build: open twelve heavy, PDF and photo notebooks as tabs. For 30 minutes, step through them with ⇧⌘], write, undo, record for five minutes and leave the app twice, writing down memory every five minutes. Expect no crash or `JetsamEvent`, no blank tab, undo kept per tab, and memory levelling off. With twelve open, Open Another Notebook in a Tab… is greyed out. Keep an Allocations trace.
 
 ## Resizing the editor

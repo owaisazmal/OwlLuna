@@ -231,4 +231,80 @@ final class NotebookTabsUITests: XCTestCase {
         app.buttons["editor.back"].tap()
         XCTAssertTrue(app.buttons["notebook.Studio Notes 2"].waitForExistence(timeout: 30), "going back to the library closes everything")
     }
+
+    func testATabComesBackZoomedAndScrolledAsItWasLeft() throws {
+        let app = launch(["-resetStorage", "-seedLibrary", "4"])
+        let studio = app.buttons["notebook.Studio Notes 2"]
+        XCTAssertTrue(studio.waitForExistence(timeout: 30))
+        studio.tap()
+        XCTAssertTrue(app.buttons["editor.ribbon"].waitForExistence(timeout: 20))
+        app.buttons["editor.title"].tap()
+        app.buttons["Open Another Notebook in a Tab…"].firstMatch.tap()
+        pick("Physics II 3", in: app)
+        let studioTab = app.buttons["tabs.tab.Studio Notes 2"], physicsTab = app.buttons["tabs.tab.Physics II 3"]
+        XCTAssertTrue(physicsTab.waitForExistence(timeout: 10))
+        studioTab.tap()
+        wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH 'Studio Notes 2'"), evaluatedWith: app.buttons["editor.title"])], timeout: 10)
+        let canvas = app.element("page.canvas.1")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10))
+
+        // A mark at fit width is the landmark; zooming about the middle then moves the view away from the page's top-left.
+        let fit = canvas.frame
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3))
+            .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.4)), withVelocity: 400, thenHoldForDuration: 0.05)
+        wait(for: [expectation(for: NSPredicate(format: "value == '1 stroke'"), evaluatedWith: canvas)], timeout: 5)
+        canvas.pinch(withScale: 2.5, velocity: 1.5)
+        sleep(1)
+        let before = canvas.frame
+        let shotBefore = pageShot(app)
+        attach(app, "place-before")
+        XCTAssertNotEqual(before, fit, "the page is zoomed: \(fit) became \(before)")
+
+        physicsTab.tap()
+        wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH 'Physics II 3'"), evaluatedWith: app.buttons["editor.title"])], timeout: 10)
+        XCTAssertTrue(app.element("page.canvas.1").waitForExistence(timeout: 10))
+        studioTab.tap()
+        wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH 'Studio Notes 2'"), evaluatedWith: app.buttons["editor.title"])], timeout: 10)
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10))
+        sleep(2)
+        attach(app, "place-after")
+
+        let after = app.element("page.canvas.1").frame
+        XCTAssertEqual(after.minX, before.minX, accuracy: 2, "scrolled sideways as it was left")
+        XCTAssertEqual(after.minY, before.minY, accuracy: 2, "scrolled down as it was left")
+        XCTAssertEqual(after.width, before.width, accuracy: 2, "zoomed as it was left")
+        XCTAssertEqual(after.height, before.height, accuracy: 2, "zoomed as it was left")
+        let differing = differingShare(shotBefore, pageShot(app))
+        XCTAssertLessThan(differing, 0.005, "the page shows the same part: \(differing * 100)% of it differs")
+    }
+
+    /// The page area of the screen: below the editor bar and above the tool tray.
+    private func pageShot(_ app: XCUIApplication) -> (image: CGImage, region: CGRect)? {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return nil }
+        let scale = CGFloat(image.width) / app.windows.firstMatch.frame.width
+        let top = app.buttons["editor.back"].frame.maxY, bottom = app.element("editor.tools.tray").frame.minY
+        return (image, CGRect(x: 0, y: top * scale, width: CGFloat(image.width), height: (bottom - top) * scale).integral)
+    }
+
+    /// The share of the page area's pixels that differ by more than 24 in any channel.
+    private func differingShare(_ first: (image: CGImage, region: CGRect)?, _ second: (image: CGImage, region: CGRect)?) -> Double {
+        guard let first, let second, first.region == second.region,
+              let one = first.image.cropping(to: first.region), let two = second.image.cropping(to: second.region) else { return 1 }
+        func bytes(_ image: CGImage) -> [UInt8] {
+            var data = [UInt8](repeating: 0, count: image.width * image.height * 4)
+            let context = CGContext(data: &data, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return data
+        }
+        let a = bytes(one), b = bytes(two)
+        var differing = 0
+        for pixel in 0..<(one.width * one.height) {
+            for channel in 0..<3 where abs(Int(a[pixel * 4 + channel]) - Int(b[pixel * 4 + channel])) > 24 {
+                differing += 1
+                break
+            }
+        }
+        return Double(differing) / Double(one.width * one.height)
+    }
 }

@@ -74,7 +74,7 @@ struct EditorPanes: View {
         let length = ((stacked ? size.height : size.width) - Self.dividerWidth) * window.split
         let current = current
         return (stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))) {
-            EditorScreen(notebookID: current.id, initialPageID: current.pageID, sceneID: sceneID, beforeClose: beforeClose) { closed(current.id) }
+            EditorScreen(notebookID: current.id, initialPageID: current.pageID, initialPlace: window.place(for: current), sceneID: sceneID, beforeClose: beforeClose) { closed(current.id) }
                 .id(current.id)
                 .environment(\.editorPane, window.beside == nil ? .single : .primary)
                 .frame(width: split && !stacked ? length : nil, height: split && stacked ? length : nil)
@@ -137,6 +137,7 @@ struct EditorPanes: View {
     /// On the way back to the library the notebook beside this one and the tabs behind the bar are saved and closed first.
     private func beforeClose() async -> Bool {
         guard window.closing == .library else { return true }
+        window.recordShown()
         window.isLeaving = true
         guard await closeBeside() else {
             window.isLeaving = false

@@ -200,6 +200,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// The place a drag of the width keeps from its first step, and where that left the scroll, so the steps don't drift.
     private var heldPlace: (place: ReadersPlace, offset: CGPoint)?
     private var firstInkPage: UUID?
+    /// The place the tab was left at, kept until the pages appear so a change of size before then goes back to it.
+    private var opening: EditorPlace?
     private var firstInkReported = false
     private let openedAt = CACurrentMediaTime()
     private var openInterval: OSSignpostIntervalState?
@@ -218,6 +220,10 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         pages = document.pages
         linkTitles = LinkTitles(pages: pages, notebooks: session.notebookTitles)
         pageFlow = session.pageFlow
+        if let place = session.initialPlace {
+            stackZoom = place.stackZoom
+            boardViews = place.boards.mapValues { ($0.middle, $0.zoom) }
+        }
         rebuildLayout()
     }
 
@@ -340,6 +346,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         hasAppeared = true
+        opening = nil
         keepsAnchor = true
         toolTrayDidChange()
     }
@@ -400,23 +407,34 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         // and the scroll position is mid-change when the view resizes.
         let page = isFirst ? session.currentPage : isPresenting || replay != nil ? pendingPage ?? session.currentPage : currentPage
         let middle = isFirst || !isSolo ? nil : boardMiddle(of: lastBounds.size)
+        if isFirst { opening = openingPlace(at: page) }
+        let opening = hasAppeared ? nil : opening.flatMap { place in index(of: place.pageID).map { (place, $0) } }
         lastBounds = bounds
         if isFirst {
             firstInkPage = pages.indices.contains(page) ? pages[page].id : nil
             lastSafeTop = view.safeAreaInsets.top
             if pages.indices.contains(page) {
-                if pages[page].isBoard { soloID = pages[page].id }
+                if pages[page].isBoard, opening?.0.isBoardOpen ?? true { soloID = pages[page].id }
                 singleID = pages[page].id
             }
             rebuildLayout()
         }
         measure()
         layoutZoomPanel()
-        bake(zoom: zoom)
+        if let (place, index) = opening, !isSolo {
+            // A place left at Fit Page can be below the smallest zoom; the page's own Fit Page zoom is as far as it goes.
+            minimumZoom = min(minimumZoom, max(place.zoom, fitZoom(.page, page: index)))
+        }
+        bake(zoom: isSolo ? zoom : opening?.0.zoom ?? zoom)
         if let middle {
             center(on: middle)
         } else if isSolo {
             placeBoard()
+        } else if case let (place, index)? = opening {
+            let frame = layout.frames[index]
+            restore(ReadersPlace(point: CGPoint(x: frame.minX + place.point.x, y: frame.minY + place.point.y),
+                                 share: place.share, pageTop: place.isAtPageTop ? index : nil))
+            if isFirst { firstInkPage = pages[currentPage].id }
         } else {
             scrollToPage(page, animated: false)
         }
@@ -426,6 +444,12 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     }
 
     private var windowTop: CGFloat? { view.window.map { view.convert(CGPoint.zero, to: $0).y } }
+
+    /// The place the tab was left at, if it is on the page the editor opens at.
+    private func openingPlace(at page: Int) -> EditorPlace? {
+        guard let place = session.initialPlace, !isPresenting, pages.indices.contains(page), pages[page].id == place.pageID else { return nil }
+        return place
+    }
 
     /// Only the height changed, as when the tabs, a bar or a keyboard come or go: nothing moves and nothing is laid out again.
     private func keepPlace(fromHeight old: CGFloat, top: CGFloat?) {
@@ -818,6 +842,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     func scrollToPage(_ index: Int, animated: Bool = false) {
         guard layout.frames.indices.contains(index), pages.indices.contains(index) else { return }
+        opening = nil
         if pages[index].isBoard { return openBoard(index) }
         let animated = animated && !isSolo
         closeBoard()
@@ -2346,6 +2371,23 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     }
 
     // MARK: EditorCanvasControlling
+
+    func place() -> EditorPlace? {
+        guard isViewLoaded, lastBounds != .zero, !isPresenting, effectiveScale > 0, !pages.isEmpty else { return nil }
+        let size = view.bounds.size, zoom = effectiveScale / fitScale(forWidth: size.width)
+        var boards = boardViews.mapValues { EditorPlace.Board(middle: $0.center, zoom: $0.zoom) }
+        if let soloID, isSolo {
+            let middle = boardMiddle(), area = pageArea
+            boards[soloID] = EditorPlace.Board(middle: middle, zoom: zoom)
+            return EditorPlace(pageID: soloID, point: middle, share: CGPoint(x: area.midX / size.width, y: area.midY / size.height),
+                               zoom: zoom, isBoardOpen: true, stackZoom: stackZoom, boards: boards)
+        }
+        let reader = readersPlace(in: size), index = reader.pageTop ?? layout.pageIndex(atY: reader.point.y)
+        guard layout.frames.indices.contains(index), pages.indices.contains(index) else { return nil }
+        let frame = layout.frames[index]
+        return EditorPlace(pageID: pages[index].id, point: CGPoint(x: reader.point.x - frame.minX, y: reader.point.y - frame.minY),
+                           share: reader.share, zoom: zoom, isAtPageTop: reader.pageTop != nil, stackZoom: zoom, boards: boards)
+    }
 
     /// The tool tray came or went: the pages make room for it, and "System Setting" is read again.
     func toolTrayDidChange() {

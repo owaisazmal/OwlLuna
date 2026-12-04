@@ -239,10 +239,13 @@ final class PageEndPullTests: XCTestCase {
         let left = makePull(.trailing, page: page, scale: scale)
         _ = try attach(left, frame: CGRect(x: 320, y: 20, width: 100, height: 396))
         try await waitFor("the paper") { left.isPaperDrawn }
+        left.layoutIfNeeded()
         XCTAssertEqual(left.paperFrame.minX, 0, "the strip is the sheet's leading edge")
         XCTAssertEqual(left.paperFrame.height, page.size.height * scale, accuracy: 1)
 
-        let picture = UIImage(cgImage: try XCTUnwrap(left.paperPicture), scale: 2, orientation: .up)
+        // Drawn at the screen's scale, which is 3 on an iPhone.
+        let drawn = try XCTUnwrap(left.paperPicture)
+        let picture = UIImage(cgImage: drawn, scale: CGFloat(drawn.height) / left.paperFrame.height, orientation: .up)
         let unit = page.size.width * scale / 800
         let paper = rgb(PageRenderer.paperColor(.white))
         XCTAssertLessThan(deviation(picture, in: CGRect(x: 50, y: 8, width: 60, height: 120 * unit - 16), from: paper), 0.02, "above the first rule the paper is bare")
@@ -253,6 +256,7 @@ final class PageEndPullTests: XCTestCase {
         let right = makePull(.trailing, page: page, scale: scale)
         _ = try attach(right, frame: CGRect(x: 20, y: 20, width: 100, height: 396), rtl: true)
         try await waitFor("the paper") { right.isPaperDrawn }
+        right.layoutIfNeeded()
         XCTAssertEqual(right.paperFrame.maxX, right.bounds.width, accuracy: 0.01, "in right-to-left the strip is the sheet's edge on the right")
     }
 

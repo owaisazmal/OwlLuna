@@ -5,6 +5,7 @@ import SwiftData
 struct EditorScreen: View {
     let notebookID: UUID
     var initialPageID: UUID?
+    var initialPlace: EditorPlace?
     let sceneID: String?
     /// Asked before closing; returning false leaves the editor open.
     var beforeClose: (() async -> Bool)?
@@ -24,6 +25,11 @@ struct EditorScreen: View {
     @State private var askedToUnlock = false
     /// The page on show when a sync set the document aside, which the newer version opens at.
     @State private var reopenAt: UUID?
+    /// Where the pages were when a sync set the document aside, for the newer version to open at if that page is still there.
+    @State private var reopenPlace: EditorPlace?
+    @State private var reopening = false
+    /// Asks the editor on show where its pages are.
+    @State private var placeOfEditor: (() -> EditorPlace?)?
 
     /// A locked notebook is covered until it is unlocked, and whenever the app isn't in front, so it never shows in the app switcher.
     private func isCovered(_ document: NotebookDocument) -> Bool {
@@ -34,8 +40,13 @@ struct EditorScreen: View {
         ZStack {
             Color.desk.ignoresSafeArea()
             if let document {
-                let covered = isCovered(document)
-                EditorView(document: document, initialPageID: reopenAt ?? initialPageID, isCovered: covered, close: close)
+                let covered = isCovered(document), place = placeToOpenAt(in: document)
+                EditorView(document: document, initialPageID: place == nil ? reopenAt ?? initialPageID : nil, initialPlace: place, isCovered: covered,
+                           shown: { session in
+                               let ask = { [weak session] in session?.place }
+                               placeOfEditor = ask
+                               if pane != .secondary { window?.placeOfShown = (notebookID, ask) }
+                           }, close: close)
                     .id(ObjectIdentifier(document))
                     .disabled(covered)
                     .accessibilityHidden(covered)
@@ -80,6 +91,8 @@ struct EditorScreen: View {
             guard (note.object as? UUID) == notebookID, let document, document.isSetAside, !isClosing else { return }
             let page = document.manifest.library.currentPage
             reopenAt = document.pages.indices.contains(page) ? document.pages[page].id : nil
+            reopenPlace = placeOfEditor?()
+            reopening = true
             self.document = nil
             Task { await open() }
         }
@@ -89,6 +102,12 @@ struct EditorScreen: View {
             Button("Close Anyway", role: .destructive) { closeWhileSaving() }
             Button("Try Again") { close() }
         }
+    }
+
+    /// The place the editor opens at: the tab's own, or after a sync the one the pages were at, if that page is still there.
+    private func placeToOpenAt(in document: NotebookDocument) -> EditorPlace? {
+        guard reopening else { return initialPlace }
+        return reopenPlace.flatMap { place in document.pages.contains { $0.id == place.pageID } ? place : nil }
     }
 
     private func unlock(_ document: NotebookDocument) {

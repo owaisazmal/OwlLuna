@@ -39,6 +39,10 @@ final class EditorWindow {
     /// The documents of the tabs looked at since the editor opened. They stay open while another tab is on show, so
     /// a tab comes back with its undo history; all are saved and closed on the way back to the library.
     @ObservationIgnored private(set) var documents: [UUID: NotebookDocument] = [:]
+    /// Where each tab's pages were left, zoom and all, for the tab to come back to.
+    @ObservationIgnored private(set) var places: [UUID: EditorPlace] = [:]
+    /// Asks the editor on show in the first pane where its pages are, with the notebook it shows. Set by that editor once it is on screen.
+    @ObservationIgnored var placeOfShown: (notebook: UUID, place: () -> EditorPlace?)?
     /// Shows another notebook, at a page if one is given: in a tab when there are tabs, and otherwise in place of
     /// the editor that is open, once that has saved and closed.
     @ObservationIgnored var openNotebook: ((UUID, UUID?) -> Void)?
@@ -49,6 +53,7 @@ final class EditorWindow {
     func show(_ notebook: OpenNotebook) {
         guard !isOpenElsewhere(notebook.id) else { return }
         if notebook.id != selected { leaveTab() }
+        if notebook.pageID != nil { places[notebook.id] = nil }
         if let index = tabs.firstIndex(where: { $0.id == notebook.id }) {
             tabs[index].pageID = notebook.pageID
         } else {
@@ -56,6 +61,7 @@ final class EditorWindow {
             // Past the limit, the first tab that isn't open behind the bar makes room.
             if tabs.count > Self.tabLimit, let waiting = tabs.firstIndex(where: { $0.id != notebook.id && documents[$0.id] == nil }) {
                 tabs.remove(at: waiting)
+                dropPlacesOfClosedTabs()
             }
         }
         selected = notebook.id
@@ -76,7 +82,26 @@ final class EditorWindow {
 
     /// A tab that is left comes back at the page it was left on, not the page it was first opened at.
     private func leaveTab() {
-        if let index = tabs.firstIndex(where: { $0.id == selected }) { tabs[index].pageID = nil }
+        guard let index = tabs.firstIndex(where: { $0.id == selected }) else { return }
+        tabs[index].pageID = nil
+        recordShown()
+        placeOfShown = nil
+    }
+
+    /// Notes where the tab on show has its pages. A tab whose editor hasn't reported keeps the place it had.
+    func recordShown() {
+        guard let selected, let shown = placeOfShown, shown.notebook == selected, let place = shown.place() else { return }
+        places[selected] = place
+    }
+
+    /// A place goes with its tab.
+    private func dropPlacesOfClosedTabs() {
+        places = places.filter { id, _ in tabs.contains { $0.id == id } }
+    }
+
+    /// Where a tab's pages were left, unless it is being opened at a page.
+    func place(for notebook: OpenNotebook) -> EditorPlace? {
+        notebook.pageID == nil ? places[notebook.id] : nil
     }
 
     /// Only a tab's document is kept: one that finishes opening after its tab has gone is its next editor's to hold.
@@ -96,7 +121,11 @@ final class EditorWindow {
         if id == selected { letGoOfTabsOpenElsewhere() }
         guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
         tabs.remove(at: index)
-        if selected == id { selected = tabs.isEmpty ? nil : tabs[min(index, tabs.count - 1)].id }
+        places[id] = nil
+        if selected == id {
+            placeOfShown = nil
+            selected = tabs.isEmpty ? nil : tabs[min(index, tabs.count - 1)].id
+        }
     }
 
     /// Moves a tab to where another stands on the bar, which makes room for it. The tab on show stays on show.
@@ -115,7 +144,9 @@ final class EditorWindow {
         if tabs.count < 2 {
             tabs = []
             selected = nil
+            places = [:]
         }
+        placeOfShown = nil
         for index in tabs.indices { tabs[index].pageID = nil }
         hidesChrome = false
         pickingTab = false
@@ -133,7 +164,10 @@ final class EditorWindow {
     /// Lets go of the tabs of notebooks that have left the library. The tab on show stays: its editor says what happened.
     func keepTabs(where isPresent: (UUID) -> Bool) {
         let kept = tabs.filter { $0.id == selected || isPresent($0.id) }
-        if kept.count != tabs.count { tabs = kept }
+        if kept.count != tabs.count {
+            tabs = kept
+            dropPlacesOfClosedTabs()
+        }
     }
 
     /// Whether another window has the notebook open. One editor writes each notebook, so it is never shown here.

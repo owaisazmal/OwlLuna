@@ -7,20 +7,28 @@ import UniformTypeIdentifiers
 struct EditorView: View {
     let document: NotebookDocument
     let initialPageID: UUID?
+    let initialPlace: EditorPlace?
     /// True while a locked notebook is behind its lock screen.
     var isCovered = false
+    /// Hands over the editor's session once it is on screen, for the window to ask where its pages are.
+    var shown: (EditorSession) -> Void = { _ in }
     let close: () -> Void
     @State private var slot = SessionSlot()
 
-    init(document: NotebookDocument, initialPageID: UUID? = nil, isCovered: Bool = false, close: @escaping () -> Void) {
+    init(document: NotebookDocument, initialPageID: UUID? = nil, initialPlace: EditorPlace? = nil, isCovered: Bool = false,
+         shown: @escaping (EditorSession) -> Void = { _ in }, close: @escaping () -> Void) {
         self.document = document
         self.initialPageID = initialPageID
+        self.initialPlace = initialPlace
         self.isCovered = isCovered
+        self.shown = shown
         self.close = close
     }
 
     var body: some View {
-        EditorContent(session: slot.session { EditorSession(document: document, initialPageID: initialPageID) }, isCovered: isCovered, close: close)
+        let session = slot.session { EditorSession(document: document, initialPageID: initialPageID, initialPlace: initialPlace) }
+        EditorContent(session: session, isCovered: isCovered, close: close)
+            .onAppear { shown(session) }
     }
 }
 

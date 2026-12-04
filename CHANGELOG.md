@@ -6,12 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.0-build.9] - 2026-12-03
+
 ### Added
 
 - Pulling past the last page adds a page like it. With pages in a stack, pull up past the foot of the last page: a thread under it fills as you pull, and letting go once it is full adds the page and scrolls to it. One page at a time, swipe past the last page and the edge of the next sheet slides in, in the same paper, with Release on it once letting go would add it. A short pull falls back and adds nothing, and so does a quick flick, so flicking to the end of a notebook doesn't add pages. Undo takes the page away. VoiceOver has Add Page in the last page's actions. The pull is off on a Mac, while presenting, in a notebook that can only be read, and on an open whiteboard.
 
 ### Changed
 
+- Switching between notebook tabs keeps each tab where you left it: the same zoom and the same part of the page, a page at Fit Page and an open whiteboard included. Before, a tab came back at the top of its page, fitted to the width. A tab opened at a page from a link or a search still goes to that page. Tabs keep their place across a visit to the library, but not once the app is closed.
 - Add › Page at End, and the Add Page card under the last page on an iPhone, add a page like the last page with paper: same ruling, colour and size, passing over PDF pages and whiteboards. Before, they used the notebook's own paper. When no page has paper, they still do.
 - On an iPhone Duo opened out, the editor is laid out like the folded cover, so the page gets the room the bar and the tray took. Held sideways, back, Undo, Redo, the pens, Eraser, Lasso, Add and More stand in the column down the right under the clock; held upright, they stand in a row in the band across the top. The notebook's title and page number sit over the top of the page, nothing floats over its foot, and the Pages column stays beside it. Record Audio, Recordings, Show Tools and Export are in More, as on the cover.
 - Pens that run on past the end of the rail or the band fade out there instead of being cut off.
@@ -305,7 +308,8 @@ The first build for TestFlight testers. No accounts, no ads and no tracking.
 
 - The app is now called OwlLuna. Notebooks and backups from before the rename still open.
 
-[Unreleased]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.8...HEAD
+[Unreleased]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.9...HEAD
+[1.0.0-build.9]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.8...v1.0.0-build.9
 [1.0.0-build.8]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.7...v1.0.0-build.8
 [1.0.0-build.7]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.6...v1.0.0-build.7
 [1.0.0-build.6]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.5...v1.0.0-build.6

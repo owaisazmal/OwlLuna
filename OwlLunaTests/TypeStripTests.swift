@@ -113,9 +113,20 @@ final class TypeStripTests: XCTestCase {
         return false
     }
 
+    /// Tells the page the simulator's own keyboard is gone and puts it back where it opened: on a phone that keyboard covers far more of this iPad-sized window.
+    private func noKeyboard(in controller: PageStackController) throws {
+        let screen = try XCTUnwrap(controller.view.window).screen
+        let foot = controller.view.convert(CGPoint(x: 0, y: controller.view.bounds.maxY), to: screen.coordinateSpace)
+        let gone = CGRect(x: 0, y: foot.y, width: screen.bounds.width, height: 300)
+        NotificationCenter.default.post(name: UIResponder.keyboardWillChangeFrameNotification, object: nil,
+                                        userInfo: [UIResponder.keyboardFrameEndUserInfoKey: NSValue(cgRect: gone)])
+        controller.scrollToPage(0)
+    }
+
     func testABoxAtTheFootOfAPageIsBroughtClearOfTheStrip() async throws {
         let (session, controller, textView) = try await typing(TextBox(string: "Oats"), y: 740)
         await pause(0.3)
+        try noKeyboard(in: controller)
         let covered: CGFloat = 420
         XCTAssertGreaterThan(textView.convert(textView.bounds, to: controller.view).maxY, controller.view.bounds.maxY - covered, "the box starts where the strip will stand")
 

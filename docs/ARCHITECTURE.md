@@ -260,6 +260,8 @@ Smart shelves are saved filters (`TagRule`) in `Library/smart-shelves.json` (`Sm
 
 `EditorWindow.tabs` is the notebooks open in the first pane, and only the selected one has an `EditorScreen`. The registry holds documents weakly, so `EditorWindow.documents` keeps those of visited tabs, and coming back to a tab finds its undo history.
 
+A tab that is left records where its pages were in `EditorWindow.places`: an `EditorPlace` with a point in a page's own points, the share of the view it stood at, the zoom relative to fit width, and where each whiteboard was left. The editor on show answers through `placeOfShown`, tied to its notebook so a stale editor never answers for another tab. The tab's next `PageStackController` opens there on its first layout and keeps to it until it appears. A tab opened at a page drops its place, a place goes with its tab, and places are kept in memory only.
+
 Only one window writes in a notebook. Anything that would show a notebook open in another window brings that window forward instead (`EditorWindow.goesToItsWindow`). Before the bar steps along or a tab closes, `letGoOfTabsOpenElsewhere` drops tabs another window has since opened, so the replacement is always writable here.
 
 ## One document per notebook
