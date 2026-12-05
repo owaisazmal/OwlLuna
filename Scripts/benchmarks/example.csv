@@ -1,0 +1,9 @@
+area,id,name,kind,unit,value,ok,conditions,note
+pencil-latency,tip-to-ink,Pencil tip to ink,timing,ms,38,,speed=slow; ink=pen,
+pencil-latency,tip-to-ink,Pencil tip to ink,timing,ms,41,,speed=slow; ink=pen,
+pencil-latency,tip-to-ink,Pencil tip to ink,timing,ms,36,,speed=slow; ink=pen,
+battery,hour-drain,Battery used in one hour,value,%,9,,brightness=50%; routine=lecture,
+battery,hour-drain,Battery used in one hour,value,%,10,,brightness=50%; routine=lecture,
+icloud-sync,appears-on-second-ipad,Notebook appears on the second iPad,check,,,yes,network=Wi-Fi,
+icloud-sync,appears-on-second-ipad,Notebook appears on the second iPad,check,,,yes,network=Wi-Fi,
+icloud-sync,appears-on-second-ipad,Notebook appears on the second iPad,check,,,no,network=Wi-Fi,Did not show after 5 minutes

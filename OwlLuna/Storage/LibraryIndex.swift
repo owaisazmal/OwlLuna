@@ -347,6 +347,7 @@ enum LibraryIndex {
             let package = NotebookPackage(root: root, id: id)
             var date = manifestDate(ofPackage: package.url)
             guard var load = try? await package.readManifest() else { continue }
+            await package.noteRecovery(load)
             if load.needsSave, !load.isReadOnly, let written = try? await package.writeManifest(load.manifest) {
                 load.manifest = written
                 date = manifestDate(ofPackage: package.url)

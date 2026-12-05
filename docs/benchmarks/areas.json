@@ -1,0 +1,284 @@
+{
+  "schema": 1,
+  "groups": [
+    {
+      "id": "everyday",
+      "title": "Handwriting and everyday use"
+    },
+    {
+      "id": "documents",
+      "title": "Canvas, PDFs and documents"
+    },
+    {
+      "id": "keeping",
+      "title": "Saving, recovery and sync"
+    }
+  ],
+  "areas": [
+    {
+      "id": "pencil-latency",
+      "group": "everyday",
+      "title": "Apple Pencil responsiveness",
+      "question": "How quickly does ink appear under the Pencil?",
+      "procedure": "procedures/pencil-latency.md",
+      "method": "manual",
+      "pendingReason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "start-writing",
+      "group": "everyday",
+      "title": "Time to start writing",
+      "question": "How long from opening OwlLuna to the first stroke?",
+      "procedure": "procedures/start-writing.md",
+      "method": "automated",
+      "setup": "Notebooks of 3 and 100 pages, five launches and five returns each, with one stroke written after each.",
+      "featured": [
+        {
+          "id": "cold-ready-small",
+          "label": "Cold launch until a page takes ink, small notebook"
+        },
+        {
+          "id": "cold-ready-heavy",
+          "label": "Cold launch, 100-page notebook"
+        },
+        {
+          "id": "return-first-frame-heavy",
+          "label": "Back from another app"
+        },
+        {
+          "id": "cold-save-heavy",
+          "label": "First stroke saved to disk"
+        },
+        {
+          "id": "cold-retained-heavy",
+          "label": "First stroke kept after a cold launch"
+        }
+      ]
+    },
+    {
+      "id": "battery",
+      "group": "everyday",
+      "title": "Battery use during a lecture",
+      "question": "How much battery does an hour of note-taking use?",
+      "procedure": "procedures/battery.md",
+      "method": "manual",
+      "pendingReason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "handwriting-search",
+      "group": "everyday",
+      "title": "Handwriting recognition and search",
+      "question": "Can I find a handwritten phrase later?",
+      "procedure": "procedures/handwriting-search.md",
+      "method": "automated",
+      "setup": "Generated handwriting in English, German, French and Spanish, in two print and two cursive fonts, read by Vision.",
+      "featured": [
+        {
+          "id": "searchable-time-print-en",
+          "label": "Until a new handwritten page can be searched"
+        },
+        {
+          "id": "word-accuracy-print-en",
+          "label": "Words read right, English print"
+        },
+        {
+          "id": "word-accuracy-cursive-en",
+          "label": "Words read right, English cursive"
+        },
+        {
+          "id": "search-found-print-en",
+          "label": "Searches finding the page, print"
+        },
+        {
+          "id": "search-found-cursive-en",
+          "label": "Searches finding the page, cursive"
+        },
+        {
+          "id": "search-time-print",
+          "label": "One search across the library"
+        }
+      ]
+    },
+    {
+      "id": "memory-canvas",
+      "group": "documents",
+      "title": "Memory and canvas recycling",
+      "question": "Does a long, ink-heavy notebook stay light on memory?",
+      "procedure": "procedures/memory-canvas.md",
+      "method": "automated",
+      "setup": "100 ruled pages holding 50,500 strokes, scrolled top to bottom and back at 1× and 5×.",
+      "featured": [
+        {
+          "id": "peak-footprint-1x",
+          "label": "Peak memory scrolling a 100-page notebook"
+        },
+        {
+          "id": "peak-footprint-5x",
+          "label": "Peak memory at 5× zoom"
+        },
+        {
+          "id": "live-canvases-max-1x",
+          "label": "Most page canvases at once"
+        },
+        {
+          "id": "revisited-ink-matches-saved",
+          "label": "Ink intact on a recycled page"
+        },
+        {
+          "id": "undo-after-recycle",
+          "label": "Undo works on a recycled page"
+        }
+      ]
+    },
+    {
+      "id": "whiteboard",
+      "group": "documents",
+      "title": "Whiteboard navigation",
+      "question": "Does a large whiteboard keep up when I pan and zoom?",
+      "procedure": "procedures/whiteboard.md",
+      "method": "automated",
+      "setup": "A 40,000 pt whiteboard with 1,800 strokes and 4 pictures, panned and pinched across it three times.",
+      "featured": [
+        {
+          "id": "longest-block-pan",
+          "label": "Longest freeze while panning"
+        },
+        {
+          "id": "longest-block-zoom",
+          "label": "Longest freeze around a pinch"
+        },
+        {
+          "id": "ink-sharp-after-zoom-in",
+          "label": "Until ink is sharp after zooming in"
+        },
+        {
+          "id": "ink-drawn-at-stops",
+          "label": "Ink drawn at each stop"
+        },
+        {
+          "id": "ink-in-place",
+          "label": "Strokes kept where they were"
+        }
+      ]
+    },
+    {
+      "id": "pdf",
+      "group": "documents",
+      "title": "PDF handling and document management",
+      "question": "How quickly can I bring in, mark up and export a PDF, and does the export come out right?",
+      "procedure": "procedures/pdf.md",
+      "method": "automated",
+      "setup": "A 200-page text PDF and a 60-page scan, each imported, marked up, reordered and exported three times.",
+      "featured": [
+        {
+          "id": "text-open-usable",
+          "label": "Until the first page is usable, 200-page PDF"
+        },
+        {
+          "id": "text-search-ready",
+          "label": "Until all 200 pages can be searched"
+        },
+        {
+          "id": "text-export",
+          "label": "Export 200 pages with ink"
+        },
+        {
+          "id": "scan-open-usable",
+          "label": "First page usable, 60-page scan"
+        },
+        {
+          "id": "scan-export",
+          "label": "Export a 60-page scan"
+        },
+        {
+          "id": "text-check-annotations-pdfkit",
+          "label": "Ink in the right place in the export"
+        }
+      ]
+    },
+    {
+      "id": "persistence",
+      "group": "keeping",
+      "title": "Saving and recovery",
+      "question": "Do my notes survive a save that is cut short?",
+      "procedure": "procedures/persistence.md",
+      "method": "automated",
+      "setup": "Saves cut short at five points with new ink, a new page, a cleared page, a picture and a new title waiting.",
+      "featured": [
+        {
+          "id": "cut-unit-after-first-ink",
+          "label": "Saves cut short part-way through the pages"
+        },
+        {
+          "id": "cut-unit-before-manifest",
+          "label": "Saves cut short before the page list"
+        },
+        {
+          "id": "kill-before-manifest",
+          "label": "App killed mid-save, then opened again"
+        },
+        {
+          "id": "save-heavy",
+          "label": "Save 5 edited pages, 100-page notebook"
+        },
+        {
+          "id": "reopen-all-pages-heavy",
+          "label": "Reopen until all 100 pages are loaded"
+        }
+      ]
+    },
+    {
+      "id": "icloud-sync",
+      "group": "keeping",
+      "title": "iCloud sync",
+      "question": "How long until notes written on one iPad show on another?",
+      "procedure": "procedures/icloud-sync.md",
+      "method": "manual",
+      "pendingReason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "backup-restore",
+      "group": "keeping",
+      "title": "Backup and restore",
+      "question": "Does a backup bring everything back on a new install?",
+      "procedure": "procedures/backup-restore.md",
+      "method": "automated",
+      "setup": "A library of 3 notebooks and 164 pages, with a 40-page PDF, 2 pictures and a 1-minute recording, backed up and restored into an empty library.",
+      "featured": [
+        {
+          "id": "opens",
+          "label": "Restored notebooks open, every page readable"
+        },
+        {
+          "id": "ink",
+          "label": "Ink back byte for byte"
+        },
+        {
+          "id": "pdfs",
+          "label": "PDFs back with their text"
+        },
+        {
+          "id": "audio",
+          "label": "Recordings back and playing"
+        },
+        {
+          "id": "backup",
+          "label": "Back up the library"
+        },
+        {
+          "id": "restore",
+          "label": "Restore into an empty library"
+        }
+      ]
+    },
+    {
+      "id": "write-together",
+      "group": "keeping",
+      "title": "Write Together",
+      "question": "How quickly does ink reach someone writing with me?",
+      "procedure": "procedures/write-together.md",
+      "method": "manual",
+      "pendingReason": "Pending. Write Together isn't built yet, so it will be measured once it is."
+    }
+  ]
+}

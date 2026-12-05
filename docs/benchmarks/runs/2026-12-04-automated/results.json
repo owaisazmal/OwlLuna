@@ -1,0 +1,4084 @@
+{
+  "schema": 1,
+  "id": "2026-12-04-automated",
+  "date": "2026-12-04",
+  "kind": "automated",
+  "app": {
+    "version": "1.0",
+    "build": "9",
+    "commit": "ba27ba2",
+    "dirty": true,
+    "configuration": "Debug"
+  },
+  "device": {
+    "model": "iPad Pro 11-inch (M5)",
+    "os": "iPadOS 27.2"
+  },
+  "host": {
+    "model": "MacBook Pro (M1 Pro)",
+    "os": "macOS 27.0.1",
+    "xcode": "27.2",
+    "loadAverage": 130.3,
+    "loadAverageStart": 130.3,
+    "loadAverageEnd": 4.4
+  },
+  "suiteRuns": 1,
+  "notes": [],
+  "areas": [
+    {
+      "id": "pencil-latency",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "start-writing",
+      "status": "measured",
+      "results": [
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-to-app-code-heavy",
+          "kind": "timing",
+          "name": "Cold launch: process start to the app delegate's didFinishLaunching, the part before the app's own code runs",
+          "unit": "ms",
+          "n": 5,
+          "samples": [2483.5, 2566.0, 2535.5, 2507.3, 2478.7],
+          "median": 2507.3,
+          "min": 2478.7,
+          "max": 2566.0
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-first-frame-heavy",
+          "kind": "timing",
+          "name": "Cold launch: process start to the first frame of the library or editor",
+          "unit": "ms",
+          "n": 5,
+          "samples": [5081.0, 5122.4, 5108.2, 4758.7, 4894.3],
+          "median": 5081.0,
+          "min": 4758.7,
+          "max": 5122.4
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-ready-heavy",
+          "kind": "timing",
+          "name": "Cold launch: process start to the reopened page's ink on screen, ready to write on",
+          "unit": "ms",
+          "n": 5,
+          "samples": [5936.2, 5946.9, 5845.6, 5957.5, 5978.5],
+          "median": 5946.9,
+          "min": 5845.6,
+          "max": 5978.5
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-save-heavy",
+          "kind": "timing",
+          "name": "Cold launch: the first stroke's end to the stroke in the page's ink file on disk",
+          "unit": "ms",
+          "n": 5,
+          "samples": [1003.0, 981.2, 1045.0, 611.8, 939.1],
+          "median": 981.2,
+          "min": 611.8,
+          "max": 1045.0
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-total-heavy",
+          "kind": "timing",
+          "name": "Cold launch: ready to write plus stroke end to saved, leaving out the wait for the touch and the drag",
+          "unit": "ms",
+          "n": 5,
+          "samples": [6939.2, 6928.1, 6890.6, 6569.3, 6917.6],
+          "median": 6917.6,
+          "min": 6569.3,
+          "max": 6939.2
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "return-first-frame-heavy",
+          "kind": "timing",
+          "name": "Return to the app: the move to the foreground to the first frame, already able to take ink",
+          "unit": "ms",
+          "n": 5,
+          "samples": [187.5, 190.1, 185.8, 186.6, 187.9],
+          "median": 187.5,
+          "min": 185.8,
+          "max": 190.1
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "return-save-heavy",
+          "kind": "timing",
+          "name": "Return to the app: the first stroke's end to the stroke in the page's ink file on disk",
+          "unit": "ms",
+          "n": 5,
+          "samples": [1231.5, 1318.4, 1229.4, 1228.4, 1307.1],
+          "median": 1231.5,
+          "min": 1228.4,
+          "max": 1318.4
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "return-total-heavy",
+          "kind": "timing",
+          "name": "Return to the app: first frame plus stroke end to saved",
+          "unit": "ms",
+          "n": 5,
+          "samples": [1419.0, 1508.5, 1415.2, 1415.0, 1495.0],
+          "median": 1419.0,
+          "min": 1415.0,
+          "max": 1508.5
+        },
+        {
+          "area": "start-writing",
+          "attempts": 5,
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "failures": [],
+          "id": "cold-retained-heavy",
+          "kind": "check",
+          "name": "The first stroke after a cold launch is in the page's saved ink",
+          "successes": 5
+        },
+        {
+          "area": "start-writing",
+          "attempts": 5,
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "failures": [],
+          "id": "return-retained-heavy",
+          "kind": "check",
+          "name": "The first stroke after a return is in the page's saved ink",
+          "successes": 5
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-to-app-code-small",
+          "kind": "timing",
+          "name": "Cold launch: process start to the app delegate's didFinishLaunching, the part before the app's own code runs",
+          "unit": "ms",
+          "n": 5,
+          "samples": [2467.5, 2451.8, 2460.5, 2459.0, 2467.4],
+          "median": 2460.5,
+          "min": 2451.8,
+          "max": 2467.5
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-first-frame-small",
+          "kind": "timing",
+          "name": "Cold launch: process start to the first frame of the library or editor",
+          "unit": "ms",
+          "n": 5,
+          "samples": [4757.6, 4806.0, 4642.8, 4735.9, 4732.7],
+          "median": 4735.9,
+          "min": 4642.8,
+          "max": 4806.0
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-ready-small",
+          "kind": "timing",
+          "name": "Cold launch: process start to the reopened page's ink on screen, ready to write on",
+          "unit": "ms",
+          "n": 5,
+          "samples": [5810.1, 5830.3, 5849.1, 5756.8, 5794.7],
+          "median": 5810.1,
+          "min": 5756.8,
+          "max": 5849.1
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-save-small",
+          "kind": "timing",
+          "name": "Cold launch: the first stroke's end to the stroke in the page's ink file on disk",
+          "unit": "ms",
+          "n": 5,
+          "samples": [989.5, 947.6, 900.5, 969.8, 903.4],
+          "median": 947.6,
+          "min": 900.5,
+          "max": 989.5
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-total-small",
+          "kind": "timing",
+          "name": "Cold launch: ready to write plus stroke end to saved, leaving out the wait for the touch and the drag",
+          "unit": "ms",
+          "n": 5,
+          "samples": [6799.6, 6777.9, 6749.6, 6726.6, 6698.1],
+          "median": 6749.6,
+          "min": 6698.1,
+          "max": 6799.6
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "return-first-frame-small",
+          "kind": "timing",
+          "name": "Return to the app: the move to the foreground to the first frame, already able to take ink",
+          "unit": "ms",
+          "n": 5,
+          "samples": [180.7, 175.2, 182.6, 188.4, 181.2],
+          "median": 181.2,
+          "min": 175.2,
+          "max": 188.4
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "return-save-small",
+          "kind": "timing",
+          "name": "Return to the app: the first stroke's end to the stroke in the page's ink file on disk",
+          "unit": "ms",
+          "n": 5,
+          "samples": [1324.1, 1226.0, 1332.8, 1329.4, 1325.5],
+          "median": 1325.5,
+          "min": 1226.0,
+          "max": 1332.8
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "return-total-small",
+          "kind": "timing",
+          "name": "Return to the app: first frame plus stroke end to saved",
+          "unit": "ms",
+          "n": 5,
+          "samples": [1504.8, 1401.2, 1515.4, 1517.8, 1506.7],
+          "median": 1506.7,
+          "min": 1401.2,
+          "max": 1517.8
+        },
+        {
+          "area": "start-writing",
+          "attempts": 5,
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "failures": [],
+          "id": "cold-retained-small",
+          "kind": "check",
+          "name": "The first stroke after a cold launch is in the page's saved ink",
+          "successes": 5
+        },
+        {
+          "area": "start-writing",
+          "attempts": 5,
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "failures": [],
+          "id": "return-retained-small",
+          "kind": "check",
+          "name": "The first stroke after a return is in the page's saved ink",
+          "successes": 5
+        }
+      ]
+    },
+    {
+      "id": "battery",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "handwriting-search",
+      "status": "measured",
+      "results": [
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "recognition": "Vision accurate, language correction on, language detected"
+          },
+          "id": "vision-first-read",
+          "kind": "timing",
+          "name": "First Vision read in the test process, one printed line",
+          "unit": "ms",
+          "n": 1,
+          "samples": [924.721],
+          "median": 924.721,
+          "min": 924.721,
+          "max": 924.721
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "en",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "stalls over 30 s": "0",
+            "style": "cursive",
+            "words": "138"
+          },
+          "id": "searchable-time-cursive-en",
+          "kind": "timing",
+          "name": "Time from saving a closed notebook's new page to a search returning it",
+          "unit": "ms",
+          "n": 6,
+          "samples": [844.505, 742.24, 699.594, 675.156, 691.677, 733.055],
+          "median": 716.325,
+          "min": 675.156,
+          "max": 844.505
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 6,
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "en",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "138"
+          },
+          "failures": [],
+          "id": "searchable-pages-cursive-en",
+          "kind": "check",
+          "name": "New pages a search for one of their own words returned",
+          "successes": 6
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "en",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "138"
+          },
+          "id": "word-accuracy-cursive-en",
+          "kind": "value",
+          "name": "Transcript words read exactly, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [100.0, 91.667, 100.0, 85.714, 66.667, 87.5],
+          "median": 89.584,
+          "min": 66.667,
+          "max": 100.0
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "en",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "138"
+          },
+          "id": "character-error-rate-cursive-en",
+          "kind": "value",
+          "name": "Character edits per transcript character, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [0.0, 1.379, 0.0, 2.778, 8.966, 2.113],
+          "median": 1.746,
+          "min": 0.0,
+          "max": 8.966
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "en",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "138"
+          },
+          "failures": [
+            "Snell Roundhand, en page 2: coal",
+            "Zapfino, en page 3: calculator"
+          ],
+          "id": "search-found-cursive-en",
+          "kind": "check",
+          "name": "Searches that list the expected page",
+          "successes": 16
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "en",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "138"
+          },
+          "failures": [
+            "Snell Roundhand, en page 2: coal didn't list it",
+            "Zapfino, en page 3: calculator didn't list it"
+          ],
+          "id": "search-first-cursive-en",
+          "kind": "check",
+          "name": "Searches that list the expected page first",
+          "successes": 16
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "de",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "stalls over 30 s": "0",
+            "style": "cursive",
+            "words": "136"
+          },
+          "id": "searchable-time-cursive-de",
+          "kind": "timing",
+          "name": "Time from saving a closed notebook's new page to a search returning it",
+          "unit": "ms",
+          "n": 6,
+          "samples": [719.759, 718.427, 721.56, 737.565, 747.989, 716.816],
+          "median": 720.66,
+          "min": 716.816,
+          "max": 747.989
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 6,
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "de",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "136"
+          },
+          "failures": [],
+          "id": "searchable-pages-cursive-de",
+          "kind": "check",
+          "name": "New pages a search for one of their own words returned",
+          "successes": 6
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "de",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "136"
+          },
+          "id": "word-accuracy-cursive-de",
+          "kind": "value",
+          "name": "Transcript words read exactly, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [95.0, 91.304, 84.0, 55.0, 65.217, 48.0],
+          "median": 74.608,
+          "min": 48.0,
+          "max": 95.0
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "de",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "136"
+          },
+          "id": "character-error-rate-cursive-de",
+          "kind": "value",
+          "name": "Character edits per transcript character, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [0.667, 2.158, 4.167, 13.333, 10.791, 20.139],
+          "median": 7.479,
+          "min": 0.667,
+          "max": 20.139
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "de",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "136"
+          },
+          "failures": [
+            "Snell Roundhand, de page 1: Zellkern",
+            "Snell Roundhand, de page 2: Aufsatz",
+            "Zapfino, de page 1: Zellkern",
+            "Zapfino, de page 1: \"kleinste Einheit\"",
+            "Zapfino, de page 2: Aufsatz",
+            "Zapfino, de page 2: \"zwei Teilen\"",
+            "Zapfino, de page 3: Brücke",
+            "Zapfino, de page 3: \"zwölf Meter\""
+          ],
+          "id": "search-found-cursive-de",
+          "kind": "check",
+          "name": "Searches that list the expected page",
+          "successes": 10
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "de",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "136"
+          },
+          "failures": [
+            "Snell Roundhand, de page 1: Zellkern didn't list it",
+            "Snell Roundhand, de page 2: Aufsatz didn't list it",
+            "Zapfino, de page 1: Zellkern didn't list it",
+            "Zapfino, de page 1: \"kleinste Einheit\" didn't list it",
+            "Zapfino, de page 2: Aufsatz didn't list it",
+            "Zapfino, de page 2: \"zwei Teilen\" didn't list it",
+            "Zapfino, de page 3: Brücke didn't list it",
+            "Zapfino, de page 3: \"zwölf Meter\" didn't list it"
+          ],
+          "id": "search-first-cursive-de",
+          "kind": "check",
+          "name": "Searches that list the expected page first",
+          "successes": 10
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "fr",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "stalls over 30 s": "0",
+            "style": "cursive",
+            "words": "158"
+          },
+          "id": "searchable-time-cursive-fr",
+          "kind": "timing",
+          "name": "Time from saving a closed notebook's new page to a search returning it",
+          "unit": "ms",
+          "n": 5,
+          "samples": [719.549, 718.912, 740.419, 772.727, 835.543],
+          "median": 740.419,
+          "min": 718.912,
+          "max": 835.543
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 6,
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "fr",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "158"
+          },
+          "failures": [
+            "Zapfino, fr page 3: none of its search words found it; read as \"Te réaction chinique lidere de la chaler. Lumagnésien brilo aves une flanno blanches 'lfact porter des lenates de protecion Noter la températuve chaque mirate\""
+          ],
+          "id": "searchable-pages-cursive-fr",
+          "kind": "check",
+          "name": "New pages a search for one of their own words returned",
+          "successes": 5
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "fr",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "158"
+          },
+          "id": "word-accuracy-cursive-fr",
+          "kind": "value",
+          "name": "Transcript words read exactly, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [88.889, 96.154, 100.0, 74.074, 73.077, 38.462],
+          "median": 81.482,
+          "min": 38.462,
+          "max": 100.0
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "fr",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "158"
+          },
+          "id": "character-error-rate-cursive-fr",
+          "kind": "value",
+          "name": "Character edits per transcript character, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [2.721, 0.662, 0.0, 12.245, 5.298, 16.667],
+          "median": 4.01,
+          "min": 0.0,
+          "max": 16.667
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "fr",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "158"
+          },
+          "failures": [
+            "Snell Roundhand, fr page 2: Valjean",
+            "Zapfino, fr page 2: Valjean",
+            "Zapfino, fr page 2: \"morceau de pain\"",
+            "Zapfino, fr page 3: magnésium",
+            "Zapfino, fr page 3: lunettes",
+            "Zapfino, fr page 3: \"flamme blanche\""
+          ],
+          "id": "search-found-cursive-fr",
+          "kind": "check",
+          "name": "Searches that list the expected page",
+          "successes": 12
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "fr",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "158"
+          },
+          "failures": [
+            "Snell Roundhand, fr page 2: Valjean didn't list it",
+            "Zapfino, fr page 2: Valjean didn't list it",
+            "Zapfino, fr page 2: \"morceau de pain\" didn't list it",
+            "Zapfino, fr page 3: magnésium didn't list it",
+            "Zapfino, fr page 3: lunettes didn't list it",
+            "Zapfino, fr page 3: \"flamme blanche\" didn't list it"
+          ],
+          "id": "search-first-cursive-fr",
+          "kind": "check",
+          "name": "Searches that list the expected page first",
+          "successes": 12
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "es",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "stalls over 30 s": "0",
+            "style": "cursive",
+            "words": "150"
+          },
+          "id": "searchable-time-cursive-es",
+          "kind": "timing",
+          "name": "Time from saving a closed notebook's new page to a search returning it",
+          "unit": "ms",
+          "n": 6,
+          "samples": [740.011, 733.981, 729.405, 714.35, 770.239, 735.128],
+          "median": 734.555,
+          "min": 714.35,
+          "max": 770.239
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 6,
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "es",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "150"
+          },
+          "failures": [],
+          "id": "searchable-pages-cursive-es",
+          "kind": "check",
+          "name": "New pages a search for one of their own words returned",
+          "successes": 6
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "es",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "150"
+          },
+          "id": "word-accuracy-cursive-es",
+          "kind": "value",
+          "name": "Transcript words read exactly, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [91.667, 88.0, 96.154, 79.167, 84.0, 88.462],
+          "median": 88.231,
+          "min": 79.167,
+          "max": 96.154
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "es",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "150"
+          },
+          "id": "character-error-rate-cursive-es",
+          "kind": "value",
+          "name": "Character edits per transcript character, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [1.408, 2.597, 0.667, 7.042, 4.545, 2.0],
+          "median": 2.298,
+          "min": 0.667,
+          "max": 7.042
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "es",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "150"
+          },
+          "failures": [
+            "Zapfino, es page 1: Amazonas"
+          ],
+          "id": "search-found-cursive-es",
+          "kind": "check",
+          "name": "Searches that list the expected page",
+          "successes": 17
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Snell Roundhand, Zapfino",
+            "handwriting": "synthetic",
+            "language": "es",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "cursive",
+            "words": "150"
+          },
+          "failures": [
+            "Zapfino, es page 1: Amazonas didn't list it"
+          ],
+          "id": "search-first-cursive-es",
+          "kind": "check",
+          "name": "Searches that list the expected page first",
+          "successes": 17
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "font": "Snell Roundhand",
+            "handwriting": "synthetic",
+            "languages": "en, de, fr, es",
+            "style": "cursive"
+          },
+          "id": "word-accuracy-cursive-snell-roundhand",
+          "kind": "value",
+          "name": "Transcript words read exactly, per page, in one font",
+          "unit": "%",
+          "n": 12,
+          "samples": [100.0, 91.667, 100.0, 95.0, 91.304, 84.0, 88.889, 96.154, 100.0, 91.667, 88.0, 96.154],
+          "median": 93.334,
+          "min": 84.0,
+          "max": 100.0
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "font": "Zapfino",
+            "handwriting": "synthetic",
+            "languages": "en, de, fr, es",
+            "style": "cursive"
+          },
+          "id": "word-accuracy-cursive-zapfino",
+          "kind": "value",
+          "name": "Transcript words read exactly, per page, in one font",
+          "unit": "%",
+          "n": 12,
+          "samples": [85.714, 66.667, 87.5, 55.0, 65.217, 48.0, 74.074, 73.077, 38.462, 79.167, 84.0, 88.462],
+          "median": 73.576,
+          "min": 38.462,
+          "max": 88.462
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "handwriting": "synthetic",
+            "library": "4 notebooks, 12 handwritten pages",
+            "style": "cursive"
+          },
+          "id": "search-time-cursive",
+          "kind": "timing",
+          "name": "Time for one library search, notebooks then pages",
+          "unit": "ms",
+          "n": 72,
+          "samples": [1.427, 1.326, 1.336, 1.313, 0.404, 1.352, 1.239, 1.367, 1.225, 1.36, 0.376, 1.273, 1.256, 0.415, 1.485, 1.447, 1.248, 1.277, 1.246, 1.264, 1.289, 0.376, 1.213, 1.242, 1.254, 1.24, 1.247, 1.239, 1.21, 1.311, 1.315, 1.633, 1.657, 1.7, 1.679, 1.438, 5.002, 4.796, 3.083, 5.03, 2.062, 3.001, 2.386, 0.645, 2.717, 2.637, 0.828, 0.595, 1.718, 0.498, 0.414, 0.4, 1.615, 0.502, 2.584, 2.021, 1.78, 0.483, 1.62, 0.539, 0.412, 0.509, 0.811, 0.521, 2.105, 3.703, 1.872, 1.598, 1.618, 1.657, 1.399, 1.388],
+          "median": 1.321,
+          "min": 0.376,
+          "max": 5.03,
+          "p95": 3.703
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "en",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "stalls over 30 s": "0",
+            "style": "print",
+            "words": "138"
+          },
+          "id": "searchable-time-print-en",
+          "kind": "timing",
+          "name": "Time from saving a closed notebook's new page to a search returning it",
+          "unit": "ms",
+          "n": 6,
+          "samples": [735.81, 729.03, 705.868, 708.541, 789.952, 706.836],
+          "median": 718.786,
+          "min": 705.868,
+          "max": 789.952
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 6,
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "en",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "138"
+          },
+          "failures": [],
+          "id": "searchable-pages-print-en",
+          "kind": "check",
+          "name": "New pages a search for one of their own words returned",
+          "successes": 6
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "en",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "138"
+          },
+          "id": "word-accuracy-print-en",
+          "kind": "value",
+          "name": "Transcript words read exactly, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [100.0, 91.667, 100.0, 100.0, 95.833, 100.0],
+          "median": 100.0,
+          "min": 91.667,
+          "max": 100.0
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "en",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "138"
+          },
+          "id": "character-error-rate-print-en",
+          "kind": "value",
+          "name": "Character edits per transcript character, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [0.0, 1.379, 0.0, 0.0, 0.69, 0.0],
+          "median": 0.0,
+          "min": 0.0,
+          "max": 1.379
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "en",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "138"
+          },
+          "failures": [],
+          "id": "search-found-print-en",
+          "kind": "check",
+          "name": "Searches that list the expected page",
+          "successes": 18
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "en",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "138"
+          },
+          "failures": [],
+          "id": "search-first-print-en",
+          "kind": "check",
+          "name": "Searches that list the expected page first",
+          "successes": 18
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "de",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "stalls over 30 s": "0",
+            "style": "print",
+            "words": "136"
+          },
+          "id": "searchable-time-print-de",
+          "kind": "timing",
+          "name": "Time from saving a closed notebook's new page to a search returning it",
+          "unit": "ms",
+          "n": 6,
+          "samples": [723.132, 723.672, 778.424, 726.702, 707.15, 728.869],
+          "median": 725.187,
+          "min": 707.15,
+          "max": 778.424
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 6,
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "de",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "136"
+          },
+          "failures": [],
+          "id": "searchable-pages-print-de",
+          "kind": "check",
+          "name": "New pages a search for one of their own words returned",
+          "successes": 6
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "de",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "136"
+          },
+          "id": "word-accuracy-print-de",
+          "kind": "value",
+          "name": "Transcript words read exactly, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [95.0, 95.652, 92.0, 95.0, 95.652, 96.0],
+          "median": 95.326,
+          "min": 92.0,
+          "max": 96.0
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "de",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "136"
+          },
+          "id": "character-error-rate-print-de",
+          "kind": "value",
+          "name": "Character edits per transcript character, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [0.667, 0.719, 1.389, 0.667, 0.719, 0.694],
+          "median": 0.706,
+          "min": 0.667,
+          "max": 1.389
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "de",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "136"
+          },
+          "failures": [
+            "Noteworthy, de page 2: \"zwei Teilen\""
+          ],
+          "id": "search-found-print-de",
+          "kind": "check",
+          "name": "Searches that list the expected page",
+          "successes": 17
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "de",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "136"
+          },
+          "failures": [
+            "Noteworthy, de page 2: \"zwei Teilen\" didn't list it"
+          ],
+          "id": "search-first-print-de",
+          "kind": "check",
+          "name": "Searches that list the expected page first",
+          "successes": 17
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "fr",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "stalls over 30 s": "0",
+            "style": "print",
+            "words": "158"
+          },
+          "id": "searchable-time-print-fr",
+          "kind": "timing",
+          "name": "Time from saving a closed notebook's new page to a search returning it",
+          "unit": "ms",
+          "n": 6,
+          "samples": [723.972, 733.843, 716.71, 696.097, 728.172, 700.87],
+          "median": 720.341,
+          "min": 696.097,
+          "max": 733.843
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 6,
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "fr",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "158"
+          },
+          "failures": [],
+          "id": "searchable-pages-print-fr",
+          "kind": "check",
+          "name": "New pages a search for one of their own words returned",
+          "successes": 6
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "fr",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "158"
+          },
+          "id": "word-accuracy-print-fr",
+          "kind": "value",
+          "name": "Transcript words read exactly, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [100.0, 100.0, 92.308, 100.0, 100.0, 100.0],
+          "median": 100.0,
+          "min": 92.308,
+          "max": 100.0
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "fr",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "158"
+          },
+          "id": "character-error-rate-print-fr",
+          "kind": "value",
+          "name": "Character edits per transcript character, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [0.0, 0.0, 1.235, 0.0, 0.0, 0.0],
+          "median": 0.0,
+          "min": 0.0,
+          "max": 1.235
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "fr",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "158"
+          },
+          "failures": [],
+          "id": "search-found-print-fr",
+          "kind": "check",
+          "name": "Searches that list the expected page",
+          "successes": 18
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "fr",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "158"
+          },
+          "failures": [],
+          "id": "search-first-print-fr",
+          "kind": "check",
+          "name": "Searches that list the expected page first",
+          "successes": 18
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "es",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "stalls over 30 s": "0",
+            "style": "print",
+            "words": "150"
+          },
+          "id": "searchable-time-print-es",
+          "kind": "timing",
+          "name": "Time from saving a closed notebook's new page to a search returning it",
+          "unit": "ms",
+          "n": 6,
+          "samples": [750.648, 747.181, 729.438, 684.205, 707.941, 711.607],
+          "median": 720.523,
+          "min": 684.205,
+          "max": 750.648
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 6,
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "es",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "150"
+          },
+          "failures": [],
+          "id": "searchable-pages-print-es",
+          "kind": "check",
+          "name": "New pages a search for one of their own words returned",
+          "successes": 6
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "es",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "150"
+          },
+          "id": "word-accuracy-print-es",
+          "kind": "value",
+          "name": "Transcript words read exactly, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [100.0, 100.0, 96.154, 91.667, 96.0, 96.154],
+          "median": 96.154,
+          "min": 91.667,
+          "max": 100.0
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "es",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "150"
+          },
+          "id": "character-error-rate-print-es",
+          "kind": "value",
+          "name": "Character edits per transcript character, per page",
+          "unit": "%",
+          "n": 6,
+          "samples": [0.0, 0.0, 0.667, 1.408, 0.649, 0.667],
+          "median": 0.658,
+          "min": 0.0,
+          "max": 1.408
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "es",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "150"
+          },
+          "failures": [],
+          "id": "search-found-print-es",
+          "kind": "check",
+          "name": "Searches that list the expected page",
+          "successes": 18
+        },
+        {
+          "area": "handwriting-search",
+          "attempts": 18,
+          "conditions": {
+            "fonts": "Bradley Hand, Noteworthy",
+            "handwriting": "synthetic",
+            "language": "es",
+            "pages": "6",
+            "paper": "Letter, blank",
+            "recognition": "Vision accurate, language correction on, language detected",
+            "style": "print",
+            "words": "150"
+          },
+          "failures": [],
+          "id": "search-first-print-es",
+          "kind": "check",
+          "name": "Searches that list the expected page first",
+          "successes": 18
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "font": "Bradley Hand",
+            "handwriting": "synthetic",
+            "languages": "en, de, fr, es",
+            "style": "print"
+          },
+          "id": "word-accuracy-print-bradley-hand",
+          "kind": "value",
+          "name": "Transcript words read exactly, per page, in one font",
+          "unit": "%",
+          "n": 12,
+          "samples": [100.0, 91.667, 100.0, 95.0, 95.652, 92.0, 100.0, 100.0, 92.308, 100.0, 100.0, 96.154],
+          "median": 98.077,
+          "min": 91.667,
+          "max": 100.0
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "font": "Noteworthy",
+            "handwriting": "synthetic",
+            "languages": "en, de, fr, es",
+            "style": "print"
+          },
+          "id": "word-accuracy-print-noteworthy",
+          "kind": "value",
+          "name": "Transcript words read exactly, per page, in one font",
+          "unit": "%",
+          "n": 12,
+          "samples": [100.0, 95.833, 100.0, 95.0, 95.652, 96.0, 100.0, 100.0, 100.0, 91.667, 96.0, 96.154],
+          "median": 96.077,
+          "min": 91.667,
+          "max": 100.0
+        },
+        {
+          "area": "handwriting-search",
+          "conditions": {
+            "handwriting": "synthetic",
+            "library": "4 notebooks, 12 handwritten pages",
+            "style": "print"
+          },
+          "id": "search-time-print",
+          "kind": "timing",
+          "name": "Time for one library search, notebooks then pages",
+          "unit": "ms",
+          "n": 72,
+          "samples": [1.619, 1.348, 1.319, 1.291, 1.251, 1.284, 1.24, 1.243, 1.237, 1.274, 1.23, 1.255, 1.23, 1.222, 1.259, 1.293, 1.405, 1.578, 1.417, 1.269, 1.293, 1.274, 1.258, 1.256, 1.236, 1.243, 1.242, 1.25, 1.23, 1.334, 1.209, 1.17, 1.262, 1.237, 1.237, 1.261, 1.783, 1.422, 1.491, 1.239, 1.288, 1.363, 1.401, 1.668, 1.523, 1.306, 1.287, 1.511, 1.586, 1.336, 0.398, 1.49, 1.452, 1.603, 1.925, 1.694, 1.315, 1.473, 1.455, 1.297, 1.305, 1.299, 1.246, 1.295, 1.323, 1.343, 1.298, 1.229, 1.237, 1.225, 1.369, 1.488],
+          "median": 1.293,
+          "min": 0.398,
+          "max": 1.925,
+          "p95": 1.668
+        }
+      ]
+    },
+    {
+      "id": "memory-canvas",
+      "status": "measured",
+      "results": [
+        {
+          "area": "memory-canvas",
+          "conditions": {
+            "fixture": "V2StressFixture, narrow ruled Letter pages",
+            "pages": "100",
+            "scroll": "0.6 of the viewport every 30 ms, top to bottom and back",
+            "strokes": "1,000 on page 1, 500 on each other page, 50,500 in all",
+            "window": "834x1194 pt"
+          },
+          "id": "footprint-before-open",
+          "kind": "value",
+          "name": "Memory before the notebook opens",
+          "unit": "MB",
+          "n": 1,
+          "samples": [225.159],
+          "median": 225.159,
+          "min": 225.159,
+          "max": 225.159
+        },
+        {
+          "area": "memory-canvas",
+          "conditions": {
+            "fixture": "V2StressFixture, narrow ruled Letter pages",
+            "pages": "100",
+            "scroll": "0.6 of the viewport every 30 ms, top to bottom and back",
+            "strokes": "1,000 on page 1, 500 on each other page, 50,500 in all",
+            "window": "834x1194 pt"
+          },
+          "id": "footprint-after-open",
+          "kind": "value",
+          "name": "Memory with the notebook open at page 1",
+          "unit": "MB",
+          "n": 1,
+          "samples": [271.222],
+          "median": 271.222,
+          "min": 271.222,
+          "max": 271.222
+        },
+        {
+          "area": "memory-canvas",
+          "conditions": {
+            "fixture": "V2StressFixture, narrow ruled Letter pages",
+            "pages": "100",
+            "passes": "3",
+            "scroll": "0.6 of the viewport every 30 ms, top to bottom and back",
+            "strokes": "1,000 on page 1, 500 on each other page, 50,500 in all",
+            "window": "834x1194 pt",
+            "zoom": "1x"
+          },
+          "id": "peak-footprint-1x",
+          "kind": "value",
+          "name": "Peak memory during each pass at 1x",
+          "unit": "MB",
+          "n": 3,
+          "samples": [349.972, 350.237, 347.44],
+          "median": 349.972,
+          "min": 347.44,
+          "max": 350.237
+        },
+        {
+          "area": "memory-canvas",
+          "conditions": {
+            "fixture": "V2StressFixture, narrow ruled Letter pages",
+            "pages": "100",
+            "passes": "3",
+            "scroll": "0.6 of the viewport every 30 ms, top to bottom and back",
+            "strokes": "1,000 on page 1, 500 on each other page, 50,500 in all",
+            "window": "834x1194 pt",
+            "zoom": "1x"
+          },
+          "id": "footprint-after-pass-1x",
+          "kind": "value",
+          "name": "Memory 1 s after each pass at 1x, in pass order",
+          "unit": "MB",
+          "n": 3,
+          "samples": [340.956, 337.472, 337.128],
+          "median": 337.472,
+          "min": 337.128,
+          "max": 340.956
+        },
+        {
+          "area": "memory-canvas",
+          "conditions": {
+            "fixture": "V2StressFixture, narrow ruled Letter pages",
+            "pages": "100",
+            "passes": "3",
+            "scroll": "0.6 of the viewport every 30 ms, top to bottom and back",
+            "strokes": "1,000 on page 1, 500 on each other page, 50,500 in all",
+            "window": "834x1194 pt",
+            "zoom": "1x"
+          },
+          "id": "live-canvases-max-1x",
+          "kind": "value",
+          "name": "Most page canvases attached at once in each pass at 1x",
+          "unit": "canvases",
+          "n": 3,
+          "samples": [5.0, 5.0, 5.0],
+          "median": 5.0,
+          "min": 5.0,
+          "max": 5.0
+        },
+        {
+          "area": "memory-canvas",
+          "conditions": {
+            "fixture": "V2StressFixture, narrow ruled Letter pages",
+            "pages": "100",
+            "passes": "3",
+            "scroll": "0.6 of the viewport every 30 ms, top to bottom and back",
+            "strokes": "1,000 on page 1, 500 on each other page, 50,500 in all",
+            "window": "834x1194 pt",
+            "zoom": "1x"
+          },
+          "id": "ink-pages-held-1x",
+          "kind": "value",
+          "name": "Pages whose ink is held in memory after each pass at 1x",
+          "unit": "pages",
+          "n": 3,
+          "samples": [24.0, 24.0, 24.0],
+          "median": 24.0,
+          "min": 24.0,
+          "max": 24.0
+        },
+        {
+          "area": "memory-canvas",
+          "conditions": {
+            "fixture": "V2StressFixture, narrow ruled Letter pages",
+            "pages": "100",
+            "passes": "2",
+            "scroll": "0.6 of the viewport every 30 ms, top to bottom and back",
+            "strokes": "1,000 on page 1, 500 on each other page, 50,500 in all",
+            "window": "834x1194 pt",
+            "zoom": "5x"
+          },
+          "id": "peak-footprint-5x",
+          "kind": "value",
+          "name": "Peak memory during each pass at 5x",
+          "unit": "MB",
+          "n": 2,
+          "samples": [350.066, 349.691],
+          "median": 349.879,
+          "min": 349.691,
+          "max": 350.066
+        },
+        {
+          "area": "memory-canvas",
+          "conditions": {
+            "fixture": "V2StressFixture, narrow ruled Letter pages",
+            "pages": "100",
+            "passes": "2",
+            "scroll": "0.6 of the viewport every 30 ms, top to bottom and back",
+            "strokes": "1,000 on page 1, 500 on each other page, 50,500 in all",
+            "window": "834x1194 pt",
+            "zoom": "5x"
+          },
+          "id": "footprint-after-pass-5x",
+          "kind": "value",
+          "name": "Memory 1 s after each pass at 5x, in pass order",
+          "unit": "MB",
+          "n": 2,
+          "samples": [342.737, 341.878],
+          "median": 342.308,
+          "min": 341.878,
+          "max": 342.737
+        },
+        {
+          "area": "memory-canvas",
+          "conditions": {
+            "fixture": "V2StressFixture, narrow ruled Letter pages",
+            "pages": "100",
+            "passes": "2",
+            "scroll": "0.6 of the viewport every 30 ms, top to bottom and back",
+            "strokes": "1,000 on page 1, 500 on each other page, 50,500 in all",
+            "window": "834x1194 pt",
+            "zoom": "5x"
+          },
+          "id": "live-canvases-max-5x",
+          "kind": "value",
+          "name": "Most page canvases attached at once in each pass at 5x",
+          "unit": "canvases",
+          "n": 2,
+          "samples": [4.0, 4.0],
+          "median": 4.0,
+          "min": 4.0,
+          "max": 4.0
+        },
+        {
+          "area": "memory-canvas",
+          "conditions": {
+            "fixture": "V2StressFixture, narrow ruled Letter pages",
+            "pages": "100",
+            "passes": "2",
+            "scroll": "0.6 of the viewport every 30 ms, top to bottom and back",
+            "strokes": "1,000 on page 1, 500 on each other page, 50,500 in all",
+            "window": "834x1194 pt",
+            "zoom": "5x"
+          },
+          "id": "ink-pages-held-5x",
+          "kind": "value",
+          "name": "Pages whose ink is held in memory after each pass at 5x",
+          "unit": "pages",
+          "n": 2,
+          "samples": [24.0, 24.0],
+          "median": 24.0,
+          "min": 24.0,
+          "max": 24.0
+        },
+        {
+          "area": "memory-canvas",
+          "attempts": 3,
+          "conditions": {
+            "attempts": "1x after 3 passes, 5x after 2 passes, 1x after a memory warning",
+            "fixture": "V2StressFixture, narrow ruled Letter pages",
+            "pages": "100",
+            "scroll": "0.6 of the viewport every 30 ms, top to bottom and back",
+            "strokes": "1,000 on page 1, 500 on each other page, 50,500 in all",
+            "window": "834x1194 pt"
+          },
+          "failures": [],
+          "id": "canvas-recycled",
+          "kind": "check",
+          "name": "Page 2's canvas was recycled before it was revisited",
+          "successes": 3
+        },
+        {
+          "area": "memory-canvas",
+          "attempts": 3,
+          "conditions": {
+            "attempts": "1x after 3 passes, 5x after 2 passes, 1x after a memory warning",
+            "fixture": "V2StressFixture, narrow ruled Letter pages",
+            "pages": "100",
+            "scroll": "0.6 of the viewport every 30 ms, top to bottom and back",
+            "strokes": "1,000 on page 1, 500 on each other page, 50,500 in all",
+            "window": "834x1194 pt"
+          },
+          "failures": [],
+          "id": "revisited-ink-matches-saved",
+          "kind": "check",
+          "name": "Page 2's ink on its new canvas matches the ink saved on disk",
+          "successes": 3
+        },
+        {
+          "area": "memory-canvas",
+          "attempts": 3,
+          "conditions": {
+            "attempts": "1x after 3 passes, 5x after 2 passes, 1x after a memory warning",
+            "fixture": "V2StressFixture, narrow ruled Letter pages",
+            "pages": "100",
+            "scroll": "0.6 of the viewport every 30 ms, top to bottom and back",
+            "strokes": "1,000 on page 1, 500 on each other page, 50,500 in all",
+            "window": "834x1194 pt"
+          },
+          "failures": [],
+          "id": "undo-after-recycle",
+          "kind": "check",
+          "name": "Undo on the revisited page removes the stroke written before it was recycled, and only that",
+          "successes": 3
+        }
+      ]
+    },
+    {
+      "id": "whiteboard",
+      "status": "measured",
+      "results": [
+        {
+          "area": "whiteboard",
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "id": "longest-block-pan",
+          "kind": "timing",
+          "name": "Longest main-thread block in each pan",
+          "unit": "ms",
+          "n": 9,
+          "samples": [5.086, 27.857, 49.318, 49.728, 25.164, 41.836, 60.101, 71.812, 359.248],
+          "median": 49.318,
+          "min": 5.086,
+          "max": 359.248
+        },
+        {
+          "area": "whiteboard",
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "id": "longest-block-zoom",
+          "kind": "timing",
+          "name": "Longest main-thread block in each pinch, its end included",
+          "unit": "ms",
+          "n": 23,
+          "samples": [2831.109, 2246.12, 2787.261, 2194.877, 2840.796, 2491.361, 2811.149, 2418.827, 1201.182, 203.282, 231.973, 790.58, 1829.739, 1171.332, 256.63, 297.839, 1329.471, 260.062, 830.207, 286.3, 447.16, 1952.187, 311.502],
+          "median": 1201.182,
+          "min": 203.282,
+          "max": 2840.796,
+          "p95": 2831.109
+        },
+        {
+          "area": "whiteboard",
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "id": "zoom-end-sync",
+          "kind": "timing",
+          "name": "Time the end of a pinch holds the main thread while the board is laid out at the new scale",
+          "unit": "ms",
+          "n": 23,
+          "samples": [1.639, 12.915, 2.31, 13.452, 1.77, 12.422, 1.716, 12.859, 391.205, 1.3, 182.352, 468.67, 1.39, 675.044, 1.294, 280.817, 598.294, 1.468, 823.455, 1.411, 435.929, 890.338, 1.386],
+          "median": 12.859,
+          "min": 1.294,
+          "max": 890.338,
+          "p95": 823.455
+        },
+        {
+          "area": "whiteboard",
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "id": "ink-sharp-after-zoom-in",
+          "kind": "timing",
+          "name": "From the end of a pinch in until the board's canvas has drawn what it shows at the new scale",
+          "unit": "ms",
+          "n": 5,
+          "samples": [33.696, 64.46, 28.648, 26.658, 1.42],
+          "median": 28.648,
+          "min": 1.42,
+          "max": 64.46
+        },
+        {
+          "area": "whiteboard",
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "id": "ink-sharp-after-zoom-out",
+          "kind": "timing",
+          "name": "From the end of a pinch out until the board's canvas has drawn what it shows at the new scale",
+          "unit": "ms",
+          "n": 6,
+          "samples": [496.898, 597.452, 332.659, 393.97, 1228.501, 675.083],
+          "median": 547.175,
+          "min": 332.659,
+          "max": 1228.501
+        },
+        {
+          "area": "whiteboard",
+          "attempts": 23,
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "failures": [
+            "At 32024, 32004 after 0.15x to 5.00x: no ink drawn in the middle of the screen to time (0 pixels).",
+            "At 32024, 32004 after 5.00x to 1.00x: no ink drawn in the middle of the screen to time (0 pixels).",
+            "At 32025, 32004 after 1.00x to 0.15x: no ink drawn in the middle of the screen to time (0 pixels).",
+            "At 32024, 32004 after 0.15x to 5.00x: no ink drawn in the middle of the screen to time (0 pixels).",
+            "At 32024, 32004 after 5.00x to 1.00x: no ink drawn in the middle of the screen to time (0 pixels).",
+            "At 32025, 32004 after 1.00x to 0.15x: no ink drawn in the middle of the screen to time (0 pixels).",
+            "At 19953, 19932 after 0.15x to 1.00x: no ink drawn in the middle of the screen to time (0 pixels).",
+            "At 26022, 19999 after 1.00x to 0.15x: no ink drawn in the middle of the screen to time (0 pixels).",
+            "At 32024, 32004 after 0.15x to 5.00x: no ink drawn in the middle of the screen to time (0 pixels).",
+            "At 32024, 32004 after 5.00x to 1.00x: no ink drawn in the middle of the screen to time (0 pixels).",
+            "At 32025, 32004 after 1.00x to 0.15x: no ink drawn in the middle of the screen to time (0 pixels).",
+            "At 19953, 19932 after 0.15x to 1.00x: no ink drawn in the middle of the screen to time (0 pixels)."
+          ],
+          "id": "ink-sharp-timed",
+          "kind": "check",
+          "name": "The ink in the middle of the screen settled within 3 s of each pinch ending, so it could be timed",
+          "successes": 11
+        },
+        {
+          "area": "whiteboard",
+          "attempts": 26,
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "failures": [
+            "At 19999, 19999 after 1.00x to 2.50x: 11% of the ink in view is not drawn, and PencilKit has a blank tile over strokes.",
+            "At 32024, 32004 after 0.15x to 5.00x: 100% of the ink in view is not drawn, and PencilKit has a blank tile over strokes.",
+            "At 32024, 32004 after 5.00x to 1.00x: 100% of the ink in view is not drawn, and PencilKit has a blank tile over strokes.",
+            "At 32025, 32004 after 1.00x to 0.15x: 100% of the ink in view is not drawn, and PencilKit has a blank tile over strokes.",
+            "At 32024, 32004 after 0.15x to 5.00x: 100% of the ink in view is not drawn, and PencilKit has a blank tile over strokes.",
+            "At 32024, 32004 after 5.00x to 1.00x: 100% of the ink in view is not drawn, and PencilKit has a blank tile over strokes.",
+            "At 32025, 32004 after 1.00x to 0.15x: 100% of the ink in view is not drawn, and PencilKit has a blank tile over strokes.",
+            "At 19953, 19932 after 0.15x to 1.00x: 100% of the ink in view is not drawn, and PencilKit has a blank tile over strokes.",
+            "Round 2, back at the start at 1x: 100% of the ink in view is not drawn, and PencilKit has a blank tile over strokes.",
+            "At 26022, 19999 after 1.00x to 0.15x: 100% of the ink in view is not drawn, and PencilKit has a blank tile over strokes.",
+            "At 32024, 32004 after 0.15x to 5.00x: 100% of the ink in view is not drawn, and PencilKit has a blank tile over strokes.",
+            "At 32024, 32004 after 5.00x to 1.00x: 100% of the ink in view is not drawn, and PencilKit has a blank tile over strokes.",
+            "At 32025, 32004 after 1.00x to 0.15x: 100% of the ink in view is not drawn, and PencilKit has a blank tile over strokes.",
+            "At 19953, 19932 after 0.15x to 1.00x: 100% of the ink in view is not drawn, and PencilKit has a blank tile over strokes.",
+            "Round 3, back at the start at 1x: 100% of the ink in view is not drawn, and PencilKit has a blank tile over strokes."
+          ],
+          "id": "ink-drawn-at-stops",
+          "kind": "check",
+          "name": "After each pinch, and back at the start, the canvas shows at least 90% of the ink PencilKit draws for that part of the board",
+          "successes": 11
+        },
+        {
+          "area": "whiteboard",
+          "attempts": 3,
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "failures": [],
+          "id": "returned-to-start",
+          "kind": "check",
+          "name": "The board comes back to the starting point at 1x",
+          "successes": 3
+        },
+        {
+          "area": "whiteboard",
+          "attempts": 3,
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "failures": [],
+          "id": "ink-in-place",
+          "kind": "check",
+          "name": "Every stroke is still there with the same points, in the document and on the canvas",
+          "successes": 3
+        },
+        {
+          "area": "whiteboard",
+          "attempts": 3,
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "failures": [],
+          "id": "pictures-in-place",
+          "kind": "check",
+          "name": "Every picture is shown, drawn, and at its saved centre and size",
+          "successes": 3
+        },
+        {
+          "area": "whiteboard",
+          "attempts": 3,
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "failures": [
+            "Round 2: 1.67% of the screen differs from the start.",
+            "Round 3: 1.67% of the screen differs from the start."
+          ],
+          "id": "screen-matches-start",
+          "kind": "check",
+          "name": "The screen at the start point looks as it did before the round (under 0.5% of pixels differ)",
+          "successes": 1
+        }
+      ]
+    },
+    {
+      "id": "pdf",
+      "status": "measured",
+      "results": [
+        {
+          "area": "pdf",
+          "attempts": 14,
+          "conditions": {
+            "pages": "7 made by hand: a good page, a wrong number, mirrored ink, missing ink, an upside-down page, a landscape page, ink on an unannotated page",
+            "readers": "CGPDFDocument, PDFKit"
+          },
+          "failures": [],
+          "id": "selftest-planted-faults",
+          "kind": "check",
+          "name": "Checkers: planted faults caught and good pages passed",
+          "successes": 14
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "pages": "60",
+            "runs": "3"
+          },
+          "id": "scan-file-size",
+          "kind": "value",
+          "name": "Bench Image Heavy Scan: file size",
+          "unit": "MB",
+          "n": 1,
+          "samples": [54.736],
+          "median": 54.736,
+          "min": 54.736,
+          "max": 54.736
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "pages": "60",
+            "runs": "3"
+          },
+          "id": "scan-page-count",
+          "kind": "value",
+          "name": "Bench Image Heavy Scan: page count",
+          "unit": "pages",
+          "n": 1,
+          "samples": [60.0],
+          "median": 60.0,
+          "min": 60.0,
+          "max": 60.0
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "pages": "60",
+            "runs": "3",
+            "start": "importPDF called",
+            "stop": "notebook written and indexed; background text reading not included"
+          },
+          "id": "scan-import",
+          "kind": "timing",
+          "name": "Bench Image Heavy Scan: import",
+          "unit": "ms",
+          "n": 3,
+          "samples": [25.159, 28.362, 23.49],
+          "median": 25.159,
+          "min": 23.49,
+          "max": 28.362
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "limit": "60 s, then the run moves on",
+            "pages": "60",
+            "runs": "3",
+            "runs unfinished": "0",
+            "start": "importPDF returned",
+            "stop": "a text file exists for every page"
+          },
+          "id": "scan-search-ready",
+          "kind": "timing",
+          "name": "Bench Image Heavy Scan: time after import until every page has been read for search",
+          "unit": "ms",
+          "n": 3,
+          "samples": [19799.452, 20885.063, 19286.531],
+          "median": 19799.452,
+          "min": 19286.531,
+          "max": 20885.063
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "pages": "60",
+            "reading": "finished before opening",
+            "runs": "3",
+            "start": "NotebookDocument.open called",
+            "stop": "first page's canvas loaded (onFirstInk)"
+          },
+          "id": "scan-open-ink-ready",
+          "kind": "timing",
+          "name": "Bench Image Heavy Scan: open to first page ready for ink",
+          "unit": "ms",
+          "n": 3,
+          "samples": [40.519, 31.0, 38.77],
+          "median": 38.77,
+          "min": 31.0,
+          "max": 40.519
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "pages": "60",
+            "polling": "2 ms",
+            "runs": "3",
+            "start": "NotebookDocument.open called",
+            "stop": "paper tiles of the pages in view drawn"
+          },
+          "id": "scan-open-page-drawn",
+          "kind": "timing",
+          "name": "Bench Image Heavy Scan: open to first page drawn",
+          "unit": "ms",
+          "n": 3,
+          "samples": [135.841, 129.931, 128.871],
+          "median": 129.931,
+          "min": 128.871,
+          "max": 135.841
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "pages": "60",
+            "reading": "finished before opening",
+            "runs": "3",
+            "start": "NotebookDocument.open called",
+            "stop": "later of ink-ready and page-drawn"
+          },
+          "id": "scan-open-usable",
+          "kind": "timing",
+          "name": "Bench Image Heavy Scan: open to first page usable",
+          "unit": "ms",
+          "n": 3,
+          "samples": [135.841, 129.931, 128.871],
+          "median": 129.931,
+          "min": 128.871,
+          "max": 135.841
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "from": "page 1",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "pages": "60",
+            "runs": "3",
+            "start": "scrollToPage called",
+            "stop": "page's canvas loaded and paper drawn",
+            "to": "page 46"
+          },
+          "id": "scan-jump-distant",
+          "kind": "timing",
+          "name": "Bench Image Heavy Scan: jump to a distant page",
+          "unit": "ms",
+          "n": 3,
+          "samples": [152.413, 154.365, 154.908],
+          "median": 154.365,
+          "min": 152.413,
+          "max": 154.908
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "pages": "60",
+            "runs": "3",
+            "start": "scrollToPage called",
+            "stop": "page's canvas loaded and paper drawn"
+          },
+          "id": "scan-jump-other",
+          "kind": "timing",
+          "name": "Bench Image Heavy Scan: jump to the other annotated pages",
+          "unit": "ms",
+          "n": 12,
+          "samples": [155.029, 146.608, 147.558, 149.283, 157.326, 137.367, 146.684, 146.833, 157.295, 147.17, 147.959, 149.415],
+          "median": 147.759,
+          "min": 137.367,
+          "max": 157.326
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "annotated pages": "6",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "pages": "60",
+            "runs": "3",
+            "start": "NotebookExporter.Input made from the open document",
+            "stop": "export returned the PDF's URL"
+          },
+          "id": "scan-export",
+          "kind": "timing",
+          "name": "Bench Image Heavy Scan: export",
+          "unit": "ms",
+          "n": 3,
+          "samples": [3185.899, 3182.922, 3215.197],
+          "median": 3185.899,
+          "min": 3182.922,
+          "max": 3215.197
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "pages": "60",
+            "runs": "3"
+          },
+          "id": "scan-export-size",
+          "kind": "value",
+          "name": "Bench Image Heavy Scan: exported file size",
+          "unit": "MB",
+          "n": 3,
+          "samples": [54.753, 54.753, 54.753],
+          "median": 54.753,
+          "min": 54.753,
+          "max": 54.753
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "measure": "phys_footprint of the test process, after the fixture was made",
+            "pages": "60",
+            "runs": "3"
+          },
+          "id": "scan-memory-baseline",
+          "kind": "value",
+          "name": "Bench Image Heavy Scan: memory before the run",
+          "unit": "MB",
+          "n": 3,
+          "samples": [293.894, 398.503, 467.3],
+          "median": 398.503,
+          "min": 293.894,
+          "max": 467.3
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "measure": "phys_footprint, sampled every 20 ms",
+            "pages": "60",
+            "runs": "3"
+          },
+          "id": "scan-memory-peak-import",
+          "kind": "value",
+          "name": "Bench Image Heavy Scan: peak memory during import",
+          "unit": "MB",
+          "n": 3,
+          "samples": [293.894, 398.503, 467.3],
+          "median": 398.503,
+          "min": 293.894,
+          "max": 467.3
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "measure": "phys_footprint, sampled every 20 ms",
+            "pages": "60",
+            "runs": "3"
+          },
+          "id": "scan-memory-peak-open",
+          "kind": "value",
+          "name": "Bench Image Heavy Scan: peak memory during open",
+          "unit": "MB",
+          "n": 3,
+          "samples": [374.847, 442.082, 538.941],
+          "median": 442.082,
+          "min": 374.847,
+          "max": 538.941
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "measure": "phys_footprint, sampled every 20 ms",
+            "pages": "60",
+            "runs": "3"
+          },
+          "id": "scan-memory-peak-annotate",
+          "kind": "value",
+          "name": "Bench Image Heavy Scan: peak memory while jumping and annotating",
+          "unit": "MB",
+          "n": 3,
+          "samples": [358.988, 426.832, 523.16],
+          "median": 426.832,
+          "min": 358.988,
+          "max": 523.16
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "measure": "phys_footprint, sampled every 20 ms",
+            "pages": "60",
+            "runs": "3"
+          },
+          "id": "scan-memory-peak-export",
+          "kind": "value",
+          "name": "Bench Image Heavy Scan: peak memory during export",
+          "unit": "MB",
+          "n": 3,
+          "samples": [443.097, 494.41, 580.582],
+          "median": 494.41,
+          "min": 443.097,
+          "max": 580.582
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "measure": "highest of the phase peaks",
+            "pages": "60",
+            "runs": "3"
+          },
+          "id": "scan-memory-peak",
+          "kind": "value",
+          "name": "Bench Image Heavy Scan: peak memory over the whole run",
+          "unit": "MB",
+          "n": 3,
+          "samples": [443.097, 494.41, 580.582],
+          "median": 494.41,
+          "min": 443.097,
+          "max": 580.582
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "measure": "overall peak minus the memory before the run; run 1 starts clean, later runs start with what earlier ones left",
+            "pages": "60",
+            "runs": "3"
+          },
+          "id": "scan-memory-growth",
+          "kind": "value",
+          "name": "Bench Image Heavy Scan: peak memory above the start of the run",
+          "unit": "MB",
+          "n": 3,
+          "samples": [149.203, 95.906, 113.281],
+          "median": 113.281,
+          "min": 95.906,
+          "max": 149.203
+        },
+        {
+          "area": "pdf",
+          "attempts": 2,
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "pages": "60",
+            "readers": "CGPDFDocument, PDFKit",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "scan-check-source",
+          "kind": "check",
+          "name": "Bench Image Heavy Scan: the fixture reads back as made",
+          "successes": 2
+        },
+        {
+          "area": "pdf",
+          "attempts": 3,
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "moves": "4 single-page moves",
+            "pages": "60",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "scan-check-reorder",
+          "kind": "check",
+          "name": "Bench Image Heavy Scan: pages moved as asked",
+          "successes": 3
+        },
+        {
+          "area": "pdf",
+          "attempts": 18,
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "pages": "60",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "scan-check-ink-kept",
+          "kind": "check",
+          "name": "Bench Image Heavy Scan: annotated pages kept both strokes until export",
+          "successes": 18
+        },
+        {
+          "area": "pdf",
+          "attempts": 6,
+          "conditions": {
+            "attempt": "one reader, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "pages": "60",
+            "readers": "CGPDFDocument, PDFKit",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "scan-check-page-count",
+          "kind": "check",
+          "name": "Bench Image Heavy Scan: exported page count",
+          "successes": 6
+        },
+        {
+          "area": "pdf",
+          "attempts": 180,
+          "conditions": {
+            "attempt": "one exported page, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "method": "coded mark read from rendered pixels",
+            "pages": "60",
+            "reader": "CGPDFDocument",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "scan-check-order-cgpdf",
+          "kind": "check",
+          "name": "Bench Image Heavy Scan: page order after the moves, read with CGPDFDocument",
+          "successes": 180
+        },
+        {
+          "area": "pdf",
+          "attempts": 180,
+          "conditions": {
+            "attempt": "one exported page, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "method": "shown size and an upright mark at the top left",
+            "pages": "60",
+            "reader": "CGPDFDocument",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "scan-check-orientation-cgpdf",
+          "kind": "check",
+          "name": "Bench Image Heavy Scan: page orientation, read with CGPDFDocument",
+          "successes": 180
+        },
+        {
+          "area": "pdf",
+          "attempts": 180,
+          "conditions": {
+            "attempt": "one exported page, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "method": "colour bars found in rendered pixels, within 6 pt of where drawn; no ink on other pages",
+            "pages": "60",
+            "reader": "CGPDFDocument",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "scan-check-annotations-cgpdf",
+          "kind": "check",
+          "name": "Bench Image Heavy Scan: annotation placement, read with CGPDFDocument",
+          "successes": 180
+        },
+        {
+          "area": "pdf",
+          "attempts": 180,
+          "conditions": {
+            "attempt": "one exported page, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "method": "coded mark read from rendered pixels",
+            "pages": "60",
+            "reader": "PDFKit",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "scan-check-order-pdfkit",
+          "kind": "check",
+          "name": "Bench Image Heavy Scan: page order after the moves, read with PDFKit",
+          "successes": 180
+        },
+        {
+          "area": "pdf",
+          "attempts": 180,
+          "conditions": {
+            "attempt": "one exported page, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "method": "shown size and an upright mark at the top left",
+            "pages": "60",
+            "reader": "PDFKit",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "scan-check-orientation-pdfkit",
+          "kind": "check",
+          "name": "Bench Image Heavy Scan: page orientation, read with PDFKit",
+          "successes": 180
+        },
+        {
+          "area": "pdf",
+          "attempts": 180,
+          "conditions": {
+            "attempt": "one exported page, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "image-heavy scan",
+            "layout": "2 landscape pages, 5 pages with /Rotate",
+            "method": "colour bars found in rendered pixels, within 6 pt of where drawn; no ink on other pages",
+            "pages": "60",
+            "reader": "PDFKit",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "scan-check-annotations-pdfkit",
+          "kind": "check",
+          "name": "Bench Image Heavy Scan: annotation placement, read with PDFKit",
+          "successes": 180
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "pages": "200",
+            "runs": "3"
+          },
+          "id": "text-file-size",
+          "kind": "value",
+          "name": "Bench Text Heavy: file size",
+          "unit": "MB",
+          "n": 1,
+          "samples": [1.381],
+          "median": 1.381,
+          "min": 1.381,
+          "max": 1.381
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "pages": "200",
+            "runs": "3"
+          },
+          "id": "text-page-count",
+          "kind": "value",
+          "name": "Bench Text Heavy: page count",
+          "unit": "pages",
+          "n": 1,
+          "samples": [200.0],
+          "median": 200.0,
+          "min": 200.0,
+          "max": 200.0
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "pages": "200",
+            "runs": "3",
+            "start": "importPDF called",
+            "stop": "notebook written and indexed; background text reading not included"
+          },
+          "id": "text-import",
+          "kind": "timing",
+          "name": "Bench Text Heavy: import",
+          "unit": "ms",
+          "n": 3,
+          "samples": [16.962, 31.035, 23.559],
+          "median": 23.559,
+          "min": 16.962,
+          "max": 31.035
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "limit": "60 s, then the run moves on",
+            "pages": "200",
+            "runs": "3",
+            "runs unfinished": "0",
+            "start": "importPDF returned",
+            "stop": "a text file exists for every page"
+          },
+          "id": "text-search-ready",
+          "kind": "timing",
+          "name": "Bench Text Heavy: time after import until every page has been read for search",
+          "unit": "ms",
+          "n": 3,
+          "samples": [1320.058, 1577.436, 1170.095],
+          "median": 1320.058,
+          "min": 1170.095,
+          "max": 1577.436
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "pages": "200",
+            "reading": "finished before opening",
+            "runs": "3",
+            "start": "NotebookDocument.open called",
+            "stop": "first page's canvas loaded (onFirstInk)"
+          },
+          "id": "text-open-ink-ready",
+          "kind": "timing",
+          "name": "Bench Text Heavy: open to first page ready for ink",
+          "unit": "ms",
+          "n": 3,
+          "samples": [41.437, 47.015, 42.903],
+          "median": 42.903,
+          "min": 41.437,
+          "max": 47.015
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "pages": "200",
+            "polling": "2 ms",
+            "runs": "3",
+            "start": "NotebookDocument.open called",
+            "stop": "paper tiles of the pages in view drawn"
+          },
+          "id": "text-open-page-drawn",
+          "kind": "timing",
+          "name": "Bench Text Heavy: open to first page drawn",
+          "unit": "ms",
+          "n": 3,
+          "samples": [41.377, 44.62, 42.203],
+          "median": 42.203,
+          "min": 41.377,
+          "max": 44.62
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "pages": "200",
+            "reading": "finished before opening",
+            "runs": "3",
+            "start": "NotebookDocument.open called",
+            "stop": "later of ink-ready and page-drawn"
+          },
+          "id": "text-open-usable",
+          "kind": "timing",
+          "name": "Bench Text Heavy: open to first page usable",
+          "unit": "ms",
+          "n": 3,
+          "samples": [41.437, 47.015, 42.903],
+          "median": 42.903,
+          "min": 41.437,
+          "max": 47.015
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "from": "page 1",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "pages": "200",
+            "runs": "3",
+            "start": "scrollToPage called",
+            "stop": "page's canvas loaded and paper drawn",
+            "to": "page 151"
+          },
+          "id": "text-jump-distant",
+          "kind": "timing",
+          "name": "Bench Text Heavy: jump to a distant page",
+          "unit": "ms",
+          "n": 3,
+          "samples": [28.219, 33.071, 28.44],
+          "median": 28.44,
+          "min": 28.219,
+          "max": 33.071
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "pages": "200",
+            "runs": "3",
+            "start": "scrollToPage called",
+            "stop": "page's canvas loaded and paper drawn"
+          },
+          "id": "text-jump-other",
+          "kind": "timing",
+          "name": "Bench Text Heavy: jump to the other annotated pages",
+          "unit": "ms",
+          "n": 12,
+          "samples": [24.266, 26.534, 26.244, 25.889, 32.808, 27.951, 29.463, 34.54, 25.485, 29.927, 28.416, 30.204],
+          "median": 28.184,
+          "min": 24.266,
+          "max": 34.54
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "annotated pages": "6",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "pages": "200",
+            "runs": "3",
+            "start": "NotebookExporter.Input made from the open document",
+            "stop": "export returned the PDF's URL"
+          },
+          "id": "text-export",
+          "kind": "timing",
+          "name": "Bench Text Heavy: export",
+          "unit": "ms",
+          "n": 3,
+          "samples": [2272.06, 2359.313, 2296.407],
+          "median": 2296.407,
+          "min": 2272.06,
+          "max": 2359.313
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "pages": "200",
+            "runs": "3"
+          },
+          "id": "text-export-size",
+          "kind": "value",
+          "name": "Bench Text Heavy: exported file size",
+          "unit": "MB",
+          "n": 3,
+          "samples": [1.385, 1.385, 1.385],
+          "median": 1.385,
+          "min": 1.385,
+          "max": 1.385
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "measure": "phys_footprint of the test process, after the fixture was made",
+            "pages": "200",
+            "runs": "3"
+          },
+          "id": "text-memory-baseline",
+          "kind": "value",
+          "name": "Bench Text Heavy: memory before the run",
+          "unit": "MB",
+          "n": 3,
+          "samples": [537.894, 572.332, 582.16],
+          "median": 572.332,
+          "min": 537.894,
+          "max": 582.16
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "measure": "phys_footprint, sampled every 20 ms",
+            "pages": "200",
+            "runs": "3"
+          },
+          "id": "text-memory-peak-import",
+          "kind": "value",
+          "name": "Bench Text Heavy: peak memory during import",
+          "unit": "MB",
+          "n": 3,
+          "samples": [537.957, 572.332, 582.16],
+          "median": 572.332,
+          "min": 537.957,
+          "max": 582.16
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "measure": "phys_footprint, sampled every 20 ms",
+            "pages": "200",
+            "runs": "3"
+          },
+          "id": "text-memory-peak-open",
+          "kind": "value",
+          "name": "Bench Text Heavy: peak memory during open",
+          "unit": "MB",
+          "n": 3,
+          "samples": [597.191, 610.988, 599.473],
+          "median": 599.473,
+          "min": 597.191,
+          "max": 610.988
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "measure": "phys_footprint, sampled every 20 ms",
+            "pages": "200",
+            "runs": "3"
+          },
+          "id": "text-memory-peak-annotate",
+          "kind": "value",
+          "name": "Bench Text Heavy: peak memory while jumping and annotating",
+          "unit": "MB",
+          "n": 3,
+          "samples": [648.269, 676.988, 659.941],
+          "median": 659.941,
+          "min": 648.269,
+          "max": 676.988
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "measure": "phys_footprint, sampled every 20 ms",
+            "pages": "200",
+            "runs": "3"
+          },
+          "id": "text-memory-peak-export",
+          "kind": "value",
+          "name": "Bench Text Heavy: peak memory during export",
+          "unit": "MB",
+          "n": 3,
+          "samples": [614.254, 624.551, 623.848],
+          "median": 623.848,
+          "min": 614.254,
+          "max": 624.551
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "measure": "highest of the phase peaks",
+            "pages": "200",
+            "runs": "3"
+          },
+          "id": "text-memory-peak",
+          "kind": "value",
+          "name": "Bench Text Heavy: peak memory over the whole run",
+          "unit": "MB",
+          "n": 3,
+          "samples": [648.269, 676.988, 659.941],
+          "median": 659.941,
+          "min": 648.269,
+          "max": 676.988
+        },
+        {
+          "area": "pdf",
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "measure": "overall peak minus the memory before the run; run 1 starts clean, later runs start with what earlier ones left",
+            "pages": "200",
+            "runs": "3"
+          },
+          "id": "text-memory-growth",
+          "kind": "value",
+          "name": "Bench Text Heavy: peak memory above the start of the run",
+          "unit": "MB",
+          "n": 3,
+          "samples": [110.375, 104.656, 77.781],
+          "median": 104.656,
+          "min": 77.781,
+          "max": 110.375
+        },
+        {
+          "area": "pdf",
+          "attempts": 2,
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "pages": "200",
+            "readers": "CGPDFDocument, PDFKit",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "text-check-source",
+          "kind": "check",
+          "name": "Bench Text Heavy: the fixture reads back as made",
+          "successes": 2
+        },
+        {
+          "area": "pdf",
+          "attempts": 3,
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "moves": "4 single-page moves",
+            "pages": "200",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "text-check-reorder",
+          "kind": "check",
+          "name": "Bench Text Heavy: pages moved as asked",
+          "successes": 3
+        },
+        {
+          "area": "pdf",
+          "attempts": 18,
+          "conditions": {
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "pages": "200",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "text-check-ink-kept",
+          "kind": "check",
+          "name": "Bench Text Heavy: annotated pages kept both strokes until export",
+          "successes": 18
+        },
+        {
+          "area": "pdf",
+          "attempts": 6,
+          "conditions": {
+            "attempt": "one reader, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "pages": "200",
+            "readers": "CGPDFDocument, PDFKit",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "text-check-page-count",
+          "kind": "check",
+          "name": "Bench Text Heavy: exported page count",
+          "successes": 6
+        },
+        {
+          "area": "pdf",
+          "attempts": 600,
+          "conditions": {
+            "attempt": "one exported page, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "method": "coded mark read from rendered pixels",
+            "pages": "200",
+            "reader": "CGPDFDocument",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "text-check-order-cgpdf",
+          "kind": "check",
+          "name": "Bench Text Heavy: page order after the moves, read with CGPDFDocument",
+          "successes": 600
+        },
+        {
+          "area": "pdf",
+          "attempts": 600,
+          "conditions": {
+            "attempt": "one exported page, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "method": "shown size and an upright mark at the top left",
+            "pages": "200",
+            "reader": "CGPDFDocument",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "text-check-orientation-cgpdf",
+          "kind": "check",
+          "name": "Bench Text Heavy: page orientation, read with CGPDFDocument",
+          "successes": 600
+        },
+        {
+          "area": "pdf",
+          "attempts": 600,
+          "conditions": {
+            "attempt": "one exported page, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "method": "colour bars found in rendered pixels, within 6 pt of where drawn; no ink on other pages",
+            "pages": "200",
+            "reader": "CGPDFDocument",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "text-check-annotations-cgpdf",
+          "kind": "check",
+          "name": "Bench Text Heavy: annotation placement, read with CGPDFDocument",
+          "successes": 600
+        },
+        {
+          "area": "pdf",
+          "attempts": 600,
+          "conditions": {
+            "attempt": "one exported page, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "method": "coded mark read from rendered pixels",
+            "pages": "200",
+            "reader": "PDFKit",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "text-check-order-pdfkit",
+          "kind": "check",
+          "name": "Bench Text Heavy: page order after the moves, read with PDFKit",
+          "successes": 600
+        },
+        {
+          "area": "pdf",
+          "attempts": 600,
+          "conditions": {
+            "attempt": "one exported page, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "method": "shown size and an upright mark at the top left",
+            "pages": "200",
+            "reader": "PDFKit",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "text-check-orientation-pdfkit",
+          "kind": "check",
+          "name": "Bench Text Heavy: page orientation, read with PDFKit",
+          "successes": 600
+        },
+        {
+          "area": "pdf",
+          "attempts": 600,
+          "conditions": {
+            "attempt": "one exported page, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "method": "colour bars found in rendered pixels, within 6 pt of where drawn; no ink on other pages",
+            "pages": "200",
+            "reader": "PDFKit",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "text-check-annotations-pdfkit",
+          "kind": "check",
+          "name": "Bench Text Heavy: annotation placement, read with PDFKit",
+          "successes": 600
+        },
+        {
+          "area": "pdf",
+          "attempts": 600,
+          "conditions": {
+            "attempt": "one exported page, one run",
+            "export": "NotebookExporter defaults (paper, sharper, searchable)",
+            "fixture": "text-heavy PDF",
+            "layout": "7 landscape pages, 16 pages with /Rotate",
+            "pages": "200",
+            "runs": "3"
+          },
+          "failures": [],
+          "id": "text-check-text-pdfkit",
+          "kind": "check",
+          "name": "Bench Text Heavy: page text survives export, read with PDFKit",
+          "successes": 600
+        }
+      ]
+    },
+    {
+      "id": "persistence",
+      "status": "measured",
+      "results": [
+        {
+          "area": "persistence",
+          "attempts": 8,
+          "conditions": {
+            "adopted": "8/8",
+            "level": "unit (sound file copied while still open, opened in the same process)",
+            "notices": "Recording stopped at 0:01 when OwlLuna quit. What came before is kept. | Recording stopped at 0:02 when OwlLuna quit. What came before is kept. | Recording stopped at 0:03 when OwlLuna quit. What came before is kept.",
+            "seconds": "2 to 4"
+          },
+          "failures": [],
+          "id": "cut-unit-recording",
+          "kind": "check",
+          "name": "Recording cut off before Stop, then reopened",
+          "successes": 8
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "adopted": "8/8",
+            "level": "unit (sound file copied while still open, opened in the same process)",
+            "notices": "Recording stopped at 0:01 when OwlLuna quit. What came before is kept. | Recording stopped at 0:02 when OwlLuna quit. What came before is kept. | Recording stopped at 0:03 when OwlLuna quit. What came before is kept.",
+            "seconds": "2 to 4"
+          },
+          "id": "cut-unit-recording-length-error",
+          "kind": "value",
+          "name": "Recovered recording length against what was written",
+          "unit": "ms",
+          "n": 8,
+          "samples": [50.975, 52.517, 54.059, 50.975, 52.517, 54.059, 50.975, 52.517],
+          "median": 52.517,
+          "min": 50.975,
+          "max": 54.059
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "165367",
+            "pages": "10",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "150+"
+          },
+          "id": "save-small",
+          "kind": "timing",
+          "name": "Save of 5 edited pages, small notebook",
+          "unit": "ms",
+          "n": 10,
+          "samples": [22.407, 23.048, 24.445, 26.383, 27.921, 30.072, 31.973, 33.855, 34.956, 37.537],
+          "median": 28.996,
+          "min": 22.407,
+          "max": 37.537
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "165367",
+            "pages": "10",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "150+"
+          },
+          "id": "reopen-first-page-small",
+          "kind": "timing",
+          "name": "Reopen until the first page's ink is loaded, small notebook",
+          "unit": "ms",
+          "n": 10,
+          "samples": [3.378, 2.678, 3.307, 2.703, 8.317, 3.049, 2.996, 3.193, 3.204, 3.709],
+          "median": 3.199,
+          "min": 2.678,
+          "max": 8.317
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "165367",
+            "pages": "10",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "150+"
+          },
+          "id": "reopen-all-pages-small",
+          "kind": "timing",
+          "name": "Reopen until every page's ink is loaded, small notebook",
+          "unit": "ms",
+          "n": 10,
+          "samples": [11.281, 10.933, 11.891, 11.668, 17.395, 12.076, 12.897, 15.061, 13.142, 15.219],
+          "median": 12.487,
+          "min": 10.933,
+          "max": 17.395
+        },
+        {
+          "area": "persistence",
+          "attempts": 10,
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "165367",
+            "pages": "10",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "150+"
+          },
+          "failures": [],
+          "id": "save-reopen-small",
+          "kind": "check",
+          "name": "Saved edits found on reopening, small notebook",
+          "successes": 10
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "328523",
+            "pages": "100",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "500+"
+          },
+          "id": "save-heavy",
+          "kind": "timing",
+          "name": "Save of 5 edited pages, heavy notebook",
+          "unit": "ms",
+          "n": 10,
+          "samples": [59.974, 65.432, 63.808, 65.655, 66.635, 68.422, 70.104, 72.833, 75.681, 79.486],
+          "median": 67.529,
+          "min": 59.974,
+          "max": 79.486
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "328523",
+            "pages": "100",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "500+"
+          },
+          "id": "reopen-first-page-heavy",
+          "kind": "timing",
+          "name": "Reopen until the first page's ink is loaded, heavy notebook",
+          "unit": "ms",
+          "n": 10,
+          "samples": [16.404, 13.758, 13.815, 13.613, 13.791, 13.65, 17.763, 14.03, 13.973, 14.474],
+          "median": 13.894,
+          "min": 13.613,
+          "max": 17.763
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "328523",
+            "pages": "100",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "500+"
+          },
+          "id": "reopen-all-pages-heavy",
+          "kind": "timing",
+          "name": "Reopen until every page's ink is loaded, heavy notebook",
+          "unit": "ms",
+          "n": 10,
+          "samples": [243.214, 241.203, 253.997, 246.297, 239.571, 245.574, 246.194, 244.962, 253.293, 255.658],
+          "median": 245.884,
+          "min": 239.571,
+          "max": 255.658
+        },
+        {
+          "area": "persistence",
+          "attempts": 10,
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "328523",
+            "pages": "100",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "500+"
+          },
+          "failures": [],
+          "id": "save-reopen-heavy",
+          "kind": "check",
+          "name": "Saved edits found on reopening, heavy notebook",
+          "successes": 10
+        },
+        {
+          "area": "persistence",
+          "attempts": 20,
+          "conditions": {
+            "inkAddedKept": "0/60",
+            "level": "unit (files copied at the point, opened in the same process)",
+            "newPageKept": "0/20",
+            "newPageRecoveredAtEnd": "0/20",
+            "notices": "",
+            "pageClearedKept": "0/20",
+            "pending": "ink added on 3 pages, 1 page cleared, a new page with ink, a picture, a new title",
+            "pictureKept": "0/20",
+            "recoveredPaperDiffers": "0/20",
+            "titleKept": "0/20"
+          },
+          "failures": [],
+          "id": "cut-unit-before-ink",
+          "kind": "check",
+          "name": "Save cut short at before-ink, unit level",
+          "successes": 20
+        },
+        {
+          "area": "persistence",
+          "attempts": 20,
+          "conditions": {
+            "inkAddedKept": "16/60",
+            "level": "unit (files copied at the point, opened in the same process)",
+            "newPageKept": "2/20",
+            "newPageRecoveredAtEnd": "2/20",
+            "notices": "Recovered 1 page written just before the app last quit. It's at the end.",
+            "pageClearedKept": "2/20",
+            "pending": "ink added on 3 pages, 1 page cleared, a new page with ink, a picture, a new title",
+            "pictureKept": "0/20",
+            "recoveredPaperDiffers": "0/20",
+            "titleKept": "0/20"
+          },
+          "failures": [],
+          "id": "cut-unit-after-first-ink",
+          "kind": "check",
+          "name": "Save cut short at after-first-ink, unit level",
+          "successes": 20
+        },
+        {
+          "area": "persistence",
+          "attempts": 20,
+          "conditions": {
+            "inkAddedKept": "60/60",
+            "level": "unit (files copied at the point, opened in the same process)",
+            "newPageKept": "20/20",
+            "newPageRecoveredAtEnd": "20/20",
+            "notices": "Recovered 1 page written just before the app last quit. It's at the end.",
+            "pageClearedKept": "20/20",
+            "pending": "ink added on 3 pages, 1 page cleared, a new page with ink, a picture, a new title",
+            "pictureKept": "0/20",
+            "recoveredPaperDiffers": "0/20",
+            "titleKept": "0/20"
+          },
+          "failures": [],
+          "id": "cut-unit-before-manifest",
+          "kind": "check",
+          "name": "Save cut short at before-manifest, unit level",
+          "successes": 20
+        },
+        {
+          "area": "persistence",
+          "attempts": 20,
+          "conditions": {
+            "inkAddedKept": "60/60",
+            "level": "unit (files copied at the point, opened in the same process)",
+            "newPageKept": "20/20",
+            "newPageRecoveredAtEnd": "20/20",
+            "notices": "Recovered 1 page written just before the app last quit. It's at the end.",
+            "pageClearedKept": "20/20",
+            "pending": "ink added on 3 pages, 1 page cleared, a new page with ink, a picture, a new title",
+            "pictureKept": "0/20",
+            "recoveredPaperDiffers": "0/20",
+            "titleKept": "0/20"
+          },
+          "failures": [],
+          "id": "cut-unit-after-manifest-backup",
+          "kind": "check",
+          "name": "Save cut short at after-manifest-backup, unit level",
+          "successes": 20
+        },
+        {
+          "area": "persistence",
+          "attempts": 20,
+          "conditions": {
+            "inkAddedKept": "60/60",
+            "level": "unit (files copied at the point, opened in the same process)",
+            "newPageKept": "20/20",
+            "newPageRecoveredAtEnd": "0/20",
+            "notices": "",
+            "pageClearedKept": "20/20",
+            "pending": "ink added on 3 pages, 1 page cleared, a new page with ink, a picture, a new title",
+            "pictureKept": "20/20",
+            "recoveredPaperDiffers": "0/20",
+            "titleKept": "20/20"
+          },
+          "failures": [],
+          "id": "cut-unit-after-manifest",
+          "kind": "check",
+          "name": "Save cut short at after-manifest, unit level",
+          "successes": 20
+        },
+        {
+          "area": "persistence",
+          "attempts": 2,
+          "conditions": {
+            "confirmed": "one stroke on pages 1 and 2 of 3, saved on going to the background",
+            "level": "ui (SIGKILL in the background save, app launched again)",
+            "newPageKept": "1/2",
+            "pending": "a second stroke on pages 1 and 2, a new page 4 with a stroke",
+            "pendingInkKept": "1/4",
+            "recoveryMessageShown": "0/2",
+            "userSaw": "no message"
+          },
+          "failures": [],
+          "id": "kill-after-first-ink",
+          "kind": "check",
+          "name": "Save killed at after-first-ink, then launched again",
+          "successes": 2
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "point": "after-first-ink"
+          },
+          "id": "kill-after-first-ink-relaunch",
+          "kind": "timing",
+          "name": "Launch after the kill until the notebook's pages are loaded",
+          "unit": "ms",
+          "n": 2,
+          "samples": [8559.695, 8354.589],
+          "median": 8457.142,
+          "min": 8354.589,
+          "max": 8559.695
+        },
+        {
+          "area": "persistence",
+          "attempts": 2,
+          "conditions": {
+            "confirmed": "one stroke on pages 1 and 2 of 3, saved on going to the background",
+            "level": "ui (SIGKILL in the background save, app launched again)",
+            "newPageKept": "0/2",
+            "pending": "a second stroke on pages 1 and 2, a new page 4 with a stroke",
+            "pendingInkKept": "0/4",
+            "recoveryMessageShown": "0/2",
+            "userSaw": "no message"
+          },
+          "failures": [],
+          "id": "kill-before-ink",
+          "kind": "check",
+          "name": "Save killed at before-ink, then launched again",
+          "successes": 2
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "point": "before-ink"
+          },
+          "id": "kill-before-ink-relaunch",
+          "kind": "timing",
+          "name": "Launch after the kill until the notebook's pages are loaded",
+          "unit": "ms",
+          "n": 2,
+          "samples": [9501.039, 9580.634],
+          "median": 9540.837,
+          "min": 9501.039,
+          "max": 9580.634
+        },
+        {
+          "area": "persistence",
+          "attempts": 2,
+          "conditions": {
+            "confirmed": "one stroke on pages 1 and 2 of 3, saved on going to the background",
+            "level": "ui (SIGKILL in the background save, app launched again)",
+            "newPageKept": "2/2",
+            "pending": "a second stroke on pages 1 and 2, a new page 4 with a stroke",
+            "pendingInkKept": "4/4",
+            "recoveryMessageShown": "0/2",
+            "userSaw": "no message"
+          },
+          "failures": [],
+          "id": "kill-before-manifest",
+          "kind": "check",
+          "name": "Save killed at before-manifest, then launched again",
+          "successes": 2
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "point": "before-manifest"
+          },
+          "id": "kill-before-manifest-relaunch",
+          "kind": "timing",
+          "name": "Launch after the kill until the notebook's pages are loaded",
+          "unit": "ms",
+          "n": 2,
+          "samples": [11010.408, 8647.196],
+          "median": 9828.802,
+          "min": 8647.196,
+          "max": 11010.408
+        },
+        {
+          "area": "persistence",
+          "attempts": 2,
+          "conditions": {
+            "confirmed": "one stroke on pages 1 and 2 of 3, saved on going to the background",
+            "level": "ui (SIGKILL in the background save, app launched again)",
+            "newPageKept": "2/2",
+            "pending": "a second stroke on pages 1 and 2, a new page 4 with a stroke",
+            "pendingInkKept": "4/4",
+            "recoveryMessageShown": "0/2",
+            "userSaw": "no message"
+          },
+          "failures": [],
+          "id": "kill-after-manifest",
+          "kind": "check",
+          "name": "Save killed at after-manifest, then launched again",
+          "successes": 2
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "point": "after-manifest"
+          },
+          "id": "kill-after-manifest-relaunch",
+          "kind": "timing",
+          "name": "Launch after the kill until the notebook's pages are loaded",
+          "unit": "ms",
+          "n": 2,
+          "samples": [9003.575, 8298.615],
+          "median": 8651.095,
+          "min": 8298.615,
+          "max": 9003.575
+        },
+        {
+          "area": "persistence",
+          "attempts": 2,
+          "conditions": {
+            "confirmed": "one stroke on pages 1 and 2 of 3, saved on going to the background",
+            "level": "ui (SIGKILL in the background save, app launched again)",
+            "newPageKept": "2/2",
+            "pending": "a second stroke on pages 1 and 2, a new page 4 with a stroke",
+            "pendingInkKept": "4/4",
+            "recoveryMessageShown": "0/2",
+            "userSaw": "no message"
+          },
+          "failures": [],
+          "id": "kill-after-manifest-backup",
+          "kind": "check",
+          "name": "Save killed at after-manifest-backup, then launched again",
+          "successes": 2
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "point": "after-manifest-backup"
+          },
+          "id": "kill-after-manifest-backup-relaunch",
+          "kind": "timing",
+          "name": "Launch after the kill until the notebook's pages are loaded",
+          "unit": "ms",
+          "n": 2,
+          "samples": [8004.631, 8465.129],
+          "median": 8234.88,
+          "min": 8004.631,
+          "max": 8465.129
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "notebook": "3 ruled Letter pages, one stroke on each"
+          },
+          "id": "ui-close",
+          "kind": "timing",
+          "name": "Back tapped until the editor has gone, saving 3 edited pages",
+          "unit": "ms",
+          "n": 3,
+          "samples": [2531.936, 1764.361, 1728.161],
+          "median": 1764.361,
+          "min": 1728.161,
+          "max": 2531.936
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "notebook": "3 ruled Letter pages, one stroke on each"
+          },
+          "id": "ui-save",
+          "kind": "timing",
+          "name": "The close's save, timed in the app",
+          "unit": "ms",
+          "n": 3,
+          "samples": [4.664, 4.93, 4.805],
+          "median": 4.805,
+          "min": 4.664,
+          "max": 4.93
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "notebook": "3 ruled Letter pages, one stroke on each"
+          },
+          "id": "ui-reopen-warm",
+          "kind": "timing",
+          "name": "Notebook tapped until its first page shows, same launch",
+          "unit": "ms",
+          "n": 3,
+          "samples": [2495.068, 2515.808, 2496.664],
+          "median": 2496.664,
+          "min": 2495.068,
+          "max": 2515.808
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "notebook": "3 ruled Letter pages, one stroke on each"
+          },
+          "id": "ui-reopen-cold",
+          "kind": "timing",
+          "name": "Notebook tapped until its first page shows, after a relaunch",
+          "unit": "ms",
+          "n": 3,
+          "samples": [2642.226, 2604.103, 2652.555],
+          "median": 2642.226,
+          "min": 2604.103,
+          "max": 2652.555
+        },
+        {
+          "area": "persistence",
+          "attempts": 3,
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "notebook": "3 ruled Letter pages, one stroke on each"
+          },
+          "failures": [],
+          "id": "ui-save-reopen",
+          "kind": "check",
+          "name": "Ink saved on closing is there on reopening, in the same launch and after a relaunch",
+          "successes": 3
+        }
+      ]
+    },
+    {
+      "id": "icloud-sync",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "backup-restore",
+      "status": "measured",
+      "results": [
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "backup-size",
+          "kind": "value",
+          "name": "Backup file size",
+          "unit": "MB",
+          "n": 5,
+          "samples": [14.503, 14.503, 14.503, 14.503, 14.503],
+          "median": 14.503,
+          "min": 14.503,
+          "max": 14.503
+        },
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "library-size",
+          "kind": "value",
+          "name": "Library on disk, thumbnails left out",
+          "unit": "MB",
+          "n": 1,
+          "samples": [26.816],
+          "median": 26.816,
+          "min": 26.816,
+          "max": 26.816
+        },
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "backup",
+          "kind": "timing",
+          "name": "Back up the library (save open notebooks, archive, read back)",
+          "unit": "ms",
+          "n": 5,
+          "samples": [72.751, 54.117, 59.032, 61.541, 56.747],
+          "median": 59.032,
+          "min": 54.117,
+          "max": 72.751
+        },
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "restore",
+          "kind": "timing",
+          "name": "Restore into an empty library (unpack, move in, index)",
+          "unit": "ms",
+          "n": 5,
+          "samples": [111.676, 114.755, 94.543, 91.392, 89.231],
+          "median": 94.543,
+          "min": 89.231,
+          "max": 114.755
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 5,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "counts",
+          "kind": "check",
+          "name": "Notebook, page and folder counts match",
+          "successes": 5
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 5,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "page-order",
+          "kind": "check",
+          "name": "Page order matches",
+          "successes": 5
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 5,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "ink",
+          "kind": "check",
+          "name": "Ink files byte for byte and stroke data equal",
+          "successes": 5
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 5,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "pictures",
+          "kind": "check",
+          "name": "Pictures byte for byte, still decode at their size",
+          "successes": 5
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 5,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "pdfs",
+          "kind": "check",
+          "name": "PDF byte for byte, same page count and text",
+          "successes": 5
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 5,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "audio",
+          "kind": "check",
+          "name": "Audio byte for byte, same duration, still plays",
+          "successes": 5
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 5,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "transcripts",
+          "kind": "check",
+          "name": "Transcripts equal and searchable",
+          "successes": 5
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 5,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "search-text",
+          "kind": "check",
+          "name": "Recognised text kept",
+          "successes": 5
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 5,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "opens",
+          "kind": "check",
+          "name": "Every restored notebook opens with no notice and every page reads",
+          "successes": 5
+        }
+      ]
+    },
+    {
+      "id": "write-together",
+      "status": "pending",
+      "reason": "Pending. Write Together isn't built yet, so it will be measured once it is."
+    }
+  ]
+}

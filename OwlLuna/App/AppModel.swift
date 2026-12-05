@@ -92,6 +92,8 @@ final class AppModel {
             if LaunchOptions.arguments.contains("-seedReplay") { await ReplaySeed.write(root: root) }
             if LaunchOptions.arguments.contains("-seedHandwriting") { await HandwritingSeed.write(root: root) }
             if LaunchOptions.arguments.contains("-seedStudy") { await StudySeed.write(root: root) }
+            if LaunchOptions.arguments.contains("-seedHeavy") { await InkSeed.writeHeavy(root: root) }
+            if LaunchOptions.arguments.contains("-seedSmall") { await InkSeed.writeSmall(root: root) }
             await DailyJournal.seedForTests(root: root)
         }
         if LaunchOptions.arguments.contains("-seedActivity") { await WritingActivity.seedForTests(root: root) }

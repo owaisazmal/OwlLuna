@@ -208,6 +208,74 @@ enum LibrarySeed {
     }
 }
 
+/// `-seedHeavy` and `-seedSmall`: a notebook of generated handwriting, the same as the unit tests' heavy fixture.
+enum InkSeed {
+    /// 100 pages of 500 strokes, 1,000 on the first.
+    static func writeHeavy(root: StorageRoot) async {
+        await write(title: "Heavy", pages: 100, strokes: { $0 == 0 ? 1000 : 500 }, root: root)
+    }
+
+    /// 3 pages of 50 strokes.
+    static func writeSmall(root: StorageRoot) async {
+        await write(title: "Small", pages: 3, strokes: { _ in 50 }, root: root)
+    }
+
+    private static func write(title: String, pages count: Int, strokes: (Int) -> Int, root: StorageRoot) async {
+        var rng = SeedRandom(state: 7)
+        let pages = (0..<count).map { _ in NotebookPage.template(.narrowRuled, color: .white, size: .letter) }
+        var ink: [UUID: PKDrawing] = [:]
+        for (index, page) in pages.enumerated() {
+            ink[page.id] = PKDrawing(strokes: handwriting(count: strokes(index), pageSize: page.size, rng: &rng))
+        }
+        var manifest = NotebookManifest(title: title, defaults: PageDefaults(template: .narrowRuled, paperColor: .white, pageSize: .letter), pages: pages)
+        manifest.library.lastOpenedAt = .now
+        let package = NotebookPackage(root: root, id: manifest.id)
+        try? await package.create(manifest)
+        _ = try? await package.write(SaveSnapshot(manifest: manifest, ink: ink))
+    }
+
+    private static func handwriting(count: Int, pageSize: CGSize, rng: inout SeedRandom) -> [PKStroke] {
+        let k = pageSize.width / 800
+        let created = Date(timeIntervalSince1970: 1_790_000_000)
+        let left = 110 * k, right = pageSize.width - 30 * k, top = 120 * k
+        var x = left, baseline = top
+        var result: [PKStroke] = []
+        for _ in 0..<count {
+            let width = CGFloat.random(in: 6...22, using: &rng) * k
+            if x + width > right {
+                x = left
+                baseline += 28 * k
+                if baseline > pageSize.height - 30 * k { baseline = top }
+            }
+            let pointCount = Int.random(in: 16...32, using: &rng)
+            let height = CGFloat.random(in: 8...18, using: &rng) * k
+            let phase = CGFloat.random(in: 0...(.pi), using: &rng)
+            let points = (0..<pointCount).map { i -> PKStrokePoint in
+                let t = CGFloat(i) / CGFloat(pointCount - 1)
+                return PKStrokePoint(location: CGPoint(x: x + width * t, y: baseline - 4 * k - height * abs(sin(phase + t * 3 * .pi))),
+                                     timeOffset: TimeInterval(t) * 0.3, size: CGSize(width: 2.6 * k, height: 2.6 * k), opacity: 1,
+                                     force: 0.6 + 0.4 * t, azimuth: 0, altitude: .pi / 3)
+            }
+            result.append(PKStroke(ink: PKInk(.pen, color: .black), path: PKStrokePath(controlPoints: points, creationDate: created)))
+            x += width + CGFloat.random(in: 3...12, using: &rng) * k
+        }
+        return result
+    }
+}
+
+/// SplitMix64, so a seed gives the same handwriting every time.
+struct SeedRandom: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
 /// `-seedPaper` puts a ruled lab sheet on the shelf of the user's own paper.
 enum PaperSeed {
     static func write(root: StorageRoot) {

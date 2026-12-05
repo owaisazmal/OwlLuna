@@ -346,6 +346,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         hasAppeared = true
+        BenchProbes.shownSomething()
         opening = nil
         keepsAnchor = true
         toolTrayDidChange()
@@ -1172,6 +1173,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         let snapped = typing || canvas === zoomCanvas ? nil : shape(of: drawn, on: canvas, rest: rest)
         if !typing, snapped == nil { smooth(drawn, on: canvas) }
         document.canvasDidChangeInk(id, to: canvas.ink)
+        BenchProbes.strokeEnded(document.loadedInk(id)?.strokes.last, file: document.package.inkURL(id))
         mirrorInk(from: canvas, pageID: id)
         tidyAtRest(canvas)
         let straighten = { [weak self, weak canvas] in
@@ -1417,6 +1419,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     /// Writing anywhere puts a selected picture down.
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
+        BenchProbes.touchDown()
         let canvas = (canvasView as? PageCanvasView)?.owner
         for canvas in canvas?.both ?? [] { canvas.tileChecks = 0 }
         if session.selection != nil { select(nil) }
@@ -1450,6 +1453,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         guard !firstInkReported else { return }
         firstInkReported = true
         if let openInterval { signposter.endInterval("Open to first ink", openInterval) }
+        BenchProbes.readyForInk()
         onFirstInk?(CACurrentMediaTime() - openedAt)
     }
 

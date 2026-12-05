@@ -11,6 +11,7 @@ const links = [
   { href: '/#features', label: 'Features' },
   { href: '/#story', label: 'Story' },
   { href: '/prototypes/', label: 'Prototypes' },
+  { href: '/benchmarks/', label: 'Benchmarks' },
   { href: '/privacy/', label: 'Privacy' },
   { href: '/support/', label: 'Support' },
 ]

@@ -35,6 +35,12 @@ struct ManifestLoad: Sendable {
     var isReadOnly: Bool { manifest.isNewerThanSupported }
 }
 
+/// Pages recovered and files set aside by a read before the editor opened the notebook, kept until it tells the user.
+struct RecoveryNote: Codable, Sendable {
+    var pages: [UUID] = []
+    var setAside: [String] = []
+}
+
 struct SaveSnapshot: Sendable {
     var manifest: NotebookManifest
     var ink: [UUID: PKDrawing]
@@ -60,8 +66,10 @@ actor NotebookPackage {
     }
 
     static let manifestFile = "manifest.json"
+    static let recoveryNoteFile = "recovery.json"
 
     nonisolated var manifestURL: URL { url.appending(path: Self.manifestFile) }
+    nonisolated var recoveryNoteURL: URL { url.appending(path: Self.recoveryNoteFile) }
     nonisolated var previousManifestURL: URL { url.appending(path: "manifest.prev.json") }
     nonisolated var inkDirectory: URL { url.appending(path: "ink", directoryHint: .isDirectory) }
     nonisolated var assetsDirectory: URL { url.appending(path: "assets", directoryHint: .isDirectory) }
@@ -152,6 +160,27 @@ actor NotebookPackage {
         load.needsSave = true
     }
 
+    /// Keeps what a read outside the editor recovered or set aside, as writing the manifest back leaves the editor nothing to find.
+    func noteRecovery(_ load: ManifestLoad) {
+        guard !load.recoveredPageIDs.isEmpty || !load.quarantined.isEmpty else { return }
+        var note = (try? Data(contentsOf: recoveryNoteURL)).flatMap { try? JSONDecoder().decode(RecoveryNote.self, from: $0) } ?? RecoveryNote()
+        note.pages += load.recoveredPageIDs.filter { !note.pages.contains($0) }
+        note.setAside += load.quarantined.filter { !note.setAside.contains($0) }
+        try? JSONEncoder().encode(note).write(to: recoveryNoteURL, options: .atomic)
+    }
+
+    /// The load with what earlier reads noted added to it. The note is removed, so it's told once.
+    func takeRecoveryNote(into load: ManifestLoad) -> ManifestLoad {
+        guard let data = try? Data(contentsOf: recoveryNoteURL) else { return load }
+        try? FileManager.default.removeItem(at: recoveryNoteURL)
+        guard let note = try? JSONDecoder().decode(RecoveryNote.self, from: data) else { return load }
+        var load = load
+        let pages = Set(load.manifest.pages.map(\.id))
+        load.recoveredPageIDs += note.pages.filter { pages.contains($0) && !load.recoveredPageIDs.contains($0) }
+        load.quarantined += note.setAside.filter { !load.quarantined.contains($0) }
+        return load
+    }
+
     private func inkFiles() -> [URL] {
         let files = (try? FileManager.default.contentsOfDirectory(at: inkDirectory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         return files.filter { $0.pathExtension == "pkdrawing" }
@@ -221,7 +250,13 @@ actor NotebookPackage {
         var manifest = snapshot.manifest
         var hashes: [UUID: String?] = [:]
         var bytes: [UUID: Int] = [:]
+        #if DEBUG
+        SaveInterruption.reached(.beforeInk, package: url)
+        #endif
         for (pageID, drawing) in snapshot.ink {
+            #if DEBUG
+            if hashes.count == 1 { SaveInterruption.reached(.afterFirstInk, package: url) }
+            #endif
             let file = inkURL(pageID)
             if drawing.strokes.isEmpty {
                 if FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
@@ -238,6 +273,9 @@ actor NotebookPackage {
         for index in manifest.pages.indices {
             if let hash = hashes[manifest.pages[index].id] { manifest.pages[index].inkHash = hash }
         }
+        #if DEBUG
+        SaveInterruption.reached(.beforeManifest, package: url)
+        #endif
         manifest = try writeManifest(manifest)
         return SaveReceipt(manifest: manifest, inkHashes: hashes, inkBytes: bytes)
     }
@@ -257,7 +295,13 @@ actor NotebookPackage {
         try makeDirectories()
         let data = try ManifestCodec.encode(manifest)
         if FileManager.default.fileExists(atPath: manifestURL.path(percentEncoded: false)) { backUpManifest() }
+        #if DEBUG
+        SaveInterruption.reached(.afterManifestBackup, package: url)
+        #endif
         try data.write(to: manifestURL, options: .atomic)
+        #if DEBUG
+        SaveInterruption.reached(.afterManifest, package: url)
+        #endif
     }
 
     /// Keeps the manifest as it is in `manifest.prev.json`, which a damaged one is read from instead.
@@ -268,9 +312,11 @@ actor NotebookPackage {
 
     /// Read-modify-write of the manifest for library changes to a notebook that isn't open.
     func updateManifest(_ change: @Sendable (inout NotebookManifest) -> Void) throws -> NotebookManifest {
-        var manifest = try readManifest().manifest
+        let load = try readManifest()
+        var manifest = load.manifest
         change(&manifest)
         try replaceManifest(with: manifest)
+        noteRecovery(load)
         return manifest
     }
 

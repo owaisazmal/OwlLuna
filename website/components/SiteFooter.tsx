@@ -35,6 +35,7 @@ export function SiteFooter() {
             <li><Link href="/#features">Features</Link></li>
             <li><Link href="/#story">A note from the developer</Link></li>
             <li><Link href="/prototypes/">Prototypes</Link></li>
+            <li><Link href="/benchmarks/">Benchmarks</Link></li>
             <li><Link href="/privacy/">Privacy Policy</Link></li>
             <li><Link href="/support/">Support</Link></li>
           </ul>

@@ -147,11 +147,14 @@ final class NotebookDocument {
             notices.append(DocumentNotice(kind: .recordingStopped, message: RecordingStop.quit.message(at: recording.duration)))
         }
         if manifestVersion != savedManifestVersion { scheduleSave(after: .zero) }
+        #if DEBUG
+        SaveInterruption.opened(self)
+        #endif
     }
 
     static func open(_ id: UUID, root: StorageRoot) async throws -> NotebookDocument {
         let package = NotebookPackage(root: root, id: id)
-        let read = try await package.readManifest()
+        let read = await package.takeRecoveryNote(into: try await package.readManifest())
         let load = await PDFImport.linking(await package.adoptUnfinishedRecordings(read), in: package)
         return NotebookDocument(package: package, load: load)
     }
@@ -768,6 +771,9 @@ final class NotebookDocument {
     func scheduleSave(after delay: Duration? = nil, coalesce: Bool = false) {
         guard !isReadOnly, !isSetAside else { return }
         if case .failed = saveState { return }
+        #if DEBUG
+        if SaveInterruption.holdsSaves { return }
+        #endif
         let now = ContinuousClock.now
         let since = pendingSince ?? now
         var deadline = min(now + (delay ?? saveDelay), since + maxSaveLatency)
@@ -833,6 +839,9 @@ final class NotebookDocument {
         saveState = .saving
         let pending = makePendingSave()
         signposter.emitEvent("Save snapshot taken")
+        #if DEBUG
+        SaveInterruption.saveStarting(inkPages: pending.snapshot.ink.count)
+        #endif
         do {
             let receipt = try await package.write(pending.snapshot)
             takeLaterFiling(receipt.manifest.library)
@@ -863,6 +872,9 @@ final class NotebookDocument {
                 onSaved?(receipt.manifest)
             }
             if hasUnsavedChanges { scheduleSave() }
+            #if DEBUG
+            SaveInterruption.saved(self)
+            #endif
             onWritten?()
             return !hasUnsavedChanges
         } catch {
