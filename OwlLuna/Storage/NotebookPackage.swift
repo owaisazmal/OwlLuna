@@ -313,10 +313,10 @@ actor NotebookPackage {
     /// Read-modify-write of the manifest for library changes to a notebook that isn't open.
     func updateManifest(_ change: @Sendable (inout NotebookManifest) -> Void) throws -> NotebookManifest {
         let load = try readManifest()
+        noteRecovery(load)
         var manifest = load.manifest
         change(&manifest)
         try replaceManifest(with: manifest)
-        noteRecovery(load)
         return manifest
     }
 

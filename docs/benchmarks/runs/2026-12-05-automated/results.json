@@ -1,0 +1,624 @@
+{
+  "schema": 1,
+  "id": "2026-12-05-automated",
+  "date": "2026-12-05",
+  "kind": "automated",
+  "app": {
+    "version": "1.0",
+    "build": "9",
+    "commit": "d803372",
+    "dirty": true,
+    "configuration": "Debug"
+  },
+  "device": {
+    "model": "iPad Pro 11-inch (M5)",
+    "os": "iPadOS 27.2"
+  },
+  "host": {
+    "model": "MacBook Pro (M1 Pro)",
+    "os": "macOS 27.0.1",
+    "xcode": "27.2",
+    "loadAverage": 23.0,
+    "loadAverageStart": 23.0,
+    "loadAverageEnd": 10.2
+  },
+  "suiteRuns": 1,
+  "notes": [],
+  "areas": [
+    {
+      "id": "pencil-latency",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "start-writing",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "battery",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "handwriting-search",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "memory-canvas",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "whiteboard",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "pdf",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "persistence",
+      "status": "measured",
+      "results": [
+        {
+          "area": "persistence",
+          "attempts": 8,
+          "conditions": {
+            "adopted": "8/8",
+            "level": "unit (sound file copied while still open, opened in the same process)",
+            "notices": "Recording stopped at 0:01 when OwlLuna quit. What came before is kept. | Recording stopped at 0:02 when OwlLuna quit. What came before is kept. | Recording stopped at 0:03 when OwlLuna quit. What came before is kept.",
+            "seconds": "2 to 4"
+          },
+          "failures": [],
+          "id": "cut-unit-recording",
+          "kind": "check",
+          "name": "Recording cut off before Stop, then reopened",
+          "successes": 8
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "adopted": "8/8",
+            "level": "unit (sound file copied while still open, opened in the same process)",
+            "notices": "Recording stopped at 0:01 when OwlLuna quit. What came before is kept. | Recording stopped at 0:02 when OwlLuna quit. What came before is kept. | Recording stopped at 0:03 when OwlLuna quit. What came before is kept.",
+            "seconds": "2 to 4"
+          },
+          "id": "cut-unit-recording-length-error",
+          "kind": "value",
+          "name": "Recovered recording length against what was written",
+          "unit": "ms",
+          "n": 8,
+          "samples": [50.975, 52.517, 54.059, 50.975, 52.517, 54.059, 50.975, 52.517],
+          "median": 52.517,
+          "min": 50.975,
+          "max": 54.059
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "165367",
+            "pages": "10",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "150+"
+          },
+          "id": "save-small",
+          "kind": "timing",
+          "name": "Save of 5 edited pages, small notebook",
+          "unit": "ms",
+          "n": 10,
+          "samples": [22.178, 25.271, 27.078, 26.572, 28.629, 30.252, 31.445, 33.057, 34.451, 39.86],
+          "median": 29.441,
+          "min": 22.178,
+          "max": 39.86
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "165367",
+            "pages": "10",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "150+"
+          },
+          "id": "reopen-first-page-small",
+          "kind": "timing",
+          "name": "Reopen until the first page's ink is loaded, small notebook",
+          "unit": "ms",
+          "n": 10,
+          "samples": [3.257, 3.684, 3.279, 3.174, 3.303, 3.602, 3.679, 3.575, 3.209, 4.148],
+          "median": 3.439,
+          "min": 3.174,
+          "max": 4.148
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "165367",
+            "pages": "10",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "150+"
+          },
+          "id": "reopen-all-pages-small",
+          "kind": "timing",
+          "name": "Reopen until every page's ink is loaded, small notebook",
+          "unit": "ms",
+          "n": 10,
+          "samples": [12.553, 14.668, 13.653, 13.294, 13.884, 14.505, 14.932, 15.664, 14.797, 14.984],
+          "median": 14.587,
+          "min": 12.553,
+          "max": 15.664
+        },
+        {
+          "area": "persistence",
+          "attempts": 10,
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "165367",
+            "pages": "10",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "150+"
+          },
+          "failures": [],
+          "id": "save-reopen-small",
+          "kind": "check",
+          "name": "Saved edits found on reopening, small notebook",
+          "successes": 10
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "328523",
+            "pages": "100",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "500+"
+          },
+          "id": "save-heavy",
+          "kind": "timing",
+          "name": "Save of 5 edited pages, heavy notebook",
+          "unit": "ms",
+          "n": 10,
+          "samples": [55.958, 57.399, 59.09, 60.284, 61.62, 64.903, 66.323, 67.212, 69.606, 70.909],
+          "median": 63.262,
+          "min": 55.958,
+          "max": 70.909
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "328523",
+            "pages": "100",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "500+"
+          },
+          "id": "reopen-first-page-heavy",
+          "kind": "timing",
+          "name": "Reopen until the first page's ink is loaded, heavy notebook",
+          "unit": "ms",
+          "n": 10,
+          "samples": [12.143, 11.998, 12.286, 12.155, 12.61, 12.383, 12.795, 12.421, 12.96, 12.524],
+          "median": 12.402,
+          "min": 11.998,
+          "max": 12.96
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "328523",
+            "pages": "100",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "500+"
+          },
+          "id": "reopen-all-pages-heavy",
+          "kind": "timing",
+          "name": "Reopen until every page's ink is loaded, heavy notebook",
+          "unit": "ms",
+          "n": 10,
+          "samples": [218.473, 218.181, 213.455, 214.332, 222.495, 229.959, 220.425, 216.073, 217.812, 217.124],
+          "median": 217.997,
+          "min": 213.455,
+          "max": 229.959
+        },
+        {
+          "area": "persistence",
+          "attempts": 10,
+          "conditions": {
+            "editedPages": "5",
+            "fileCache": "warm, same process",
+            "inkBytesPerPage": "328523",
+            "pages": "100",
+            "strokesAddedPerPage": "20",
+            "strokesPerPage": "500+"
+          },
+          "failures": [],
+          "id": "save-reopen-heavy",
+          "kind": "check",
+          "name": "Saved edits found on reopening, heavy notebook",
+          "successes": 10
+        },
+        {
+          "area": "persistence",
+          "attempts": 20,
+          "conditions": {
+            "inkAddedKept": "0/60",
+            "level": "unit (files copied at the point, opened in the same process)",
+            "newPageKept": "0/20",
+            "newPageRecoveredAtEnd": "0/20",
+            "notices": "",
+            "pageClearedKept": "0/20",
+            "pending": "ink added on 3 pages, 1 page cleared, a new page with ink, a picture, a new title",
+            "pictureKept": "0/20",
+            "recoveredPaperDiffers": "0/20",
+            "titleKept": "0/20"
+          },
+          "failures": [],
+          "id": "cut-unit-before-ink",
+          "kind": "check",
+          "name": "Save cut short at before-ink, unit level",
+          "successes": 20
+        },
+        {
+          "area": "persistence",
+          "attempts": 20,
+          "conditions": {
+            "inkAddedKept": "14/60",
+            "level": "unit (files copied at the point, opened in the same process)",
+            "newPageKept": "2/20",
+            "newPageRecoveredAtEnd": "2/20",
+            "notices": "Recovered 1 page written just before the app last quit. It's at the end.",
+            "pageClearedKept": "4/20",
+            "pending": "ink added on 3 pages, 1 page cleared, a new page with ink, a picture, a new title",
+            "pictureKept": "0/20",
+            "recoveredPaperDiffers": "0/20",
+            "titleKept": "0/20"
+          },
+          "failures": [],
+          "id": "cut-unit-after-first-ink",
+          "kind": "check",
+          "name": "Save cut short at after-first-ink, unit level",
+          "successes": 20
+        },
+        {
+          "area": "persistence",
+          "attempts": 20,
+          "conditions": {
+            "inkAddedKept": "60/60",
+            "level": "unit (files copied at the point, opened in the same process)",
+            "newPageKept": "20/20",
+            "newPageRecoveredAtEnd": "20/20",
+            "notices": "Recovered 1 page written just before the app last quit. It's at the end.",
+            "pageClearedKept": "20/20",
+            "pending": "ink added on 3 pages, 1 page cleared, a new page with ink, a picture, a new title",
+            "pictureKept": "0/20",
+            "recoveredPaperDiffers": "0/20",
+            "titleKept": "0/20"
+          },
+          "failures": [],
+          "id": "cut-unit-before-manifest",
+          "kind": "check",
+          "name": "Save cut short at before-manifest, unit level",
+          "successes": 20
+        },
+        {
+          "area": "persistence",
+          "attempts": 20,
+          "conditions": {
+            "inkAddedKept": "60/60",
+            "level": "unit (files copied at the point, opened in the same process)",
+            "newPageKept": "20/20",
+            "newPageRecoveredAtEnd": "20/20",
+            "notices": "Recovered 1 page written just before the app last quit. It's at the end.",
+            "pageClearedKept": "20/20",
+            "pending": "ink added on 3 pages, 1 page cleared, a new page with ink, a picture, a new title",
+            "pictureKept": "0/20",
+            "recoveredPaperDiffers": "0/20",
+            "titleKept": "0/20"
+          },
+          "failures": [],
+          "id": "cut-unit-after-manifest-backup",
+          "kind": "check",
+          "name": "Save cut short at after-manifest-backup, unit level",
+          "successes": 20
+        },
+        {
+          "area": "persistence",
+          "attempts": 20,
+          "conditions": {
+            "inkAddedKept": "60/60",
+            "level": "unit (files copied at the point, opened in the same process)",
+            "newPageKept": "20/20",
+            "newPageRecoveredAtEnd": "0/20",
+            "notices": "",
+            "pageClearedKept": "20/20",
+            "pending": "ink added on 3 pages, 1 page cleared, a new page with ink, a picture, a new title",
+            "pictureKept": "20/20",
+            "recoveredPaperDiffers": "0/20",
+            "titleKept": "20/20"
+          },
+          "failures": [],
+          "id": "cut-unit-after-manifest",
+          "kind": "check",
+          "name": "Save cut short at after-manifest, unit level",
+          "successes": 20
+        },
+        {
+          "area": "persistence",
+          "attempts": 2,
+          "conditions": {
+            "confirmed": "one stroke on pages 1 and 2 of 3, saved on going to the background",
+            "level": "ui (SIGKILL in the background save, app launched again)",
+            "newPageKept": "0/2",
+            "pending": "a second stroke on pages 1 and 2, a new page 4 with a stroke",
+            "pendingInkKept": "2/4",
+            "recoveryMessageShown": "0/2",
+            "userSaw": "no message"
+          },
+          "failures": [],
+          "id": "kill-after-first-ink",
+          "kind": "check",
+          "name": "Save killed at after-first-ink, then launched again",
+          "successes": 2
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "point": "after-first-ink"
+          },
+          "id": "kill-after-first-ink-relaunch",
+          "kind": "timing",
+          "name": "Launch after the kill until the notebook's pages are loaded",
+          "unit": "ms",
+          "n": 2,
+          "samples": [8418.775, 8292.455],
+          "median": 8355.615,
+          "min": 8292.455,
+          "max": 8418.775
+        },
+        {
+          "area": "persistence",
+          "attempts": 2,
+          "conditions": {
+            "confirmed": "one stroke on pages 1 and 2 of 3, saved on going to the background",
+            "level": "ui (SIGKILL in the background save, app launched again)",
+            "newPageKept": "0/2",
+            "pending": "a second stroke on pages 1 and 2, a new page 4 with a stroke",
+            "pendingInkKept": "0/4",
+            "recoveryMessageShown": "0/2",
+            "userSaw": "no message"
+          },
+          "failures": [],
+          "id": "kill-before-ink",
+          "kind": "check",
+          "name": "Save killed at before-ink, then launched again",
+          "successes": 2
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "point": "before-ink"
+          },
+          "id": "kill-before-ink-relaunch",
+          "kind": "timing",
+          "name": "Launch after the kill until the notebook's pages are loaded",
+          "unit": "ms",
+          "n": 2,
+          "samples": [8148.534, 8300.887],
+          "median": 8224.711,
+          "min": 8148.534,
+          "max": 8300.887
+        },
+        {
+          "area": "persistence",
+          "attempts": 2,
+          "conditions": {
+            "confirmed": "one stroke on pages 1 and 2 of 3, saved on going to the background",
+            "level": "ui (SIGKILL in the background save, app launched again)",
+            "newPageKept": "2/2",
+            "pending": "a second stroke on pages 1 and 2, a new page 4 with a stroke",
+            "pendingInkKept": "4/4",
+            "recoveryMessageShown": "2/2",
+            "userSaw": "Recovered 1 page written just before the app last quit. It's at the end."
+          },
+          "failures": [],
+          "id": "kill-before-manifest",
+          "kind": "check",
+          "name": "Save killed at before-manifest, then launched again",
+          "successes": 2
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "point": "before-manifest"
+          },
+          "id": "kill-before-manifest-relaunch",
+          "kind": "timing",
+          "name": "Launch after the kill until the notebook's pages are loaded",
+          "unit": "ms",
+          "n": 2,
+          "samples": [8284.566, 7976.277],
+          "median": 8130.422,
+          "min": 7976.277,
+          "max": 8284.566
+        },
+        {
+          "area": "persistence",
+          "attempts": 2,
+          "conditions": {
+            "confirmed": "one stroke on pages 1 and 2 of 3, saved on going to the background",
+            "level": "ui (SIGKILL in the background save, app launched again)",
+            "newPageKept": "2/2",
+            "pending": "a second stroke on pages 1 and 2, a new page 4 with a stroke",
+            "pendingInkKept": "4/4",
+            "recoveryMessageShown": "0/2",
+            "userSaw": "no message"
+          },
+          "failures": [],
+          "id": "kill-after-manifest",
+          "kind": "check",
+          "name": "Save killed at after-manifest, then launched again",
+          "successes": 2
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "point": "after-manifest"
+          },
+          "id": "kill-after-manifest-relaunch",
+          "kind": "timing",
+          "name": "Launch after the kill until the notebook's pages are loaded",
+          "unit": "ms",
+          "n": 2,
+          "samples": [8414.895, 9017.494],
+          "median": 8716.195,
+          "min": 8414.895,
+          "max": 9017.494
+        },
+        {
+          "area": "persistence",
+          "attempts": 2,
+          "conditions": {
+            "confirmed": "one stroke on pages 1 and 2 of 3, saved on going to the background",
+            "level": "ui (SIGKILL in the background save, app launched again)",
+            "newPageKept": "2/2",
+            "pending": "a second stroke on pages 1 and 2, a new page 4 with a stroke",
+            "pendingInkKept": "4/4",
+            "recoveryMessageShown": "2/2",
+            "userSaw": "Recovered 1 page written just before the app last quit. It's at the end."
+          },
+          "failures": [],
+          "id": "kill-after-manifest-backup",
+          "kind": "check",
+          "name": "Save killed at after-manifest-backup, then launched again",
+          "successes": 2
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "point": "after-manifest-backup"
+          },
+          "id": "kill-after-manifest-backup-relaunch",
+          "kind": "timing",
+          "name": "Launch after the kill until the notebook's pages are loaded",
+          "unit": "ms",
+          "n": 2,
+          "samples": [8057.115, 8361.862],
+          "median": 8209.488,
+          "min": 8057.115,
+          "max": 8361.862
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "notebook": "3 ruled Letter pages, one stroke on each"
+          },
+          "id": "ui-close",
+          "kind": "timing",
+          "name": "Back tapped until the editor has gone, saving 3 edited pages",
+          "unit": "ms",
+          "n": 3,
+          "samples": [2587.521, 2558.066, 1779.442],
+          "median": 2558.066,
+          "min": 1779.442,
+          "max": 2587.521
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "notebook": "3 ruled Letter pages, one stroke on each"
+          },
+          "id": "ui-save",
+          "kind": "timing",
+          "name": "The close's save, timed in the app",
+          "unit": "ms",
+          "n": 3,
+          "samples": [4.664, 4.262, 5.221],
+          "median": 4.664,
+          "min": 4.262,
+          "max": 5.221
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "notebook": "3 ruled Letter pages, one stroke on each"
+          },
+          "id": "ui-reopen-warm",
+          "kind": "timing",
+          "name": "Notebook tapped until its first page shows, same launch",
+          "unit": "ms",
+          "n": 3,
+          "samples": [2530.11, 2487.566, 2498.359],
+          "median": 2498.359,
+          "min": 2487.566,
+          "max": 2530.11
+        },
+        {
+          "area": "persistence",
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "notebook": "3 ruled Letter pages, one stroke on each"
+          },
+          "id": "ui-reopen-cold",
+          "kind": "timing",
+          "name": "Notebook tapped until its first page shows, after a relaunch",
+          "unit": "ms",
+          "n": 3,
+          "samples": [2625.122, 2572.838, 2706.827],
+          "median": 2625.122,
+          "min": 2572.838,
+          "max": 2706.827
+        },
+        {
+          "area": "persistence",
+          "attempts": 3,
+          "conditions": {
+            "level": "ui, XCUITest polling",
+            "notebook": "3 ruled Letter pages, one stroke on each"
+          },
+          "failures": [],
+          "id": "ui-save-reopen",
+          "kind": "check",
+          "name": "Ink saved on closing is there on reopening, in the same launch and after a relaunch",
+          "successes": 3
+        }
+      ]
+    },
+    {
+      "id": "icloud-sync",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "backup-restore",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "write-together",
+      "status": "pending",
+      "reason": "Pending. Write Together isn't built yet, so it will be measured once it is."
+    }
+  ]
+}

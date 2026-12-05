@@ -134,11 +134,15 @@ final class PageCanvasView: PKCanvasView {
     func place(frame: CGRect, content: CGSize, offset: CGPoint, scale: CGFloat) {
         for canvas in both {
             if canvas.zoomScale != scale || canvas.minimumZoomScale != scale || canvas.maximumZoomScale != scale {
+                // PencilKit tiles what the canvas shows at its old scale until it is laid out, so until then it is shown no more than before.
+                let kept = min(1, scale / canvas.zoomScale)
+                canvas.frame.size = CGSize(width: min(canvas.frame.width * kept, frame.width), height: min(canvas.frame.height * kept, frame.height))
                 canvas.minimumZoomScale = min(canvas.minimumZoomScale, scale)
                 canvas.maximumZoomScale = max(canvas.maximumZoomScale, scale)
                 canvas.zoomScale = scale
                 canvas.minimumZoomScale = scale
                 canvas.maximumZoomScale = scale
+                canvas.layoutIfNeeded()
             }
             if canvas.frame != frame { canvas.frame = frame }
             if canvas.contentSize != content { canvas.contentSize = content }

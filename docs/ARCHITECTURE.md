@@ -305,7 +305,7 @@ cards/                        clippings shown on flashcards (PNG)
 
 Unknown fields, unknown enum values and malformed fields never fail a manifest. Their raw JSON is written back unless the app changed them, at the top level and inside the cover, defaults, library state and recordings, and pages this build can't read are kept in place. The schema version is read first, and a newer manifest opens read-only and is never quarantined or rebuilt.
 
-A file that fails to decode is renamed to `.corrupt` and never overwritten. PencilKit returns an empty drawing for data without its `wrd` header instead of failing, so that counts as damage too. Ink files newer than the manifest, left by a crash between the ink and manifest writes, are recovered as pages.
+A file that fails to decode is renamed to `.corrupt` and never overwritten. PencilKit returns an empty drawing for data without its `wrd` header instead of failing, so that counts as damage too. Ink files newer than the manifest, left by a crash between the ink and manifest writes, are recovered as pages. When a read outside the editor (the library scan, a library change) recovers pages or sets a manifest aside, it notes them in the package's `recovery.json`, which doesn't sync; the editor reads and removes the note on opening, so the user is told once.
 
 ### Garbage collection and deletes
 

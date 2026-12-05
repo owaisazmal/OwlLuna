@@ -406,4 +406,55 @@ final class WhiteboardEditorTests: XCTestCase {
         let thumbnail = PageThumbnailer.render(page: board, ink: ink, assets: document.package.assetsDirectory)
         XCTAssertEqual(thumbnail.size.width / thumbnail.size.height, 4.0 / 3, accuracy: 0.01)
     }
+
+    func testInkFarAwayIsDrawnAfterPinchingAllTheWayOut() async throws {
+        let board = NotebookPage.board(template: .dotted, color: .white)
+        let start = CGPoint(x: 20_000, y: 20_000), far = CGPoint(x: 32_000, y: 32_000)
+        let words = { (spot: CGPoint) in
+            (0..<60).map { i in
+                let at = CGPoint(x: spot.x + CGFloat(i % 10) * 50, y: spot.y + CGFloat(i / 10) * 40)
+                return stroke(from: at, to: CGPoint(x: at.x + 30, y: at.y + 12))
+            }
+        }
+        let (_, controller, _) = try await open([board], ink: [board.id: PKDrawing(strokes: words(start) + words(far))])
+        for _ in 0..<40 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+        let scroll = try XCTUnwrap(controller.view.subviews.lazy.compactMap { $0 as? UIScrollView }.first)
+        func center(on point: CGPoint) {
+            guard let middle = controller.visibleCenter(ofPage: 0), let shown = controller.visibleRect(ofPage: 0) else { return }
+            let scale = controller.view.bounds.width / shown.width
+            scroll.contentOffset = CGPoint(x: scroll.contentOffset.x + (point.x - middle.x) * scale, y: scroll.contentOffset.y + (point.y - middle.y) * scale)
+        }
+        controller.setZoom(1)
+        center(on: start)
+        await pause(0.3)
+        let canvas = try XCTUnwrap(controller.canvas(forPage: 0))
+
+        // A pinch out to the smallest zoom, as UIKit reports one: the canvas grows with what shows, then the board is laid out at the new scale.
+        controller.scrollViewWillBeginZooming(scroll, with: nil)
+        for step in 1...20 {
+            scroll.zoomScale = pow(Whiteboard.minimumZoom, CGFloat(step) / 20)
+            center(on: start)
+            await pause(1.0 / 60)
+        }
+        XCTAssertGreaterThan(canvas.frame.width, 834 * 4, "the canvas covers what the pinch shows")
+        let tiles = tileLayers(in: canvas).count
+        controller.scrollViewDidEndZooming(scroll, with: nil, atScale: scroll.zoomScale)
+        XCTAssertLessThan(tileLayers(in: canvas).count - tiles, 3000, "the end of the pinch doesn't have PencilKit tile the whole board")
+
+        center(on: far)
+        let spot = PKDrawing(strokes: words(far)).bounds
+        var shown = false
+        for _ in 0..<100 where !shown {
+            await pause(0.05)
+            let inView = spot.scaled(by: canvas.zoomScale).intersection(canvas.bounds)
+            shown = !inView.isEmpty && !canvas.hasBlankInkTile
+                && tileLayers(in: canvas).contains { $0.contents != nil && $0.convert($0.bounds, to: canvas.layer).intersects(inView) }
+        }
+        XCTAssertTrue(shown, "the ink far from where the pinch began is drawn once it is scrolled to")
+    }
+
+    private func tileLayers(in view: UIView) -> [CALayer] {
+        guard NSStringFromClass(type(of: view)) == "PKCanvasAttachmentView" else { return view.subviews.flatMap { tileLayers(in: $0) } }
+        return view.subviews.flatMap { holder in (holder.layer.sublayers ?? []).filter { $0.delegate == nil } }
+    }
 }

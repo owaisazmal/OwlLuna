@@ -367,6 +367,48 @@ final class NotebookPackageTests: XCTestCase {
         XCTAssertEqual(recovered.strokes.count, 1)
     }
 
+    @MainActor
+    private static func noticesOnOpening(_ id: UUID, root: StorageRoot) async throws -> [DocumentNotice.Kind] {
+        try await NotebookDocument.open(id, root: root).notices.map(\.kind)
+    }
+
+    func testTheEditorTellsOfPagesTheLibraryScanRecovered() async throws {
+        let (package, manifest, root) = try await makePackage(pages: 2)
+        _ = try await package.write(SaveSnapshot(manifest: manifest, ink: [manifest.pages[0].id: drawing(2)]))
+        let manifestDate = try XCTUnwrap(package.manifestURL.contentModificationDate)
+        let newPage = UUID()
+        try drawing(1).dataRepresentation().write(to: package.inkURL(newPage))
+        try FileManager.default.setAttributes([.modificationDate: manifestDate.addingTimeInterval(5)], ofItemAtPath: package.inkURL(newPage).path(percentEncoded: false))
+
+        _ = await LibraryIndex.scan(root: root, ids: [manifest.id])
+        let afterScan = try await package.readManifest()
+        XCTAssertEqual(afterScan.manifest.pages.last?.id, newPage)
+        XCTAssertTrue(afterScan.recoveredPageIDs.isEmpty, "the scan wrote the page into the manifest")
+
+        let notices = try await Self.noticesOnOpening(manifest.id, root: root)
+        XCTAssertEqual(notices.filter { $0 == .recovered }.count, 1)
+        let again = try await Self.noticesOnOpening(manifest.id, root: root)
+        XCTAssertFalse(again.contains(.recovered), "told once")
+    }
+
+    func testTheEditorTellsOfAManifestTheLibraryScanSetAside() async throws {
+        let (package, manifest, root) = try await makePackage()
+        var renamed = manifest
+        renamed.title = "Second save"
+        try await package.writeManifest(renamed)
+        try Data("{ truncated".utf8).write(to: package.manifestURL)
+
+        _ = await LibraryIndex.scan(root: root, ids: [manifest.id])
+        let afterScan = try await package.readManifest()
+        XCTAssertEqual(afterScan.manifest.title, "Test")
+        XCTAssertTrue(afterScan.quarantined.isEmpty, "the scan set the damaged manifest aside")
+
+        let notices = try await Self.noticesOnOpening(manifest.id, root: root)
+        XCTAssertTrue(notices.contains(.quarantined))
+        let again = try await Self.noticesOnOpening(manifest.id, root: root)
+        XCTAssertFalse(again.contains(.quarantined), "told once")
+    }
+
     func testAFailedWriteLeavesTheManifestAloneAndCanBeRetried() async throws {
         let (package, manifest, _) = try await makePackage()
         let before = try Data(contentsOf: package.manifestURL)

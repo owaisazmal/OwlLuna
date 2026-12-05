@@ -59,6 +59,5 @@ Nothing needs doing by hand. Screenshots are in the result bundle; `TEST_RUNNER_
 - Kills land between whole file writes. Each write is atomic, so a kill half way through one isn't tested.
 - In normal use a save starts 1.2 s after the last edit, or on going to the background. Holding saves only fixes which edits are pending.
 - The unit points open copies in the same process; they show what the files allow, not the relaunch the UI test makes.
-- On relaunch the library index reads every changed manifest and writes back a page it recovers, before the editor opens the notebook. So in the app the page comes back but the "Recovered … pages" message isn't shown; at unit level it is.
 - A recording is only cut short at unit level: XCUITest can't drive the microphone.
 - Timings are from a Debug build, as tests can't build in Release.

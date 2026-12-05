@@ -50,7 +50,9 @@ TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.
 
 ## Found while building it
 
-On iPadOS 27.2, from the first time the route reaches the far corner, PencilKit shows none of the ink there, at any zoom, though every stroke is still in the document. From the second round the start is blank too. Jumping straight to the same places and zoom levels draws them all, so it follows from the panning and pinching. `ink-drawn-at-stops` and `screen-matches-start` record it. It needs checking by hand with a finger: pan far across a large board, pinch out and in, and come back.
+The first runs found the ink at the far corner blank after a pinch out, and from the second round the start too, though every stroke was still in the document. Pans and pinches made with touches, through UIKit's gesture recognisers, did the same, so it was OwlLuna's. When a pinch ends, the board is laid out again at the new scale, and its canvas took the new zoom while still as large as the pinch had made it. PencilKit tiles what a canvas shows at its old scale until the canvas is laid out, so it tiled the whole board, about 20,000 tiles, and drew nothing new until it had worked through them. Since 2026-12-05 `PageCanvasView.place` shrinks the canvas before changing its zoom and lays it out straight after, and `WhiteboardEditorTests` checks it. Earlier runs show the fault in `ink-drawn-at-stops` and `screen-matches-start`.
+
+Each pinch at the start holds the main thread for 2 to 3 s in `longest-block-zoom`. It did before the fix as well. The far stops only looked quicker in earlier runs because nothing was drawn there.
 
 ## Limits
 
