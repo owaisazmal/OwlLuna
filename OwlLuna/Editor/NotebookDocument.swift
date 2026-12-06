@@ -265,6 +265,7 @@ final class NotebookDocument {
             }
         }
         inks[pageID] = Ink(drawing: drawing)
+        BenchProbes.phase("inkLoaded")
         touch(pageID)
         return drawing
     }

@@ -72,6 +72,13 @@ export function shownFor(area: Area, runs: Run[]): Shown | null {
   return null
 }
 
+/** The areas a run measured, or none when it measured every automated one. */
+export function measuredTitles(run: Run, areas: Area[]): string[] {
+  const done = new Set(run.areas.filter((a) => a.status !== 'pending' && a.results?.length).map((a) => a.id))
+  if (areas.every((area) => area.method !== 'automated' || done.has(area.id))) return []
+  return areas.filter((area) => done.has(area.id)).map((area) => area.title)
+}
+
 export type CardFigure = { result: BenchResult; label: string }
 
 /** The area's featured results in their order, or the run's order when none are found. */

@@ -59,6 +59,67 @@ enum SaveInterruption {
     @MainActor private static var saveStarted: ContinuousClock.Instant?
     @MainActor private static var lastSaveMs: Double?
     @MainActor private static var noticesAtOpen: [String] = []
+    @MainActor private static var openBeganAt: ContinuousClock.Instant?
+    @MainActor private static var closeBeganAt: ContinuousClock.Instant?
+    /// Times the app measures itself, shown with the report: `openToInkMs` and `backToGoneMs` (the latest, with the counts `inks` and `closes`),
+    /// and `launchToLoadedMs` for the first notebook opened in this process.
+    @MainActor private static var timings: [String: Any] = [:]
+    @MainActor private static var lastReport: [String: Any] = [:]
+
+    /// When the kernel started this process, in seconds since 1970.
+    private static let processStart: TimeInterval = {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&name, 4, &info, &size, nil, 0) == 0 else { return Date.now.timeIntervalSince1970 }
+        let start = info.kp_proc.p_un.__p_starttime
+        return TimeInterval(start.tv_sec) + TimeInterval(start.tv_usec) / 1_000_000
+    }()
+
+    private static func milliseconds(since start: ContinuousClock.Instant) -> Double {
+        let took = (ContinuousClock.now - start).components
+        return Double(took.seconds) * 1000 + Double(took.attoseconds) / 1e15
+    }
+
+    /// The notebook was tapped in the library, or the app opened the one it had open.
+    @MainActor static func openBegan() {
+        guard reports else { return }
+        openBeganAt = .now
+    }
+
+    /// The first page's ink is on screen.
+    @MainActor static func firstInkShown() {
+        guard reports, let began = openBeganAt else { return }
+        openBeganAt = nil
+        record("openToInkMs", milliseconds(since: began), counting: "inks")
+    }
+
+    /// Back, or another way of closing, started the editor's save and close.
+    @MainActor static func closeBegan() {
+        guard reports else { return }
+        closeBeganAt = .now
+    }
+
+    /// The editor's view has left the screen.
+    @MainActor static func editorGone() {
+        guard reports, let began = closeBeganAt else { return }
+        closeBeganAt = nil
+        record("backToGoneMs", milliseconds(since: began), counting: "closes")
+    }
+
+    @MainActor private static func record(_ key: String, _ ms: Double, counting count: String) {
+        timings[key] = ms
+        timings[count] = (timings[count] as? Int ?? 0) + 1
+        showReport()
+    }
+
+    @MainActor private static func showReport() {
+        guard !lastReport.isEmpty else { return }
+        var report = lastReport
+        report.merge(timings) { _, new in new }
+        guard let data = try? JSONSerialization.data(withJSONObject: report, options: [.sortedKeys]) else { return }
+        show(String(decoding: data, as: UTF8.self))
+    }
 
     @MainActor static func opened(_ document: NotebookDocument) {
         guard reports else { return }
@@ -86,9 +147,11 @@ enum SaveInterruption {
     }
 
     @MainActor private static func publish(_ document: NotebookDocument, phase: String) async {
+        var drawings: [PKDrawing] = []
+        for page in document.pages { drawings.append(await document.ink(page.id)) }
+        if timings["launchToLoadedMs"] == nil { timings["launchToLoadedMs"] = (Date.now.timeIntervalSince1970 - processStart) * 1000 }
         var pages: [[String: Any]] = []
-        for page in document.pages {
-            let drawing = await document.ink(page.id)
+        for (page, drawing) in zip(document.pages, drawings) {
             let marks = drawing.strokes.map { stroke in
                 let box = stroke.renderBounds
                 return "\(Int(box.minX.rounded())),\(Int(box.minY.rounded())),\(Int(box.width.rounded())),\(Int(box.height.rounded())),\(stroke.path.count)"
@@ -102,8 +165,8 @@ enum SaveInterruption {
                                      "quarantined": await document.package.quarantinedFiles()]
         if let lastSaveMs { report["lastSaveMs"] = lastSaveMs }
         report["inkSaves"] = state.withLock { $0.inkSaves }
-        guard let data = try? JSONSerialization.data(withJSONObject: report, options: [.sortedKeys]) else { return }
-        show(String(decoding: data, as: UTF8.self))
+        lastReport = report
+        showReport()
     }
 
     @MainActor private static func show(_ text: String) {

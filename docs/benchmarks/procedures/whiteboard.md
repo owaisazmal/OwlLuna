@@ -21,7 +21,7 @@ A pan moves the scroll 3,000 screen points a second, one step every 1/60 s. A pi
 
 ## Timers
 
-- `longest-block-pan`, `longest-block-zoom`: the longest gap between ticks of a 2 ms main-thread timer in each pan, or each pinch and the 3 s after it. A gap is time the app could not answer a touch. The bench's own snapshots are left out of the gaps.
+- `longest-block-pan`, `longest-block-zoom`: the longest gap between ticks of a 2 ms main-thread timer in each pan, or each pinch and the 3.5 s after it. A gap is time the app could not answer a touch. The bench's own snapshots are left out of the gaps, and it compares them only after the figure is taken.
 - `zoom-end-sync`: how long the end of a pinch holds the main thread.
 - `ink-sharp-after-zoom-in`, `-out`: from the end of a pinch until the ink is drawn at the new scale. Until then PencilKit shows its old tiles magnified. The bench renders the canvas's layers in a 160 pt square in the middle of the screen every frame for 3 s, and once more 0.5 s later. The ink is sharp from the first frame after which every frame matches that last one: fewer changed pixels (brightness off by over 15%) than 5% of the ink pixels. PencilKit's `canvasViewDidFinishRendering` is not called after a zoom, so it can't be used.
 
@@ -52,10 +52,13 @@ TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.
 
 The first runs found the ink at the far corner blank after a pinch out, and from the second round the start too, though every stroke was still in the document. Pans and pinches made with touches, through UIKit's gesture recognisers, did the same, so it was OwlLuna's. When a pinch ends, the board is laid out again at the new scale, and its canvas took the new zoom while still as large as the pinch had made it. PencilKit tiles what a canvas shows at its old scale until the canvas is laid out, so it tiled the whole board, about 20,000 tiles, and drew nothing new until it had worked through them. Since 2026-12-05 `PageCanvasView.place` shrinks the canvas before changing its zoom and lays it out straight after, and `WhiteboardEditorTests` checks it. Earlier runs show the fault in `ink-drawn-at-stops` and `screen-matches-start`.
 
-Each pinch at the start holds the main thread for 2 to 3 s in `longest-block-zoom`. It did before the fix as well. The far stops only looked quicker in earlier runs because nothing was drawn there.
+Until 2026-12-05 `longest-block-zoom` was 2 to 3 s for most pinches. That was the bench, not the app: it compared about 115 snapshots on the main thread inside the measured window. Runs before then overstate it.
+
+Pinches made with touches showed a real block, though: a pinch out of about 10× on this board held the main thread for up to half a second near its end. While a pinch goes on, the board's canvas grows with what shows, and PencilKit tiled all of it at the scale the pinch began at, over 11,000 tile layers per canvas, nearly all over empty paper. Since 2026-12-05 a pinched canvas covers only the strokes in view, and the empty highlighter canvas covers nothing. `WhiteboardEditorTests` checks it.
 
 ## Limits
 
 - Pans and pinches are driven from code, so no gesture recogniser or deceleration runs. Check how it feels with a finger, and use Instruments' Animation Hitches template for hitches the timer can't see.
+- The route's biggest pinch is 6.7×. Bigger ones cost more where the board has ink across what they show.
 - Render times depend on the GPU. Compare runs only on the same iPad model.
 - The snapshots draw the layers on the CPU; what the screen shows is checked once per stop, not every frame.

@@ -3,7 +3,7 @@ import XCTest
 /// Saves killed part way, as iPadOS ends an app: ink is drawn and saved, more is drawn, the app goes to the background
 /// and its save is killed with SIGKILL at a named point (`-benchKillSave`). The app is launched again and the notebook
 /// compared with the last confirmed save and with the edits that were pending. The points are split over two classes
-/// to keep each under ten minutes.
+/// to keep each under ten minutes. The relaunch is timed by the app, from the process's start.
 @MainActor
 final class SaveInterruptionBench: XCTestCase {
     func testKilledBeforeInk() throws { try SaveKill.measure(at: "before-ink", area: BenchReport.Area.persistence, in: self) }
@@ -31,6 +31,7 @@ private enum SaveKill {
         var inkKept = 0, newPageKept = 0, recovered = 0
         var seen: Set<String> = []
         var relaunchMs: [Double] = []
+        var restored = 0
     }
 
     static func measure(at point: String, area: BenchReport.Area, in testCase: XCTestCase) throws {
@@ -51,8 +52,11 @@ private enum SaveKill {
         ]
         BenchReport.check(area, "kill-\(point)", "Save killed at \(point), then launched again",
                           successes: tally.successes, attempts: attempts, failures: tally.failures, conditions: conditions)
-        BenchReport.timing(area, "kill-\(point)-relaunch", "Launch after the kill until the notebook's pages are loaded",
-                           samples: tally.relaunchMs, conditions: ["level": "ui, XCUITest polling", "point": point])
+        BenchReport.timing(area, "kill-\(point)-relaunch", "Process start after the kill until the notebook's pages are loaded",
+                           samples: tally.relaunchMs,
+                           conditions: ["level": "ui", "point": point, "timer": "in the app", "start": "the kernel's start time of the launched process",
+                                        "stop": "every page of the notebook is loaded", "counted": "launches where the app opened the notebook it had open itself",
+                                        "openedByApp": "\(tally.restored)/\(attempts)"])
         XCTAssertEqual(tally.successes, attempts, tally.failures.joined(separator: "; "))
     }
 
@@ -60,7 +64,7 @@ private enum SaveKill {
         let app = XCUIApplication()
         defer { app.terminate() }
         SavingUI.launch(app, root: root, fresh: true, extra: ["-benchHoldSaves", "-benchKillSave", point, "-benchKillOnSave", "2"])
-        guard SavingUI.openNotebook(app) else { return ["the notebook didn't open"] }
+        guard SavingUI.openNotebook(app) != nil else { return ["the notebook didn't open"] }
         guard SavingUI.waitForReport(app, timeout: 20, { $0.opens >= 1 && $0.ids.count == 3 }) != nil else { return ["no save report"] }
 
         SavingUI.draw(on: 1, row: 0, in: app)
@@ -89,11 +93,13 @@ private enum SaveKill {
             return ["the app wasn't killed at \(point) (state \(app.state.rawValue), \(pending.inkSaves) saves with ink before)"]
         }
 
-        let start = Date()
         SavingUI.launch(app, root: root, fresh: false)
-        guard SavingUI.openNotebook(app) else { return ["the notebook didn't open after the kill"] }
+        guard let opening = SavingUI.openNotebook(app) else { return ["the notebook didn't open after the kill"] }
         guard let reopened = SavingUI.waitForReport(app, timeout: 30, { $0.opens >= 1 }) else { return ["no save report after the kill"] }
-        tally.relaunchMs.append(SavingUI.milliseconds(since: start))
+        if opening == .restored {
+            tally.restored += 1
+            if let ms = reopened.launchToLoadedMs { tally.relaunchMs.append(ms) }
+        }
         sleep(1)
         SavingUI.keep(app, "bench-saving-\(point)-\(attempt)", in: testCase)
         for notice in reopened.notices { tally.seen.insert(notice) }

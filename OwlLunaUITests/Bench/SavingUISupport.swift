@@ -1,6 +1,7 @@
 import XCTest
 
-/// Drives the editor for the saving benchmarks and reads the Debug save report the app shows them (`-benchSaveReport`).
+/// Drives the editor for the saving benchmarks and reads the Debug save report the app shows them (`-benchSaveReport`),
+/// which also holds the times the app measures itself.
 @MainActor
 enum SavingUI {
     /// The seeded notebook of three ruled Letter pages.
@@ -13,6 +14,10 @@ enum SavingUI {
         var damaged = 0
         var notices: [String] = [], quarantined: [String] = []
         var lastSaveMs: Double?
+        /// The app's own times: a notebook opened until its first page's ink is on screen, Back until the editor has gone,
+        /// process start until every page is loaded. `inks` and `closes` count the first two.
+        var openToInkMs: Double?, backToGoneMs: Double?, launchToLoadedMs: Double?
+        var inks = 0, closes = 0
 
         init?(_ text: String) {
             guard let object = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
@@ -29,6 +34,11 @@ enum SavingUI {
             notices = object["notices"] as? [String] ?? []
             quarantined = object["quarantined"] as? [String] ?? []
             lastSaveMs = object["lastSaveMs"] as? Double
+            openToInkMs = object["openToInkMs"] as? Double
+            backToGoneMs = object["backToGoneMs"] as? Double
+            launchToLoadedMs = object["launchToLoadedMs"] as? Double
+            inks = object["inks"] as? Int ?? 0
+            closes = object["closes"] as? Int ?? 0
         }
 
         func signature(of id: String) -> String? { ids.firstIndex(of: id).map { signatures[$0] } }
@@ -56,20 +66,23 @@ enum SavingUI {
         return nil
     }
 
+    /// How the notebook came to be open.
+    enum Opening { case tapped, restored }
+
     /// Opens the notebook from the library, or finds it already open where the app left off.
-    static func openNotebook(_ app: XCUIApplication) -> Bool {
+    static func openNotebook(_ app: XCUIApplication) -> Opening? {
         let ribbon = app.buttons["editor.ribbon"], button = app.buttons["notebook.\(notebook)"]
         let deadline = Date().addingTimeInterval(40)
         while Date() < deadline {
-            if ribbon.exists { return true }
+            if ribbon.exists { return .restored }
             if button.exists, button.isHittable {
-                if ribbon.waitForExistence(timeout: 2) { return true }
+                if ribbon.waitForExistence(timeout: 2) { return .restored }
                 button.tap()
-                return ribbon.waitForExistence(timeout: 20)
+                return ribbon.waitForExistence(timeout: 20) ? .tapped : nil
             }
             usleep(250_000)
         }
-        return false
+        return nil
     }
 
     static func go(to page: Int, of count: Int, in app: XCUIApplication) {
@@ -131,6 +144,4 @@ enum SavingUI {
             try? shot.pngRepresentation.write(to: url.appending(path: "\(name).png"))
         }
     }
-
-    static func milliseconds(since start: Date) -> Double { Date().timeIntervalSince(start) * 1000 }
 }

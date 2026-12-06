@@ -60,6 +60,7 @@ struct OwlLunaRoot: View {
     }
 
     var body: some View {
+        let _ = BenchProbes.phase("rootBody")
         ZStack {
             LibraryRootView()
                 .opacity(libraryOpacity)
@@ -78,6 +79,7 @@ struct OwlLunaRoot: View {
         .environment(curtain)
         .appModels(app)
         .task {
+            BenchProbes.phase("rootTask")
             let enabled = LaunchAnimation.isEnabled
             app.takeControlAction()
             curtain.isUp = enabled && app.phase != .ready && !opensSomething
@@ -86,6 +88,7 @@ struct OwlLunaRoot: View {
             AnimationProbe.install()
             WindowButtons.shared.install()
             #endif
+            BenchProbes.phase("startBegins")
             await app.start()
             BenchProbes.shownSomething()
             app.takeControlAction()

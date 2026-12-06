@@ -24,6 +24,7 @@ final class BackupRestoreBench: XCTestCase {
         var ids: [UUID] = []
         var transcripts: [UUID: Transcript] = [:]
         var folder: UUID?
+        var folders = 1
     }
 
     /// A lecture notebook with ink, two pictures, a recording and its transcript; a PDF textbook with notes on it;
@@ -86,9 +87,114 @@ final class BackupRestoreBench: XCTestCase {
         return library
     }
 
+    private struct Course {
+        let name: String
+        let cloth: ClothColor
+        let pages: Int
+        /// Minutes of each lecture recorded.
+        let recordings: [Int]
+        let textbook: (title: String, pages: Int)?
+    }
+
+    private static let courses = [
+        Course(name: "Biology", cloth: .jade, pages: 100, recordings: [50, 50, 75], textbook: ("Cell Biology Textbook", 300)),
+        Course(name: "Chemistry", cloth: .cobalt, pages: 92, recordings: [50, 50], textbook: ("Organic Chemistry Textbook", 250)),
+        Course(name: "History", cloth: .oxblood, pages: 84, recordings: [90], textbook: ("Modern History Reader", 200)),
+        Course(name: "Mathematics", cloth: .navy, pages: 76, recordings: [50, 50], textbook: nil),
+        Course(name: "Literature", cloth: .plum, pages: 68, recordings: [75], textbook: nil),
+        Course(name: "Physics", cloth: .mustard, pages: 60, recordings: [50, 50], textbook: ("Physics Problem Sets", 150)),
+    ]
+    private static let picturesPerCourse = 4
+    private static let vocabulary = ["membrane", "energy", "the", "cell", "reaction", "and", "of", "equation", "a", "therefore", "protein", "model",
+                                     "period", "so", "this", "force", "essay", "is", "evidence", "theory", "we", "can", "see", "that"]
+
+    /// A semester's library: a folder for each of six courses, a lecture notebook of handwriting with pictures and recorded lectures,
+    /// and four of the courses with a PDF textbook with notes on it.
+    private func makeSemesterLibrary(in store: LibraryStore) async throws -> Library {
+        var library = Library()
+        var rng = SplitMix64(state: 63)
+        let masters = try (0..<3).map { try SavingBench.voice(seconds: 60, at: temporaryRoot(self).url.appending(path: "minute-\($0).aac")) }
+        var seed = 0, recorded = 0
+        for course in Self.courses {
+            let folder = try XCTUnwrap(store.createFolder(name: course.name, cloth: course.cloth))
+            var pages = (0..<course.pages).map { _ in SavingBench.paper.newPage() }
+            pages = Array(pages.suffix(4) + pages.prefix(course.pages - 4))
+            var notebook = NotebookManifest(title: "\(course.name) Lecture Notes", defaults: SavingBench.paper, pages: pages)
+            notebook.library.folderID = folder.id
+            let package = NotebookPackage(root: store.root, id: notebook.id)
+            try await package.create(notebook)
+            for slot in 0..<Self.picturesPerCourse {
+                seed += 1
+                let picture = SavingBench.photo(width: 2000, height: 1500, block: 2, seed: seed)
+                let file = try await package.writeAsset(try XCTUnwrap(picture.pngData()), ext: "png")
+                notebook.pages[1 + slot * course.pages / Self.picturesPerCourse].items = [
+                    PageItem(content: .image(file: file), center: CGPoint(x: 306, y: 300), size: CGSize(width: 400, height: 300))]
+            }
+            for minutes in course.recordings {
+                let audio = "\(UUID().uuidString).m4a"
+                try SavingBench.recording(minutes: minutes, master: masters[recorded % masters.count], at: package.assetURL(audio))
+                let duration = try XCTUnwrap(RecordingFile.duration(of: package.assetURL(audio)))
+                var recording = RecordingEntry(id: UUID(), file: audio, createdAt: .now, duration: duration)
+                recording.startedAt = Date.now.addingTimeInterval(-duration)
+                recording.inkedPages = Array(notebook.pages.prefix(3).map(\.id))
+                let words = (0..<Int(duration * 2.3)).map { index in
+                    Transcript.Word(text: Self.vocabulary[(index * 7 + recorded) % Self.vocabulary.count], start: Double(index) / 2.3, duration: 0.4)
+                }
+                recorded += 1
+                let transcript = Transcript(locale: "en_GB", words: words)
+                recording.transcriptFile = try await package.writeTranscript(transcript, recordingID: recording.id)
+                library.transcripts[recording.id] = transcript
+                notebook.recordings.append(recording)
+            }
+            var ink: [UUID: PKDrawing] = [:]
+            for page in notebook.pages { ink[page.id] = PKDrawing(strokes: SavingBench.handwriting(Int.random(in: 120...250, using: &rng), rng: &rng)) }
+            let saved = try await package.write(SaveSnapshot(manifest: notebook, ink: ink))
+            for (number, page) in notebook.pages.enumerated() {
+                try await package.writeText("#ink:none\n\(course.name) lecture notes page \(number + 1) membrane", pageID: page.id)
+            }
+            store.index(saved.manifest)
+            library.ids.append(notebook.id)
+
+            guard let book = course.textbook else { continue }
+            let source = temporaryRoot(self).url.appending(path: "\(book.title).pdf")
+            try SavingBench.textbook(pages: book.pages, at: source) { page in
+                SavingBench.photo(width: 1200, height: 900, block: 2, seed: page).jpegData(compressionQuality: 0.7) ?? Data()
+            }
+            let textbook = try await store.importPDF(from: source, folder: folder)
+            try? FileManager.default.removeItem(at: source)
+            let read = Date.now.addingTimeInterval(240)
+            let textFolder = NotebookPackage(root: store.root, id: textbook).textDirectory.path(percentEncoded: false)
+            func textFiles() -> Int { (try? FileManager.default.contentsOfDirectory(atPath: textFolder))?.count ?? 0 }
+            while textFiles() < book.pages, Date.now < read { try await Task.sleep(for: .milliseconds(200)) }
+            XCTAssertGreaterThanOrEqual(textFiles(), book.pages, "\(book.title) was read for search before the backups")
+            let document = try await NotebookDocument.open(textbook, root: store.root)
+            for index in (0..<12).map({ $0 * book.pages / 12 }) + [book.pages - 1] {
+                document.canvasDidChangeInk(document.pages[index].id, to: PKDrawing(strokes: SavingBench.handwriting(60, rng: &rng)))
+            }
+            let annotated = await document.save()
+            XCTAssertTrue(annotated)
+            store.index(document.manifest)
+            library.ids.append(textbook)
+        }
+        library.folders = Self.courses.count
+        await store.finishWritingShelves()
+        await store.finishWritingNotebooks()
+        return library
+    }
+
+    /// What the library holds by file type, in MB, largest first.
+    private func breakdown(of folder: URL) -> String {
+        var sizes: [String: Int] = [:]
+        for case let file as URL in FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey]) ?? NSEnumerator()
+        where !file.pathComponents.contains("thumbs") {
+            sizes[file.pathExtension, default: 0] += (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        }
+        return sizes.sorted { $0.value > $1.value }.map { "\($0.key) \($0.value / 1_000_000)" }.joined(separator: ", ")
+    }
+
     private func files(in folder: URL) -> [String: Data] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
-        return Dictionary(uniqueKeysWithValues: names.compactMap { name in (try? Data(contentsOf: folder.appending(path: name))).map { (name, $0) } })
+        return Dictionary(uniqueKeysWithValues: names.compactMap { name in (try? Data(contentsOf: folder.appending(path: name), options: .alwaysMapped)).map { (name, $0) } })
     }
 
     private struct Checks {
@@ -101,40 +207,60 @@ final class BackupRestoreBench: XCTestCase {
         }
     }
 
-    func testBackupAndRestoreIntoAnEmptyLibrary() async throws {
-        try BenchReport.skipUnlessOn()
-        let store = try makeStore()
-        let library = try await makeLibrary(in: store)
+    private struct Outcome {
+        var backupTimes: [Double] = [], restoreTimes: [Double] = [], sizes: [Double] = []
+        var backupMemory: [Double] = [], restoreMemory: [Double] = [], startMemory: [Double] = []
+        var checks = Checks()
+        var pageTotal = 0, librarySize = 0
+    }
+
+    /// Backs up `library` and restores it into an empty library `rounds` times, comparing each restore with the original.
+    private func measure(_ library: Library, in store: LibraryStore, rounds: Int) async throws -> Outcome {
+        var outcome = Outcome()
         var originals: [UUID: NotebookManifest] = [:]
         for id in library.ids { originals[id] = try await NotebookPackage(root: store.root, id: id).readManifest().manifest }
-        let pageTotal = originals.values.reduce(0) { $0 + $1.pages.count }
-        let librarySize = SavingBench.size(of: store.root.library, skipping: ["thumbs"])
-
-        var backupTimes: [Double] = [], restoreTimes: [Double] = [], sizes: [Double] = []
-        var checks = Checks()
-        let rounds = 5
+        outcome.pageTotal = originals.values.reduce(0) { $0 + $1.pages.count }
+        outcome.librarySize = SavingBench.size(of: store.root.library, skipping: ["thumbs"])
+        let meter = SavingBench.MemoryMeter()
+        defer { meter.stop() }
         for round in 1...rounds {
+            let backupStart = meter.reset()
             var start = ContinuousClock.now
             let backup = try await store.makeBackup()
-            backupTimes.append(SavingBench.milliseconds(since: start))
-            sizes.append(Double(try XCTUnwrap(try backup.resourceValues(forKeys: [.fileSizeKey]).fileSize)) / 1_000_000)
+            outcome.backupTimes.append(SavingBench.milliseconds(since: start))
+            outcome.backupMemory.append(meter.peak - backupStart)
+            outcome.startMemory.append(backupStart)
+            outcome.sizes.append(Double(try XCTUnwrap(try backup.resourceValues(forKeys: [.fileSizeKey]).fileSize)) / 1_000_000)
             let fresh = try makeStore()
+            let restoreStart = meter.reset()
             start = ContinuousClock.now
             let summary = try await fresh.restoreBackup(from: backup)
-            restoreTimes.append(SavingBench.milliseconds(since: start))
+            outcome.restoreTimes.append(SavingBench.milliseconds(since: start))
+            outcome.restoreMemory.append(meter.peak - restoreStart)
             try? FileManager.default.removeItem(at: backup.deletingLastPathComponent())
-            checks.rounds += 1
-            await compare(library, originals: originals, from: store.root, to: fresh, summary: summary, round: round, checks: &checks)
+            outcome.checks.rounds += 1
+            await compare(library, originals: originals, from: store.root, to: fresh, summary: summary, round: round, checks: &outcome.checks)
+            try? FileManager.default.removeItem(at: fresh.root.url)
         }
+        return outcome
+    }
 
-        let conditions = ["notebooks": "\(library.ids.count)", "pages": "\(pageTotal)", "pictures": "2", "pdfPages": "40",
-                          "recordings": "1 (60 s, with transcript)", "librarySizeMB": String(format: "%.2f", Double(librarySize) / 1_000_000),
-                          "restoreInto": "empty storage root, same process", "thumbnails": "left out by design, made again when needed"]
-        BenchReport.value(.backupRestore, "backup-size", "Backup file size", unit: "MB", samples: sizes, conditions: conditions)
-        BenchReport.value(.backupRestore, "library-size", "Library on disk, thumbnails left out", unit: "MB",
-                          samples: [Double(librarySize) / 1_000_000], conditions: conditions)
-        BenchReport.timing(.backupRestore, "backup", "Back up the library (save open notebooks, archive, read back)", samples: backupTimes, conditions: conditions)
-        BenchReport.timing(.backupRestore, "restore", "Restore into an empty library (unpack, move in, index)", samples: restoreTimes, conditions: conditions)
+    /// `suffix` goes on every id and `subject` on every name, so a second library's results sit beside the first's.
+    private func report(_ outcome: Outcome, suffix: String, subject: String, conditions: [String: String]) {
+        func megabytes(_ bytes: Int) -> Double { Double(bytes) / 1_000_000 }
+        let area = BenchReport.Area.backupRestore
+        var memory = conditions
+        memory["footprintAtStartMB"] = String(format: "%.0f to %.0f", outcome.startMemory.min() ?? 0, outcome.startMemory.max() ?? 0)
+        memory["measure"] = "phys_footprint of the test process, sampled every 20 ms, highest above where the call started"
+        BenchReport.value(area, "backup-size" + suffix, "Backup file size" + subject, unit: "MB", samples: outcome.sizes, conditions: conditions)
+        BenchReport.value(area, "library-size" + suffix, "Library on disk, thumbnails left out" + subject, unit: "MB",
+                          samples: [megabytes(outcome.librarySize)], conditions: conditions)
+        BenchReport.timing(area, "backup" + suffix, "Back up the library (save open notebooks, archive, read back)" + subject,
+                           samples: outcome.backupTimes, conditions: conditions)
+        BenchReport.timing(area, "restore" + suffix, "Restore into an empty library (unpack, move in, index)" + subject,
+                           samples: outcome.restoreTimes, conditions: conditions)
+        BenchReport.value(area, "backup-memory" + suffix, "Memory added while backing up" + subject, unit: "MB", samples: outcome.backupMemory, conditions: memory)
+        BenchReport.value(area, "restore-memory" + suffix, "Memory added while restoring" + subject, unit: "MB", samples: outcome.restoreMemory, conditions: memory)
         let names = [
             ("counts", "Notebook, page and folder counts match"), ("page-order", "Page order matches"),
             ("ink", "Ink files byte for byte and stroke data equal"), ("pictures", "Pictures byte for byte, still decode at their size"),
@@ -143,10 +269,48 @@ final class BackupRestoreBench: XCTestCase {
             ("opens", "Every restored notebook opens with no notice and every page reads"),
         ]
         for (id, name) in names {
-            BenchReport.check(.backupRestore, id, name, successes: checks.passed[id] ?? 0, attempts: checks.rounds,
-                              failures: checks.failures[id] ?? [], conditions: conditions)
-            XCTAssertEqual(checks.passed[id] ?? 0, checks.rounds, "\(id): \((checks.failures[id] ?? []).joined(separator: "; "))")
+            BenchReport.check(area, id + suffix, name + subject, successes: outcome.checks.passed[id] ?? 0, attempts: outcome.checks.rounds,
+                              failures: outcome.checks.failures[id] ?? [], conditions: conditions)
+            XCTAssertEqual(outcome.checks.passed[id] ?? 0, outcome.checks.rounds, "\(id + suffix): \((outcome.checks.failures[id] ?? []).joined(separator: "; "))")
         }
+    }
+
+    func testBackupAndRestoreIntoAnEmptyLibrary() async throws {
+        try BenchReport.skipUnlessOn()
+        let store = try makeStore()
+        let library = try await makeLibrary(in: store)
+        let outcome = try await measure(library, in: store, rounds: 5)
+        let conditions = ["notebooks": "\(library.ids.count)", "pages": "\(outcome.pageTotal)", "pictures": "2", "pdfPages": "40",
+                          "recordings": "1 (60 s, with transcript)", "librarySizeMB": String(format: "%.2f", Double(outcome.librarySize) / 1_000_000),
+                          "restoreInto": "empty storage root, same process", "thumbnails": "left out by design, made again when needed"]
+        report(outcome, suffix: "", subject: "", conditions: conditions)
+    }
+
+    func testBackupAndRestoreOfASemesterLibrary() async throws {
+        try BenchReport.skipUnlessOn()
+        let store = try makeStore()
+        var start = ContinuousClock.now
+        let library = try await makeSemesterLibrary(in: store)
+        print("backup-bench: semester library made in \(Int(SavingBench.milliseconds(since: start) / 1000)) s, MB by type: \(breakdown(of: store.root.library))")
+        start = ContinuousClock.now
+        let outcome = try await measure(library, in: store, rounds: 3)
+        print("backup-bench: semester rounds took \(Int(SavingBench.milliseconds(since: start) / 1000)) s")
+        let courses = Self.courses
+        let textbooks = courses.compactMap { $0.textbook }
+        let textbookPages = textbooks.map { $0.pages }
+        let minutes = courses.flatMap(\.recordings).reduce(0, +)
+        let conditions = [
+            "notebooks": "\(library.ids.count): \(courses.count) lecture notebooks and \(textbooks.count) PDF textbooks with notes",
+            "folders": "\(courses.count), one a course",
+            "pages": "\(outcome.pageTotal)",
+            "handwritingPages": "\(courses.reduce(0) { $0 + $1.pages }) (\(courses.map(\.pages).min() ?? 0) to \(courses.map(\.pages).max() ?? 0) a notebook, 120 to 250 strokes a page)",
+            "pictures": "\(courses.count * Self.picturesPerCourse), about 3 MB each",
+            "pdfPages": "\(textbookPages.reduce(0, +)) (\(textbooks.count) PDFs of \(textbookPages.min() ?? 0) to \(textbookPages.max() ?? 0) pages, a figure on each page, ink on 13 pages of each)",
+            "recordings": "\(courses.flatMap(\.recordings).count), \(String(format: "%.1f", Double(minutes) / 60)) h in all, each with a transcript",
+            "librarySizeMB": String(format: "%.0f", Double(outcome.librarySize) / 1_000_000),
+            "restoreInto": "empty storage root, same process", "thumbnails": "left out by design, made again when needed",
+        ]
+        report(outcome, suffix: "-semester", subject: ", semester library", conditions: conditions)
     }
 
     private func compare(_ library: Library, originals: [UUID: NotebookManifest], from root: StorageRoot, to fresh: LibraryStore,
@@ -155,7 +319,7 @@ final class BackupRestoreBench: XCTestCase {
         var audio: [String] = [], transcripts: [String] = [], text: [String] = [], opens: [String] = []
         if summary.added != library.ids.count { counts.append("\(summary.added) of \(library.ids.count) notebooks added") }
         if summary.unreadable + summary.copies > 0 { counts.append("\(summary.unreadable) unreadable, \(summary.copies) copies") }
-        if summary.folders != 1 { counts.append("\(summary.folders) folders added") }
+        if summary.folders != library.folders { counts.append("\(summary.folders) of \(library.folders) folders added") }
         for id in library.ids {
             guard let original = originals[id] else { continue }
             let before = NotebookPackage(root: root, id: id), after = NotebookPackage(root: fresh.root, id: id)

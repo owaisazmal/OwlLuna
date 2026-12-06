@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { AreaCard } from '@/components/benchmarks/AreaCard'
 import { Away } from '@/components/ui/Button'
 import { SectionHeading } from '@/components/ui/SectionHeading'
-import { appLine, kindName, loadAreas, loadRuns, reportUrl, shownFor } from '@/lib/benchmarks'
+import { appLine, kindName, loadAreas, loadRuns, measuredTitles, reportUrl, shownFor } from '@/lib/benchmarks'
 import { formatDate, site } from '@/lib/site'
 import styles from './benchmarks.module.css'
 
@@ -53,19 +53,23 @@ export default function Benchmarks() {
         </h2>
         {earlier.length ? (
           <ul className={styles.runs}>
-            {earlier.map((run) => (
-              <li key={run.id}>
-                <span className="tabular">{formatDate(run.date)}</span>
-                <span>
-                  {kindName[run.kind]}
-                  {run.app.version ? `, ${appLine(run)}` : ''}
-                </span>
-                <a href={reportUrl(run.id)} target="_blank" rel="noopener noreferrer">
-                  Report
-                  <Away />
-                </a>
-              </li>
-            ))}
+            {earlier.map((run) => {
+              const measured = measuredTitles(run, areas)
+              return (
+                <li key={run.id}>
+                  <span className="tabular">{formatDate(run.date)}</span>
+                  <span>
+                    {kindName[run.kind]}
+                    {run.app.version ? `, ${appLine(run)}` : ''}
+                    {measured.length ? <span className={styles.measured}>{measured.join(', ')}</span> : null}
+                  </span>
+                  <a href={reportUrl(run.id)} target="_blank" rel="noopener noreferrer">
+                    Report
+                    <Away />
+                  </a>
+                </li>
+              )
+            })}
           </ul>
         ) : (
           <p className={styles.empty}>None yet.</p>

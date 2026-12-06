@@ -67,6 +67,7 @@ final class AppModel {
         library.onJournalSetAside = { [sync] in sync.noteJournalSetAside($0) }
         flashcards.onSaved = { [sync] in sync.schedule() }
         flashcards.onGraded = { [activity] _, date in activity.recordStudy(at: date) }
+        BenchProbes.phase("modelInit")
     }
 
     /// A Control Center button was pressed: what it asked for becomes the pending action.
@@ -111,12 +112,18 @@ final class AppModel {
         }
         // An index made by an older build reads every manifest once, for what that build didn't keep.
         let indexSchema = UserDefaults.standard.integer(forKey: SettingsKey.indexSchema)
+        BenchProbes.phase("scanBegins")
         await LibraryIndex.refresh(root: root, context: container.mainContext, full: indexWasRecovered || indexSchema < LibraryIndex.schemaNumber)
+        BenchProbes.phase("libraryScanned")
         if indexSchema != LibraryIndex.schemaNumber { UserDefaults.standard.set(LibraryIndex.schemaNumber, forKey: SettingsKey.indexSchema) }
         await library.settleJournal()
+        BenchProbes.phase("journalSettled")
         await library.loadSmartShelves()
+        BenchProbes.phase("shelvesLoaded")
         await activity.load()
+        BenchProbes.phase("activityLoaded")
         await flashcards.load()
+        BenchProbes.phase("startDone")
         phase = .ready
         spotlight.schedule(library)
         shortcutParameters.start(library)

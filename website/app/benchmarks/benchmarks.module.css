@@ -53,6 +53,11 @@
   font-weight: 600;
 }
 
+.measured {
+  display: block;
+  color: var(--text-secondary);
+}
+
 .empty {
   color: var(--text-secondary);
 }

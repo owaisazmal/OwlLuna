@@ -210,7 +210,9 @@ enum LibraryIndex {
     @discardableResult
     static func refresh(root: StorageRoot, context: ModelContext, full: Bool = false, rescanning: Set<UUID> = []) async -> Set<UUID> {
         let stamps = await Task.detached(priority: .userInitiated) { manifestStamps(root: root) }.value
+        BenchProbes.phase("indexStamps")
         let records = (try? context.fetch(FetchDescriptor<NotebookRecord>())) ?? []
+        BenchProbes.phase("indexFetched")
         var byID = Dictionary(records.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let stale = stamps.filter { id, stamp in
             let record = byID[id]
@@ -219,6 +221,7 @@ enum LibraryIndex {
         }.map(\.key)
         let container = context.container
         let scanned = await Task.detached(priority: .userInitiated) { await scan(root: root, ids: stale, comparingWith: container) }.value
+        BenchProbes.phase("indexScanned")
 
         let folderFile = await Task.detached(priority: .userInitiated) { Result { try FolderFile.load(root) ?? FolderFile() } }.value
         var folders = Dictionary(((try? context.fetch(FetchDescriptor<FolderRecord>())) ?? []).map { ($0.id, $0) },

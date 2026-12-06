@@ -76,7 +76,12 @@ struct EditorScreen: View {
             lock.lock(notebookID)
             askedToUnlock = false
         }
-        .onDisappear { lock.lock(notebookID) }
+        .onDisappear {
+            lock.lock(notebookID)
+            #if DEBUG
+            SaveInterruption.editorGone()
+            #endif
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIScene.didDisconnectNotification)) { note in
             guard (note.object as? UIScene)?.session.persistentIdentifier == sceneID else { return }
             closeWithWindow()
@@ -123,6 +128,7 @@ struct EditorScreen: View {
             if pane != .secondary { window.closing = .tab }
             return onClose()
         }
+        BenchProbes.phase("documentOpening")
         do {
             let sync = app?.sync
             let opened = try await DocumentRegistry.shared.open(notebookID, root: store.root, scene: sceneID) { [weak store, weak activity, weak sync] document in
@@ -133,6 +139,7 @@ struct EditorScreen: View {
             }
             opened.noteOpened()
             document = opened
+            BenchProbes.phase("documentOpened")
             // A tab's document stays open behind the bar; one that came with a tab moved beside is this pane's to hold from here.
             if pane == .secondary { window?.release(notebookID) } else { window?.keep(opened) }
         } catch {
@@ -145,6 +152,9 @@ struct EditorScreen: View {
     private func close() {
         guard let document, !isClosing else { return }
         isClosing = true
+        #if DEBUG
+        SaveInterruption.closeBegan()
+        #endif
         Task {
             if let beforeClose, !(await beforeClose()) {
                 isClosing = false

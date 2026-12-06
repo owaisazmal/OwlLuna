@@ -407,6 +407,7 @@ struct LibraryRootView: View {
         guard app.phase == .ready, open == nil, !triedRestore, let sceneID else { return }
         if WindowMemory.reopens(in: sceneID, fallback: restoredNotebook), curtain?.holds() == true { return }
         triedRestore = true
+        BenchProbes.phase("reopenBegins")
         WindowMemory.keep(only: Set(UIApplication.shared.openSessions.map(\.persistentIdentifier)))
         if WindowMemory.restoreCrashed(in: sceneID) {
             restoredNotebook = ""
@@ -473,7 +474,11 @@ struct LibraryRootView: View {
     /// Opens the editor on a notebook. Tabs left open the last time take it in among them.
     private func show(_ notebook: OpenNotebook) {
         guard !window.goesToItsWindow(notebook.id, page: notebook.pageID) else { return }
+        #if DEBUG
+        SaveInterruption.openBegan()
+        #endif
         window.show(notebook)
+        BenchProbes.phase("editorOpened")
         open = notebook
     }
 }

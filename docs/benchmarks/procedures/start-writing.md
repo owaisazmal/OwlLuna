@@ -21,11 +21,26 @@ The bench opens the notebook once, goes to the Home Screen and stops the app. Fr
 
 The app keeps the times itself (`OwlLuna/App/BenchProbes.swift`, Debug only) and shows them as JSON in a label for the test to read, so XCUITest's own driving is not counted. A cold launch starts at the process's start time from the kernel (`sysctl` `kinfo_proc`); a return starts when the app is told it is coming to the foreground.
 
-- App code: the app delegate's `didFinishLaunching`. Before it is dyld loading the app and, in a UI test, XCUITest setting up.
+- App code: the app delegate's `didFinishLaunching`. Before it is dyld loading the app, which in a Debug build is most of the time, and, in a UI test, XCUITest setting up.
 - First frame: the display time of the first frame after the library has its notebooks or the editor has appeared, whichever is first.
 - Ready for ink: the reopened page's ink is on screen, where the "Open to first ink" signpost ends. On a return the editor is already there, so the first frame is when it can take ink.
 - Touch-down and stroke end: PencilKit's calls as the stroke begins and when it is added to the page. The time between them is XCUITest's drag and is not published.
 - Retained: the page's ink file on disk decodes with a stroke of the new stroke's creation date. The file is read again each time it changes, checked every 10 ms. This includes the app's 1.2 s autosave delay. After a cold launch it can be shorter, when a save is already due.
+
+The results from process start include that loading. The `cold-app-` results start at `didFinishLaunching` instead, so they are the app's own time, and `cold-phase-` splits it with marks in the app's startup, each a Debug-only call that does nothing in a Release build:
+
+| step | from mark | to mark |
+| --- | --- | --- |
+| `scene` | `didFinishLaunching` | the root view's task starts |
+| `library-scan` | the root view's task starts | the library index is up to date |
+| `library-load` | the library index is up to date | journal, smart shelves, activity and flashcards loaded |
+| `reopen` | journal, shelves, activity and flashcards loaded | the editor for the last open notebook is asked for |
+| `editor-present` | the editor is asked for | the editor's task starts |
+| `document-open` | the editor's task starts | the notebook's manifest is read |
+| `page-ink` | the manifest is read | page 1's ink file is read |
+| `ink-drawn` | page 1's ink file is read | the ink is on screen (ready for ink) |
+
+The steps follow one another, so per run they add up to `cold-app-ready`. The test prints every mark of each run (`start-writing cold: {…}`), among them a few that split a step further: `modelInit` (the app's models are made), `rootBody`, `indexStamps`, `indexFetched`, `indexScanned`, `journalSettled`, `shelvesLoaded`, `activityLoaded` and `sessionMade`.
 
 Results, each id ending in `-small` or `-heavy`:
 
@@ -34,6 +49,9 @@ Results, each id ending in `-small` or `-heavy`:
 | `cold-to-app-code` | process start | app code |
 | `cold-first-frame` | process start | first frame |
 | `cold-ready` | process start | ready for ink |
+| `cold-app-first-frame` | app code | first frame |
+| `cold-app-ready` | app code | ready for ink |
+| `cold-phase-scene`, `-library-scan`, `-library-load`, `-reopen`, `-editor-present`, `-document-open`, `-page-ink`, `-ink-drawn` | the steps above | |
 | `cold-save` | stroke end | retained |
 | `cold-total` | `cold-ready` plus `cold-save` | |
 | `return-first-frame` | foreground | first frame |
@@ -57,7 +75,8 @@ TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.
 
 ## Limits
 
-- About 3 s of a cold launch passes before the app's code runs, much of it a Debug build loading under XCUITest. Compare `cold-ready` minus `cold-to-app-code` between builds, and time an App Store build with Instruments' App Launch template.
+- About 3 s of a cold launch passes before the app's code runs, most of it dyld loading the Debug build's libraries. Compare `cold-app-ready` between builds, and time an App Store build with Instruments' App Launch template.
+- In the app's own time the main thread is almost never idle: SwiftUI builds the first screens, and each startup step that waits on a file read or another task only goes on when the main thread has a turn. A step shows when the user would see it done, not how much work it does, so `library-scan` is mostly waiting for that first build, not scanning.
 - A cold launch here is not one after a restart: the app's code and the system's caches stay in memory. Restart the iPad first for a true first launch.
 - The time before the process starts, while the Home Screen opens the app, is not counted.
 - The stroke is a finger's; the Pencil's own latency is the Apple Pencil benchmark.

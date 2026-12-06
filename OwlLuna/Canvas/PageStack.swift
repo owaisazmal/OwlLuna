@@ -57,6 +57,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     private var slots: [UUID: PageSlotView] = [:]
     private var canvases: [UUID: PageCanvasView] = [:]
+    /// Between the start and end of a pinch, while canvases cover only their ink.
+    private var isPinching = false
     private var pool: [PageCanvasView] = []
     private var evensShown = EvenHighlights.isOn
     private var canvasWindow: ClosedRange<Int>?
@@ -1147,7 +1149,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         let y = min(max((viewport.minY / pixel).rounded(.down) * pixel, 0), full.height - height)
         let target = CGRect(x: x, y: y, width: width, height: height)
         let size = CGSize(width: slot.page.size.width * s, height: slot.page.size.height * s)
-        canvas.place(frame: target, content: size, offset: target.origin, scale: s)
+        canvas.place(frame: target, content: size, offset: target.origin, scale: s, pinched: isPinching)
     }
 
     // MARK: PKCanvasViewDelegate
@@ -1454,6 +1456,9 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         firstInkReported = true
         if let openInterval { signposter.endInterval("Open to first ink", openInterval) }
         BenchProbes.readyForInk()
+        #if DEBUG
+        SaveInterruption.firstInkShown()
+        #endif
         onFirstInk?(CACurrentMediaTime() - openedAt)
     }
 
@@ -4324,6 +4329,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     }
 
     func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
+        isPinching = true
         pendingPage = nil
         cancelEndPull()
         dropLaser()
@@ -4339,6 +4345,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     }
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+        isPinching = false
         let before = effectiveScale
         let offset = scrollView.contentOffset
         let inset = scrollView.contentInset

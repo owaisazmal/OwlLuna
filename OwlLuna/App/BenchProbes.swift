@@ -38,7 +38,14 @@ final class BenchProbes: NSObject {
     /// The library has its notebooks or the editor is on screen: the next frame is the first one worth looking at.
     static func shownSomething() {
         guard isOn else { return }
+        phase(shared.shown ? "editorAppeared" : "startReturned")
         shared.shown = true
+    }
+
+    /// A step of a cold launch's startup was passed; only the first time counts.
+    static func phase(_ name: String) {
+        guard isOn, shared.record?.kind == "cold" else { return }
+        shared.mark(name)
     }
 
     static func readyForInk() {
@@ -165,6 +172,7 @@ private final class UntouchedWindow: UIWindow {
 enum BenchProbes {
     static func start() {}
     static func shownSomething() {}
+    static func phase(_ name: String) {}
     static func readyForInk() {}
     static func touchDown() {}
     static func strokeEnded(_ stroke: @autoclosure () -> PKStroke?, file: @autoclosure () -> URL) {}

@@ -131,8 +131,10 @@ final class PageCanvasView: PKCanvasView {
     }
 
     /// Both canvases are the same window onto the page: `frame`, with the page `content` large and scrolled to `offset`.
-    func place(frame: CGRect, content: CGSize, offset: CGPoint, scale: CGFloat) {
+    /// While the page is pinched, each covers only the part of that window its strokes reach.
+    func place(frame: CGRect, content: CGSize, offset: CGPoint, scale: CGFloat, pinched: Bool = false) {
         for canvas in both {
+            let (frame, offset) = canvas.window(frame, offset: offset, scale: scale, pinched: pinched)
             if canvas.zoomScale != scale || canvas.minimumZoomScale != scale || canvas.maximumZoomScale != scale {
                 // PencilKit tiles what the canvas shows at its old scale until it is laid out, so until then it is shown no more than before.
                 let kept = min(1, scale / canvas.zoomScale)
@@ -149,6 +151,25 @@ final class PageCanvasView: PKCanvasView {
             if canvas.contentOffset != offset { canvas.contentOffset = offset }
         }
         wash?.place(frame: frame, offset: offset, scale: scale)
+    }
+
+    /// Where the strokes lie on the page, kept from the start of a pinch to its end.
+    private var pinchedInk: [CGRect]?
+
+    /// A pinch out shows ever more of the page, and PencilKit tiles all of it at the scale the pinch began at, ink or not.
+    /// So a pinched canvas covers its strokes in view and no more, and one without any covers a single point.
+    private func window(_ frame: CGRect, offset: CGPoint, scale: CGFloat, pinched: Bool) -> (CGRect, CGPoint) {
+        guard pinched, scale > 0 else {
+            pinchedInk = nil
+            return (frame, offset)
+        }
+        if pinchedInk == nil { pinchedInk = drawing.strokes.map(\.renderBounds) }
+        let shown = CGRect(x: offset.x / scale, y: offset.y / scale, width: frame.width / scale, height: frame.height / scale)
+        let ink = (pinchedInk ?? []).reduce(CGRect.null) { $1.intersects(shown) ? $0.union($1) : $0 }.insetBy(dx: -2, dy: -2).intersection(shown)
+        guard !ink.isNull, !ink.isEmpty else { return (CGRect(origin: frame.origin, size: CGSize(width: 1, height: 1)), offset) }
+        let x = ((ink.minX - shown.minX) * scale).rounded(.down), y = ((ink.minY - shown.minY) * scale).rounded(.down)
+        let size = CGSize(width: min((ink.width * scale).rounded(.up) + 1, frame.width - x), height: min((ink.height * scale).rounded(.up) + 1, frame.height - y))
+        return (CGRect(origin: CGPoint(x: frame.minX + x, y: frame.minY + y), size: size), CGPoint(x: offset.x + x, y: offset.y + y))
     }
 
     /// Takes the tool in hand. The highlighter draws on the canvas under this one and the eraser rubs there: at the

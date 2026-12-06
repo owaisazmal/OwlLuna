@@ -31,15 +31,19 @@
       "question": "How long from opening OwlLuna to the first stroke?",
       "procedure": "procedures/start-writing.md",
       "method": "automated",
-      "setup": "Notebooks of 3 and 100 pages, five launches and five returns each, with one stroke written after each.",
+      "setup": "Notebooks of 3 and 100 pages, five launches and five returns each, with one stroke written after each. The app's own time starts when its code does.",
       "featured": [
         {
-          "id": "cold-ready-small",
-          "label": "Cold launch until a page takes ink, small notebook"
+          "id": "cold-app-ready-small",
+          "label": "Launch until a page takes ink, the app's own time"
+        },
+        {
+          "id": "cold-app-ready-heavy",
+          "label": "Same, 100-page notebook"
         },
         {
           "id": "cold-ready-heavy",
-          "label": "Cold launch, 100-page notebook"
+          "label": "With the app loading first, 100-page notebook"
         },
         {
           "id": "return-first-frame-heavy",
@@ -152,6 +156,10 @@
           "label": "Until ink is sharp after zooming in"
         },
         {
+          "id": "ink-sharp-after-zoom-out",
+          "label": "Until ink is sharp after zooming out"
+        },
+        {
           "id": "ink-drawn-at-stops",
           "label": "Ink drawn at each stop"
         },
@@ -224,6 +232,10 @@
         {
           "id": "reopen-all-pages-heavy",
           "label": "Reopen until all 100 pages are loaded"
+        },
+        {
+          "id": "ui-reopen-cold",
+          "label": "Open a notebook after a relaunch, until its ink shows"
         }
       ]
     },
@@ -243,31 +255,31 @@
       "question": "Does a backup bring everything back on a new install?",
       "procedure": "procedures/backup-restore.md",
       "method": "automated",
-      "setup": "A library of 3 notebooks and 164 pages, with a 40-page PDF, 2 pictures and a 1-minute recording, backed up and restored into an empty library.",
+      "setup": "A semester's library of 1.1 GB, 10 notebooks and 1,380 pages with 4 PDF textbooks, 24 pictures and 10.7 hours of recordings, backed up and restored into an empty library.",
       "featured": [
         {
-          "id": "opens",
+          "id": "opens-semester",
           "label": "Restored notebooks open, every page readable"
         },
         {
-          "id": "ink",
+          "id": "ink-semester",
           "label": "Ink back byte for byte"
         },
         {
-          "id": "pdfs",
-          "label": "PDFs back with their text"
-        },
-        {
-          "id": "audio",
+          "id": "audio-semester",
           "label": "Recordings back and playing"
         },
         {
-          "id": "backup",
+          "id": "backup-semester",
           "label": "Back up the library"
         },
         {
-          "id": "restore",
+          "id": "restore-semester",
           "label": "Restore into an empty library"
+        },
+        {
+          "id": "backup-memory-semester",
+          "label": "Memory a backup adds"
         }
       ]
     },

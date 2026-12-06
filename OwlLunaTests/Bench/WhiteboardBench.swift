@@ -189,6 +189,7 @@ final class WhiteboardBench: XCTestCase {
     }
 
     /// A pinch about the middle of the screen to `zoom`, in 36 steps, then its end as UIKit reports it, and the wait for sharp ink.
+    /// The block is taken before the bench compares its snapshots, which holds the main thread itself.
     private func pinch(to zoom: CGFloat) async throws {
         gaps.reset()
         let scroll = try editor.scrollView
@@ -205,15 +206,15 @@ final class WhiteboardBench: XCTestCase {
         editor.controller.scrollViewDidEndZooming(scroll, with: nil, atScale: scroll.zoomScale)
         zoomEnds.append((CACurrentMediaTime() - ended) * 1000)
         try center(on: middle)
-        let waited = try await sharpAfterZoom(ended: ended)
+        let (frames, settled) = try await inkFrames(since: ended)
+        zoomBlocks.append(gaps.longest * 1000)
         let name = "At \(Int(middle.x)), \(Int(middle.y)) after \(String(format: "%.2f", from))x to \(String(format: "%.2f", zoom))x"
-        switch waited {
+        switch sharpTime(frames, settled: settled) {
         case .success(let ms): zoom > from ? sharpIn.append(ms) : sharpOut.append(ms)
         case .failure(let why): untimed.append("\(name): \(why.text)")
         }
         checkInkShown(name)
         await BenchEditor.pause(0.1)
-        zoomBlocks.append(gaps.longest * 1000)
     }
 
     /// Waits for the paper to be drawn where the board now is, and for the ink to settle.
@@ -279,8 +280,8 @@ final class WhiteboardBench: XCTestCase {
 
     private struct Unsharp: Error { let text: String }
 
-    /// Sharp from the first frame after which every snapshot matches the settled one: changed pixels under 5% of the ink pixels.
-    private func sharpAfterZoom(ended: CFTimeInterval) async throws -> Result<Double, Unsharp> {
+    /// A snapshot every frame for 3 s from `ended`, and the settled one 0.5 s later.
+    private func inkFrames(since ended: CFTimeInterval) async throws -> ([(time: Double, pixels: [UInt8])], [UInt8]) {
         var frames: [(time: Double, pixels: [UInt8])] = []
         while CACurrentMediaTime() - ended < 3 {
             let time = (CACurrentMediaTime() - ended) * 1000
@@ -288,17 +289,31 @@ final class WhiteboardBench: XCTestCase {
             await BenchEditor.pause(1.0 / 60)
         }
         await BenchEditor.pause(0.5)
-        let settled = try gaps.excluding { try inkSnapshot() }
+        return (frames, try gaps.excluding { try inkSnapshot() })
+    }
+
+    /// Sharp from the first frame after which every snapshot matches the settled one: changed pixels under 5% of the ink pixels.
+    private func sharpTime(_ frames: [(time: Double, pixels: [UInt8])], settled: [UInt8]) -> Result<Double, Unsharp> {
         let ink = settled.filter { $0 < 230 }.count
         guard ink >= 100 else { return .failure(Unsharp(text: "no ink drawn in the middle of the screen to time (\(ink) pixels).")) }
         var first = frames.count
         for index in frames.indices.reversed() {
-            let changed = zip(frames[index].pixels, settled).filter { abs(Int($0) - Int($1)) > 38 }.count
-            guard Double(changed) < 0.05 * Double(ink) else { break }
+            guard Double(changedPixels(frames[index].pixels, settled)) < 0.05 * Double(ink) else { break }
             first = index
         }
         guard first < frames.count else { return .failure(Unsharp(text: "the ink was still changing 3 s after the pinch ended.")) }
         return .success(frames[first].time)
+    }
+
+    /// Pixels whose brightness differs by over 15%.
+    private func changedPixels(_ a: [UInt8], _ b: [UInt8]) -> Int {
+        a.withUnsafeBufferPointer { a in
+            b.withUnsafeBufferPointer { b in
+                var changed = 0
+                for index in 0..<min(a.count, b.count) where abs(Int(a[index]) - Int(b[index])) > 38 { changed += 1 }
+                return changed
+            }
+        }
     }
 
     /// The brightness of the canvas's layers as they are now, tiles and all, over white, in a 160 pt square about the middle of the screen at the screen's scale.

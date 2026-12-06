@@ -4,6 +4,8 @@ Every published run, newest first. A run is never edited; a later build gets a n
 
 | Date | Kind | Build | Report |
 |---|---|---|---|
+| 2026-12-05 | automated | 1.0 (9) | [2026-12-05-automated-4](2026-12-05-automated-4/report.md) |
+| 2026-12-05 | automated | 1.0 (9) | [2026-12-05-automated-3](2026-12-05-automated-3/report.md) |
 | 2026-12-05 | automated | 1.0 (9) | [2026-12-05-automated-2](2026-12-05-automated-2/report.md) |
 | 2026-12-05 | automated | 1.0 (9) | [2026-12-05-automated](2026-12-05-automated/report.md) |
 | 2026-12-04 | automated | 1.0 (9) | [2026-12-04-automated](2026-12-04-automated/report.md) |

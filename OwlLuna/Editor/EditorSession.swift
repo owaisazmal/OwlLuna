@@ -211,6 +211,7 @@ final class EditorSession {
             self.canvas?.showFind(self.finder.matches, current: self.finder.current)
         }
         notePage(currentPage)
+        BenchProbes.phase("sessionMade")
     }
 
     func pageDidChange(_ index: Int) {

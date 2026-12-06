@@ -5,6 +5,18 @@ import XCTest
 final class StartWritingBench: XCTestCase {
     private let runs = 5
 
+    /// The app's own time from `didFinishLaunching` to ready for ink, in steps that follow one another: id, what the step covers, the marks it runs between.
+    private static let phases: [(id: String, covers: String, from: String, to: String)] = [
+        ("scene", "the window and root view are built and the app's models are made", "didFinishLaunching", "rootTask"),
+        ("library-scan", "the library index is brought up to date with the notebooks on disk", "rootTask", "libraryScanned"),
+        ("library-load", "the journal, smart shelves, writing activity and flashcards are loaded", "libraryScanned", "startDone"),
+        ("reopen", "the last open notebook is found and its editor is asked for", "startDone", "editorOpened"),
+        ("editor-present", "the editor is put on screen", "editorOpened", "documentOpening"),
+        ("document-open", "the notebook's manifest is read", "documentOpening", "documentOpened"),
+        ("page-ink", "the editor and page stack are built and page 1's ink file is read", "documentOpened", "inkLoaded"),
+        ("ink-drawn", "page 1's ink is drawn on screen", "inkLoaded", "editorReady"),
+    ]
+
     override func setUpWithError() throws {
         try BenchReport.skipUnlessOn()
         continueAfterFailure = false
@@ -61,6 +73,18 @@ final class StartWritingBench: XCTestCase {
                            samples: cold.compactMap { ms($0, "firstFrame") }, conditions: conditions)
         BenchReport.timing(.startWriting, "cold-ready-\(name)", "Cold launch: process start to the reopened page's ink on screen, ready to write on",
                            samples: cold.compactMap { ms($0, "editorReady") }, conditions: conditions)
+        let sinceApp = { (records: [[String: Any]], to: String) in
+            records.compactMap { r in self.ms(r, to).flatMap { a in self.ms(r, "didFinishLaunching").map { a - $0 } } }
+        }
+        BenchReport.timing(.startWriting, "cold-app-first-frame-\(name)", "Cold launch: the app's own code starting to the first frame of the library or editor, leaving out the time before it",
+                           samples: sinceApp(cold, "firstFrame"), conditions: conditions)
+        BenchReport.timing(.startWriting, "cold-app-ready-\(name)", "Cold launch: the app's own code starting to the reopened page's ink on screen, leaving out the time before it",
+                           samples: sinceApp(cold, "editorReady"), conditions: conditions)
+        for phase in Self.phases {
+            let samples = cold.compactMap { r in self.ms(r, phase.to).flatMap { b in self.ms(r, phase.from).map { b - $0 } } }
+            BenchReport.timing(.startWriting, "cold-phase-\(phase.id)-\(name)", "Cold launch, within the app's own time: \(phase.covers)",
+                               samples: samples, conditions: conditions)
+        }
         BenchReport.timing(.startWriting, "cold-save-\(name)", "Cold launch: the first stroke's end to the stroke in the page's ink file on disk",
                            samples: save(cold), conditions: conditions)
         BenchReport.timing(.startWriting, "cold-total-\(name)", "Cold launch: ready to write plus stroke end to saved, leaving out the wait for the touch and the drag",
