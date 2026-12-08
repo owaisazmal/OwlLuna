@@ -143,11 +143,14 @@ struct ToolPreset: Codable, Hashable, Identifiable, Sendable {
     /// The reverse of `width(at:of:)`.
     var widthTravel: Double { widthFraction.squareRoot() }
 
-    /// The colour in a word, for VoiceOver and the Large Content Viewer.
-    var colorName: String { Self.colorName(color) }
+    /// The colour in a word, as the page writes it where ink is `light`.
+    func colorName(light: Bool = false) -> String { Self.colorName(color, light: light) }
 
-    /// The palette's colours that share a hue with another have names of their own; the rest are named by hue.
-    static func colorName(_ color: UInt32) -> String {
+    /// The palette's colours that share a hue with another have names of their own; the rest are named by hue. Where
+    /// ink is `light`, on Chalkboard and on paper Dark Mode turns dark, PencilKit turns its lightness over, so a
+    /// colour is named as it is written there: dark green comes out light green, and light blue dark blue.
+    static func colorName(_ color: UInt32, light: Bool = false) -> String {
+        if light, let name = lightName(color) { return name }
         switch color | 0xFF {
         case 0xE8B0_23FF: return String(localized: "Mustard")
         case 0x3D8F_D9FF: return String(localized: "Sky Blue")
@@ -158,7 +161,8 @@ struct ToolPreset: Codable, Hashable, Identifiable, Sendable {
         default: break
         }
         var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
-        uiColor(color).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        let shown = light ? PKInkingTool.convertColor(uiColor(color), from: .light, to: .dark) : uiColor(color)
+        shown.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
         if brightness < 0.2 { return String(localized: "Black") }
         if saturation < 0.12 { return brightness > 0.9 ? String(localized: "White") : String(localized: "Grey") }
         switch hue * 360 {
@@ -173,8 +177,21 @@ struct ToolPreset: Codable, Hashable, Identifiable, Sendable {
         }
     }
 
-    /// "Pen, Blue".
-    var name: String { String(localized: "\(kindName), \(colorName)") }
+    /// The palette's colours that look like another colour once written light.
+    private static func lightName(_ color: UInt32) -> String? {
+        switch color | 0xFF {
+        case 0x1B22_30FF: String(localized: "White")
+        case 0x7A52_30FF: String(localized: "Light Brown")
+        case 0x2F8F_4EFF: String(localized: "Light Green")
+        case 0x7ED9_8BFF: String(localized: "Green")
+        case 0xFF8F_B8FF: String(localized: "Dark Pink")
+        case 0x7CC4_FFFF: String(localized: "Dark Blue")
+        default: nil
+        }
+    }
+
+    /// "Pen, Blue", with the colour as the page writes it.
+    func name(light: Bool = false) -> String { String(localized: "\(kindName), \(colorName(light: light))") }
 }
 
 /// The pens in the tray as sync carries them between devices: the list, and when it was last changed.

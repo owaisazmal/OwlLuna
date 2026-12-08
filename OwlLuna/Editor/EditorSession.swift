@@ -700,6 +700,14 @@ final class EditorSession {
         go(to: position)
     }
 
+    /// Inserts a page like the one at `index` in front of it and makes the new page current.
+    func addPage(before index: Int) {
+        guard !document.isReadOnly else { return }
+        let position = min(max(index, 0), document.pages.count)
+        document.insertPages([document.newPage(after: index)], at: position)
+        go(to: position)
+    }
+
     /// Adds a page like the last one at the end and makes it current: a pull past the last page, the card under it
     /// and Page at End all add this way.
     func addPageAtEnd() {

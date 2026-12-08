@@ -10,9 +10,9 @@ enum InkStyle {
         return low == high ? String(localized: "\(low) pt") : String(localized: "\(low)–\(high) pt")
     }
 
-    /// The colour's name, or "Several colours".
-    static func colourName(_ tints: [UInt32]) -> String {
-        tints.count == 1 ? ToolPreset.colorName(tints[0]) : String(localized: "Several colours")
+    /// The colour's name as the page writes it, or "Several colours".
+    static func colourName(_ tints: [UInt32], light: Bool) -> String {
+        tints.count == 1 ? ToolPreset.colorName(tints[0], light: light) : String(localized: "Several colours")
     }
 
     /// Where the page shows ink light, Chalkboard or paper Dark Mode turns dark, the blots are as light as the ink is there.
@@ -26,8 +26,11 @@ enum InkStyle {
 
     /// What light ink is shown on: Chalkboard's green, or the dark well a page is at night. Nil where ink shows as it is.
     @MainActor
-    static func ground(_ session: EditorSession) -> Color? {
-        session.inkIsLight ? ToolSwatch.paper(onDark: true) : session.paperIsNight ? ToolSwatch.paper(onDark: false, night: true) : nil
+    static func ground(_ session: EditorSession) -> Color? { ground(onDark: session.inkIsLight, turned: session.paperIsNight) }
+
+    @MainActor
+    static func ground(onDark: Bool, turned: Bool) -> Color? {
+        onDark ? ToolSwatch.paper(onDark: true) : turned ? ToolSwatch.paper(onDark: false, night: true) : nil
     }
 }
 
@@ -49,7 +52,7 @@ struct InkColourRow: View {
             }
         }
         .accessibilityLabel(Text("Colour"))
-        .accessibilityValue(Text(InkStyle.colourName(look.tints)))
+        .accessibilityValue(Text(InkStyle.colourName(look.tints, light: InkStyle.inkIsLight(session))))
         .accessibilityIdentifier("editor.ink.colour")
     }
 }
@@ -175,7 +178,7 @@ struct InkColourDrawer: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(BlotStyle())
-        .accessibilityLabel(Text(ToolPreset.colorName(tint)))
+        .accessibilityLabel(Text(ToolPreset.colorName(tint, light: light)))
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .accessibilityIdentifier("editor.ink.colour." + String(tint >> 8, radix: 16, uppercase: true))
     }

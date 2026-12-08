@@ -247,6 +247,9 @@ struct PageGrid: View {
     @ViewBuilder
     private func menu(for page: NotebookPage, at index: Int) -> some View {
         if !document.isReadOnly {
+            Button { session.addPage(before: index) } label: {
+                Label("Insert Page Before", systemImage: "arrow.up.doc")
+            }
             Button { session.addPage(after: index) } label: {
                 Label("Insert Page After", systemImage: "doc.badge.plus")
             }

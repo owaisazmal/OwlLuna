@@ -30,6 +30,7 @@ struct PenOptions: View {
         let colour = ToolSwatch.ink(pen, onDark: onDark, night: night, turned: turned)
         let solid = ToolSwatch.ink(pen, onDark: onDark, solid: true, turned: turned)
         let paper = ToolSwatch.paper(onDark: onDark, night: night), faintest = ToolPreset.leastOpacity
+        let colourName = pen.colorName(light: light)
         // At the largest text sizes the name goes under the label, where it has the whole width.
         let stacked = textSize.isAccessibilitySize
         let header = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.x2)) : AnyLayout(HStackLayout(spacing: Space.x3))
@@ -38,7 +39,7 @@ struct PenOptions: View {
                 InkLabel(kind: ink, breadth: pen.widthTravel, ink: colour, paper: paper, night: night)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(pen.kindName).font(.headline).foregroundStyle(Color.ink)
-                    Text(pen.opacity < 1 ? "\(pen.colorName), \(pen.opacityName)" : pen.colorName).font(.footnote).foregroundStyle(Color.textSecondary)
+                    Text(pen.opacity < 1 ? "\(colourName), \(pen.opacityName)" : colourName).font(.footnote).foregroundStyle(Color.textSecondary)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -49,10 +50,13 @@ struct PenOptions: View {
                 toolbox.changePen(id) { $0.ink = kind.rawValue; $0.width = Double(kind.defaultWidth) }
             }), ink: solid, paper: paper, night: night)
                 .accessibilityIdentifier("editor.tools.pen.kind")
+            // Where ink is written light the blots are as it is written, on what it is written on.
             LazyVGrid(columns: Self.columns, spacing: 0) {
                 ForEach(ToolPreset.palette(for: ink), id: \.self) { color in colourButton(color, chosen: pen.tint == color) }
                 mixButton(pen)
             }
+            .padding(Space.x1)
+            .background { if let ground = InkStyle.ground(onDark: onDark, turned: turned) { RoundedRectangle.plate.fill(ground) } }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("Colour"))
             WidthBar(travel: Binding(get: { pen.widthTravel }, set: { travel in
@@ -103,16 +107,21 @@ struct PenOptions: View {
         .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
     }
 
+    private var light: Bool { onDark || turned }
+
+    /// On Chalkboard the ring is white, where cobalt would sink into the green.
+    private var ring: Color { onDark ? .white : .accentColor }
+
     /// The last blot of the palette is a colour of your own: it opens the strips it is mixed on.
     private func mixButton(_ pen: ToolPreset) -> some View {
         let own = !ToolPreset.palette(for: pen.inkType ?? .pen).contains(pen.tint)
         return Button { mixing = true } label: {
             Circle()
-                .fill(own ? Color(uiColor: ToolPreset.uiColor(pen.tint)) : Color.board)
+                .fill(own ? InkStyle.shown(pen.tint, light: light) : Color.board)
                 .overlay { Circle().strokeBorder(AngularGradient(colors: InkMixer.hues, center: .center), lineWidth: 4) }
                 .frame(width: 28, height: 28)
                 .padding(4)
-                .overlay { if own { Circle().strokeBorder(Color.accentColor, lineWidth: 2) } }
+                .overlay { if own { Circle().strokeBorder(ring, lineWidth: 2) } }
                 .frame(maxWidth: .infinity, minHeight: Self.cell)
                 .contentShape(Rectangle())
         }
@@ -128,16 +137,16 @@ struct PenOptions: View {
     private func colourButton(_ color: UInt32, chosen: Bool) -> some View {
         Button { toolbox.changePen(id) { $0.setTint(color) } } label: {
             Circle()
-                .fill(Color(uiColor: ToolPreset.uiColor(color)))
+                .fill(InkStyle.shown(color, light: light))
                 .overlay { Circle().strokeBorder(Color.ink.opacity(scheme == .dark ? 0.45 : 0.25), lineWidth: 1) }
                 .frame(width: 28, height: 28)
                 .padding(4)
-                .overlay { if chosen { Circle().strokeBorder(Color.accentColor, lineWidth: 2) } }
+                .overlay { if chosen { Circle().strokeBorder(ring, lineWidth: 2) } }
                 .frame(maxWidth: .infinity, minHeight: Self.cell)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(ToolPreset.colorName(color)))
+        .accessibilityLabel(Text(ToolPreset.colorName(color, light: light)))
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }

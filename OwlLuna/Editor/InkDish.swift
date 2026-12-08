@@ -100,14 +100,14 @@ struct InkDish: View {
     }
 
     private func wellButton(_ pen: ToolPreset, at index: Int) -> some View {
-        let inHand = toolbox.choice == .pen(pen.id)
-        return Button { take(.pen(pen.id), named: pen.name) } label: {
+        let inHand = toolbox.choice == .pen(pen.id), name = pen.name(light: InkStyle.inkIsLight(session))
+        return Button { take(.pen(pen.id), named: name) } label: {
             InkWell(preset: pen, inUse: inHand, onDark: session.inkIsLight, turned: session.paperIsNight)
         }
         .buttonStyle(WellButtonStyle())
-        .accessibilityLabel(Text(pen.name))
+        .accessibilityLabel(Text(name))
         .accessibilityAddTraits(inHand ? .isSelected : [])
-        .accessibilityShowsLargeContentViewer { Label(pen.name, systemImage: pen.symbol) }
+        .accessibilityShowsLargeContentViewer { Label(name, systemImage: pen.symbol) }
         .accessibilityIdentifier("editor.dish.\(index + 1)")
     }
 

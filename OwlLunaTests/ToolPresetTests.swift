@@ -51,17 +51,43 @@ final class ToolPresetTests: XCTestCase {
     }
 
     func testColoursAreNamedForVoiceOver() {
-        func name(_ color: UInt32) -> String { ToolPreset(ink: .pen, color: color, width: 3).colorName }
+        func name(_ color: UInt32) -> String { ToolPreset(ink: .pen, color: color, width: 3).colorName() }
         XCTAssertEqual(name(0x1B22_30FF), "Black")
         XCTAssertEqual(name(0xFFFF_FFFF), "White")
         XCTAssertEqual(name(0x8080_80FF), "Grey")
         XCTAssertEqual(name(0xC945_2FFF), "Red")
         XCTAssertEqual(name(0xFFD4_26FF), "Yellow")
         XCTAssertEqual(name(0xE8B0_23FF), "Mustard", "a colour of the palette that shares its hue with another has its own name")
-        XCTAssertEqual(Set((ToolPreset.inks + ToolPreset.tints).map(ToolPreset.colorName)).count, 16, "no two of the palette are called the same")
+        XCTAssertEqual(Set((ToolPreset.inks + ToolPreset.tints).map { ToolPreset.colorName($0) }).count, 16, "no two of the palette are called the same")
         XCTAssertEqual(name(0x2747_B8FF), "Blue")
         XCTAssertEqual(name(0x3D5A_40FF), "Green")
-        XCTAssertEqual(ToolPreset(ink: .marker, color: 0xE8B0_23FF, width: 20).name, "Highlighter, Mustard")
+        XCTAssertEqual(ToolPreset(ink: .marker, color: 0xE8B0_23FF, width: 20).name(), "Highlighter, Mustard")
+    }
+
+    func testColoursAreNamedAsTheyAreWrittenWhereInkIsLight() {
+        func name(_ color: UInt32) -> String { ToolPreset.colorName(color, light: true) }
+        func written(_ color: UInt32) -> CGFloat {
+            var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+            PKInkingTool.convertColor(ToolPreset.uiColor(color), from: .light, to: .dark).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+            return brightness
+        }
+        XCTAssertGreaterThan(written(0x2F8F_4EFF), written(0x7ED9_8BFF), "Chalkboard writes the darker green the lighter of the two")
+        XCTAssertEqual(name(0x2F8F_4EFF), "Light Green")
+        XCTAssertEqual(name(0x7ED9_8BFF), "Green")
+        XCTAssertGreaterThan(written(0x2747_B8FF), written(0x7CC4_FFFF))
+        XCTAssertEqual(name(0x2747_B8FF), "Blue")
+        XCTAssertEqual(name(0x7CC4_FFFF), "Dark Blue")
+        XCTAssertGreaterThan(written(0xD957_8CFF), written(0xFF8F_B8FF))
+        XCTAssertEqual(name(0xD957_8CFF), "Pink")
+        XCTAssertEqual(name(0xFF8F_B8FF), "Dark Pink")
+        XCTAssertEqual(name(0x1B22_30FF), "White")
+        XCTAssertEqual(name(0x7A52_30FF), "Light Brown")
+        XCTAssertEqual(name(0xE8B0_23FF), "Mustard")
+        XCTAssertEqual(name(0x0000_00FF), "White", "a colour of your own is named as it is written too")
+        XCTAssertEqual(name(0xFFFF_FFFF), "Black")
+        XCTAssertEqual(Set((ToolPreset.inks + ToolPreset.tints).map(name)).count, 16, "no two of the palette are called the same there either")
+        XCTAssertEqual(ToolPreset(ink: .marker, color: 0xFF8F_B866, width: 20).name(light: true), "Highlighter, Dark Pink")
+        XCTAssertEqual(ToolPreset(ink: .pen, color: 0x7ED9_8BFF, width: 3).name(), "Pen, Light Green", "on light paper the names are as they were")
     }
 
     func testAPenIsAsFaintAsItIsSetWhateverItsColour() throws {
@@ -73,7 +99,7 @@ final class ToolPresetTests: XCTestCase {
         XCTAssertEqual(pen.tint, 0x2747_B8FF)
         XCTAssertEqual(pen.opacity, 0.6, accuracy: 0.001)
         XCTAssertEqual(pen.opacityName, "60%")
-        XCTAssertEqual(pen.name, "Pen, Blue", "a faint pen is called what it was")
+        XCTAssertEqual(pen.name(), "Pen, Blue", "a faint pen is called what it was")
         var alpha: CGFloat = 0
         try XCTUnwrap(pen.tool).color.getRed(nil, green: nil, blue: nil, alpha: &alpha)
         XCTAssertEqual(alpha, 0.6, accuracy: 0.01, "the canvas writes as faintly")
@@ -81,7 +107,7 @@ final class ToolPresetTests: XCTestCase {
 
         pen.setTint(0xE8B0_23FF)
         XCTAssertEqual(pen.color, 0xE8B0_2399, "another colour is as faint as the last")
-        XCTAssertEqual(pen.colorName, "Mustard")
+        XCTAssertEqual(pen.colorName(), "Mustard")
         pen.opacity = 0
         XCTAssertEqual(pen.opacity, ToolPreset.leastOpacity, accuracy: 0.005, "a pen never writes nothing")
         pen.opacity = 4

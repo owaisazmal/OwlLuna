@@ -12053,6 +12053,50 @@
         }
       }
     },
+    "Dark Blue" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dunkelblau"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azul oscuro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleu foncé"
+          }
+        }
+      }
+    },
+    "Dark Pink" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dunkelrosa"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rosa oscuro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rose foncé"
+          }
+        }
+      }
+    },
     "Dashes" : {
       "localizations" : {
         "de" : {
@@ -17773,6 +17817,28 @@
         }
       }
     },
+    "Insert Page Before" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite davor einfügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insertar página antes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insérer une page avant"
+          }
+        }
+      }
+    },
     "Insert PDF" : {
       "localizations" : {
         "de" : {
@@ -19430,6 +19496,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bleu clair"
+          }
+        }
+      }
+    },
+    "Light Brown" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hellbraun"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marrón claro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marron clair"
           }
         }
       }
@@ -26047,6 +26135,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Page à la fin"
+          }
+        }
+      }
+    },
+    "Page Before Current" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite vor der aktuellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página antes de la actual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page avant l’actuelle"
           }
         }
       }

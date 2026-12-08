@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Add › Page Before Current adds a page in front of the one you are on, with the same ruling, colour and size, and goes to it. In the page navigator, a page's card has Insert Page Before above Insert Page After. Undo takes the page away.
+
+### Fixed
+
+- On Chalkboard, and on light paper that Dark Mode shows dark, pen colours are named as they are written there. Ink is written lighter or darker on those pages, so Green wrote light green, Light Green wrote dark green and Light Blue wrote dark blue under the old names. The names now follow the ink: Light Green, Green, Dark Blue, Dark Pink, White for black and Light Brown for brown. A pen's options show its colours as they are written on that page, on the page's colour, as the lasso's Colour card already did. On light paper nothing changes.
+
 ## [1.0.0-build.9] - 2026-12-03
 
 ### Added

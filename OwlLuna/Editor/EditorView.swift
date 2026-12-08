@@ -1435,6 +1435,7 @@ fileprivate struct EditorContent: View {
 
     private var addMenu: some View {
         OwlLunaMenu {
+            Button { session.addPage(before: session.currentPage) } label: { Label("Page Before Current", systemImage: "arrow.up.doc") }
             Button { session.addPage(after: session.currentPage) } label: { Label("Page After Current", systemImage: "doc.badge.plus") }
             Button { session.addPageAtEnd() } label: { Label("Page at End", systemImage: "arrow.down.doc") }
             Button { paperMode = .add(after: session.currentPage) } label: { Label("Choose Paper…", systemImage: "square.grid.3x3") }

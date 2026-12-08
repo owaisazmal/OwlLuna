@@ -183,9 +183,9 @@ struct ToolTray: View {
     }
 
     private func penButton(_ pen: ToolPreset, at index: Int, of count: Int) -> some View {
-        let inHand = toolbox.choice == .pen(pen.id)
+        let inHand = toolbox.choice == .pen(pen.id), name = pen.name(light: InkStyle.inkIsLight(session))
         // The pen in hand opens; any other is taken up.
-        return Button { if inHand { editing = pen.id } else { take(.pen(pen.id), named: pen.name) } } label: {
+        return Button { if inHand { editing = pen.id } else { take(.pen(pen.id), named: name) } } label: {
             ToolSwatch(preset: pen, inUse: inHand, onDark: session.inkIsLight, turned: session.paperIsNight)
         }
         .buttonStyle(ToolSwatchButtonStyle(turned: vertical))
@@ -194,7 +194,7 @@ struct ToolTray: View {
                 .scrollBounceBehavior(.basedOnSize)
         }
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in change(pen) })
-        .accessibilityLabel(Text(pen.name))
+        .accessibilityLabel(Text(name))
         .accessibilityValue(pen.opacity < 1 ? Text("Width \(pen.width.formatted(.number.precision(.fractionLength(0...1)))), opacity \(pen.opacityName)")
                                             : Text("Width \(pen.width.formatted(.number.precision(.fractionLength(0...1))))"))
         .accessibilityAddTraits(inHand ? .isSelected : [])
@@ -204,7 +204,7 @@ struct ToolTray: View {
             if index < count - 1 { Button(vertical ? "Move Down" : "Move Right") { toolbox.shelf.move(pen.id, by: 1) } }
             if count > 1 { Button("Remove") { remove(pen) } }
         }
-        .accessibilityShowsLargeContentViewer { Label(pen.name, systemImage: pen.symbol) }
+        .accessibilityShowsLargeContentViewer { Label(name, systemImage: pen.symbol) }
         .accessibilityIdentifier("editor.tools.\(index + 1)")
     }
 
@@ -235,7 +235,7 @@ struct ToolTray: View {
     private func remove(_ pen: ToolPreset) {
         if editing == pen.id { editing = nil }
         toolbox.removePen(pen.id)
-        AccessibilityNotification.Announcement(String(localized: "\(pen.name) removed from the tools")).post()
+        AccessibilityNotification.Announcement(String(localized: "\(pen.name(light: InkStyle.inkIsLight(session))) removed from the tools")).post()
     }
 
     // MARK: Eraser, lasso and shortcuts
