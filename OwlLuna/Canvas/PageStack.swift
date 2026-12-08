@@ -1149,7 +1149,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         let y = min(max((viewport.minY / pixel).rounded(.down) * pixel, 0), full.height - height)
         let target = CGRect(x: x, y: y, width: width, height: height)
         let size = CGSize(width: slot.page.size.width * s, height: slot.page.size.height * s)
-        canvas.place(frame: target, content: size, offset: target.origin, scale: s, pinched: isPinching)
+        canvas.place(frame: target, content: size, offset: target.origin, scale: s, pinch: isPinching ? scrollView.zoomScale : nil)
     }
 
     // MARK: PKCanvasViewDelegate

@@ -488,7 +488,10 @@ final class WhiteboardEditorTests: XCTestCase {
         }
         let ink = PKDrawing(strokes: words).bounds.scaled(by: canvas.zoomScale)
         XCTAssertTrue(canvas.frame.contains(ink), "the canvas covers the ink in view")
-        XCTAssertLessThan(canvas.frame.width, 834, "it doesn't grow with the empty board the pinch shows")
+        XCTAssertTrue(ink.insetBy(dx: -520, dy: -520).contains(canvas.frame), "it grows in 512-point steps about the ink, not with the empty board the pinch shows")
+        for side in [canvas.frame.minX, canvas.frame.minY, canvas.frame.width, canvas.frame.height] {
+            XCTAssertEqual(side.truncatingRemainder(dividingBy: 512), 0, "a pinch out moves its edges only in whole steps")
+        }
         XCTAssertEqual(highlights.frame.size, CGSize(width: 1, height: 1), "the highlighter's canvas, with no ink, covers nothing")
         XCTAssertLessThan(tileLayers(in: canvas).count + tileLayers(in: highlights).count, 500, "PencilKit tiles only the ink in view")
         var drawn = false

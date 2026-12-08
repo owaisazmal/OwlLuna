@@ -23,7 +23,7 @@ A pan moves the scroll 3,000 screen points a second, one step every 1/60 s. A pi
 
 - `longest-block-pan`, `longest-block-zoom`: the longest gap between ticks of a 2 ms main-thread timer in each pan, or each pinch and the 3.5 s after it. A gap is time the app could not answer a touch. The bench's own snapshots are left out of the gaps, and it compares them only after the figure is taken.
 - `zoom-end-sync`: how long the end of a pinch holds the main thread.
-- `ink-sharp-after-zoom-in`, `-out`: from the end of a pinch until the ink is drawn at the new scale. Until then PencilKit shows its old tiles magnified. The bench renders the canvas's layers in a 160 pt square in the middle of the screen every frame for 3 s, and once more 0.5 s later. The ink is sharp from the first frame after which every frame matches that last one: fewer changed pixels (brightness off by over 15%) than 5% of the ink pixels. PencilKit's `canvasViewDidFinishRendering` is not called after a zoom, so it can't be used.
+- `ink-sharp-after-zoom-in`, `-out`: from the end of a pinch until the ink is drawn at the new scale. Until then PencilKit shows its old tiles, scaled. The bench renders the canvas's layers in a 160 pt square in the middle of the screen every frame for 3 s, and once more 0.5 s later. The ink is sharp from the first frame after which every frame matches that last one: fewer changed pixels (brightness off by over 15%) than 5% of the ink pixels. PencilKit's `canvasViewDidFinishRendering` is not called after a zoom, so it can't be used.
 
 ## Checks
 
@@ -55,6 +55,8 @@ The first runs found the ink at the far corner blank after a pinch out, and from
 Until 2026-12-05 `longest-block-zoom` was 2 to 3 s for most pinches. That was the bench, not the app: it compared about 115 snapshots on the main thread inside the measured window. Runs before then overstate it.
 
 Pinches made with touches showed a real block, though: a pinch out of about 10× on this board held the main thread for up to half a second near its end. While a pinch goes on, the board's canvas grows with what shows, and PencilKit tiled all of it at the scale the pinch began at, over 11,000 tile layers per canvas, nearly all over empty paper. Since 2026-12-05 a pinched canvas covers only the strokes in view, and the empty highlighter canvas covers nothing. `WhiteboardEditorTests` checks it.
+
+The three-repeat run of 2026-12-06 showed that `ink-sharp-after-zoom-out` was hiding a slow case: every pinch out from 5× to 1× took 0.3 to 0.4 s, with the ink faint and broken until then. Each time the pinched canvas grew, PencilKit was left with more tiles at the old scale, and once the pinch ended it cleared them 32 at a time before drawing any at the new one. Since then a pinch out grows the canvas in steps of 512 points, so it takes about 70 ms. The figure's median sits between zoom-outs of about 30 ms and about 55 ms, so it moves from run to run; look at the range too.
 
 ## Limits
 

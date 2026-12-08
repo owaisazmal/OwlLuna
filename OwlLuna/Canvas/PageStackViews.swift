@@ -131,10 +131,10 @@ final class PageCanvasView: PKCanvasView {
     }
 
     /// Both canvases are the same window onto the page: `frame`, with the page `content` large and scrolled to `offset`.
-    /// While the page is pinched, each covers only the part of that window its strokes reach.
-    func place(frame: CGRect, content: CGSize, offset: CGPoint, scale: CGFloat, pinched: Bool = false) {
+    /// While the page is pinched, by `pinch` so far, each covers only the part of that window its strokes reach.
+    func place(frame: CGRect, content: CGSize, offset: CGPoint, scale: CGFloat, pinch: CGFloat? = nil) {
         for canvas in both {
-            let (frame, offset) = canvas.window(frame, offset: offset, scale: scale, pinched: pinched)
+            let (frame, offset) = canvas.window(frame, content: content, offset: offset, scale: scale, pinch: pinch)
             if canvas.zoomScale != scale || canvas.minimumZoomScale != scale || canvas.maximumZoomScale != scale {
                 // PencilKit tiles what the canvas shows at its old scale until it is laid out, so until then it is shown no more than before.
                 let kept = min(1, scale / canvas.zoomScale)
@@ -158,8 +158,9 @@ final class PageCanvasView: PKCanvasView {
 
     /// A pinch out shows ever more of the page, and PencilKit tiles all of it at the scale the pinch began at, ink or not.
     /// So a pinched canvas covers its strokes in view and no more, and one without any covers a single point.
-    private func window(_ frame: CGRect, offset: CGPoint, scale: CGFloat, pinched: Bool) -> (CGRect, CGPoint) {
-        guard pinched, scale > 0 else {
+    /// Each new size leaves PencilKit more tiles at the old scale, cleared 32 at a time before any are drawn at the new one, so a pinch out grows it in steps.
+    private func window(_ frame: CGRect, content: CGSize, offset: CGPoint, scale: CGFloat, pinch: CGFloat?) -> (CGRect, CGPoint) {
+        guard let pinch, scale > 0 else {
             pinchedInk = nil
             return (frame, offset)
         }
@@ -167,8 +168,15 @@ final class PageCanvasView: PKCanvasView {
         let shown = CGRect(x: offset.x / scale, y: offset.y / scale, width: frame.width / scale, height: frame.height / scale)
         let ink = (pinchedInk ?? []).reduce(CGRect.null) { $1.intersects(shown) ? $0.union($1) : $0 }.insetBy(dx: -2, dy: -2).intersection(shown)
         guard !ink.isNull, !ink.isEmpty else { return (CGRect(origin: frame.origin, size: CGSize(width: 1, height: 1)), offset) }
-        let x = ((ink.minX - shown.minX) * scale).rounded(.down), y = ((ink.minY - shown.minY) * scale).rounded(.down)
-        let size = CGSize(width: min((ink.width * scale).rounded(.up) + 1, frame.width - x), height: min((ink.height * scale).rounded(.up) + 1, frame.height - y))
+        var x = ((ink.minX - shown.minX) * scale).rounded(.down), y = ((ink.minY - shown.minY) * scale).rounded(.down)
+        var size = CGSize(width: min((ink.width * scale).rounded(.up) + 1, frame.width - x), height: min((ink.height * scale).rounded(.up) + 1, frame.height - y))
+        if pinch < 1 {
+            let step: CGFloat = 512
+            let left = ((offset.x + x) / step).rounded(.down) * step, top = ((offset.y + y) / step).rounded(.down) * step
+            let right = min(((offset.x + x + size.width) / step).rounded(.up) * step, content.width)
+            let bottom = min(((offset.y + y + size.height) / step).rounded(.up) * step, content.height)
+            (x, y, size) = (left - offset.x, top - offset.y, CGSize(width: right - left, height: bottom - top))
+        }
         return (CGRect(origin: CGPoint(x: frame.minX + x, y: frame.minY + y), size: size), CGPoint(x: offset.x + x, y: offset.y + y))
     }
 

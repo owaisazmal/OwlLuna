@@ -1,0 +1,303 @@
+{
+  "schema": 1,
+  "id": "2026-12-06-automated-2",
+  "date": "2026-12-06",
+  "kind": "automated",
+  "app": {
+    "version": "1.0",
+    "build": "9",
+    "commit": "b69660b",
+    "dirty": true,
+    "configuration": "Debug"
+  },
+  "device": {
+    "model": "iPad Pro 11-inch (M5)",
+    "os": "iPadOS 27.2"
+  },
+  "host": {
+    "model": "MacBook Pro (M1 Pro)",
+    "os": "macOS 27.0.1",
+    "xcode": "27.2",
+    "loadAverage": 3.3,
+    "loadAverageStart": 2.7,
+    "loadAverageEnd": 3.3
+  },
+  "suiteRuns": 3,
+  "notes": [],
+  "areas": [
+    {
+      "id": "pencil-latency",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "start-writing",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "battery",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "handwriting-search",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "memory-canvas",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "whiteboard",
+      "status": "measured",
+      "results": [
+        {
+          "area": "whiteboard",
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "id": "longest-block-pan",
+          "kind": "timing",
+          "name": "Longest main-thread block in each pan",
+          "unit": "ms",
+          "n": 27,
+          "samples": [4.096, 3.339, 3.447, 3.995, 3.424, 4.632, 4.247, 3.138, 3.532, 4.409, 3.253, 3.746, 3.68, 3.889, 3.511, 4.196, 3.19, 2.921, 3.931, 3.302, 3.877, 4.097, 3.875, 4.895, 3.955, 3.223, 4.041],
+          "median": 3.875,
+          "min": 2.921,
+          "max": 4.895,
+          "p95": 4.632
+        },
+        {
+          "area": "whiteboard",
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "id": "longest-block-zoom",
+          "kind": "timing",
+          "name": "Longest main-thread block in each pinch, its end included",
+          "unit": "ms",
+          "n": 69,
+          "samples": [5.549, 9.228, 5.418, 8.925, 4.935, 7.369, 4.977, 7.269, 4.738, 6.243, 14.82, 5.191, 5.592, 4.7, 4.81, 11.949, 5.194, 5.421, 5.201, 9.386, 15.124, 5.357, 7.061, 5.109, 5.636, 5.175, 6.374, 5.348, 6.456, 5.461, 6.589, 4.518, 6.798, 13.654, 5.349, 6.504, 4.762, 9.021, 13.238, 5.517, 6.436, 4.72, 9.207, 14.635, 5.536, 5.582, 4.467, 7.007, 5.153, 6.694, 5.323, 6.261, 5.294, 6.545, 4.776, 4.244, 11.803, 4.048, 5.707, 4.609, 9.674, 13.403, 5.255, 6.747, 5.141, 9.77, 21.626, 4.148, 4.954],
+          "median": 5.582,
+          "min": 4.048,
+          "max": 21.626,
+          "p95": 14.635
+        },
+        {
+          "area": "whiteboard",
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "id": "zoom-end-sync",
+          "kind": "timing",
+          "name": "Time the end of a pinch holds the main thread while the board is laid out at the new scale",
+          "unit": "ms",
+          "n": 69,
+          "samples": [2.497, 3.397, 2.308, 3.874, 2.101, 3.599, 2.267, 3.593, 2.413, 2.068, 3.551, 2.573, 2.651, 2.866, 2.098, 3.888, 2.757, 2.944, 2.585, 2.103, 4.038, 2.458, 2.735, 2.167, 3.378, 2.3, 3.483, 2.39, 3.976, 2.396, 3.865, 2.692, 2.108, 3.898, 2.557, 2.662, 2.638, 2.126, 4.018, 2.713, 2.675, 2.739, 2.167, 3.889, 2.598, 2.633, 2.415, 3.288, 2.319, 3.986, 2.353, 3.741, 2.364, 3.962, 2.819, 2.06, 3.868, 2.703, 2.827, 2.723, 2.049, 3.989, 2.409, 2.606, 2.522, 2.102, 3.914, 2.619, 2.252],
+          "median": 2.651,
+          "min": 2.049,
+          "max": 4.038,
+          "p95": 3.986
+        },
+        {
+          "area": "whiteboard",
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "id": "ink-sharp-after-zoom-in",
+          "kind": "timing",
+          "name": "From the end of a pinch in until the board's canvas has drawn what it shows at the new scale",
+          "unit": "ms",
+          "n": 30,
+          "samples": [26.501, 24.833, 25.539, 25.602, 23.539, 33.237, 23.353, 55.831, 23.139, 57.289, 24.296, 24.512, 25.008, 25.301, 23.909, 57.805, 23.825, 56.615, 23.012, 56.306, 25.246, 25.022, 24.005, 24.17, 23.522, 55.446, 24.167, 56.023, 24.176, 54.072],
+          "median": 25.015,
+          "min": 23.012,
+          "max": 57.805,
+          "p95": 57.289
+        },
+        {
+          "area": "whiteboard",
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "id": "ink-sharp-after-zoom-out",
+          "kind": "timing",
+          "name": "From the end of a pinch out until the board's canvas has drawn what it shows at the new scale",
+          "unit": "ms",
+          "n": 39,
+          "samples": [53.647, 57.409, 55.894, 54.816, 31.044, 66.283, 29.969, 33.686, 66.84, 30.377, 32.8, 67.425, 30.036, 54.539, 55.152, 59.148, 58.43, 32.513, 67.634, 30.724, 31.183, 70.41, 30.618, 31.632, 70.768, 28.309, 55.658, 58.376, 58.734, 34.99, 31.002, 67.177, 30.058, 34.097, 69.423, 29.892, 34.221, 65.806, 29.804],
+          "median": 53.647,
+          "min": 28.309,
+          "max": 70.768,
+          "p95": 70.41
+        },
+        {
+          "area": "whiteboard",
+          "attempts": 69,
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "failures": [],
+          "id": "ink-sharp-timed",
+          "kind": "check",
+          "name": "The ink in the middle of the screen settled within 3 s of each pinch ending, so it could be timed",
+          "successes": 69
+        },
+        {
+          "area": "whiteboard",
+          "attempts": 78,
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "failures": [],
+          "id": "ink-drawn-at-stops",
+          "kind": "check",
+          "name": "After each pinch, and back at the start, the canvas shows at least 90% of the ink PencilKit draws for that part of the board",
+          "successes": 78
+        },
+        {
+          "area": "whiteboard",
+          "attempts": 9,
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "failures": [],
+          "id": "returned-to-start",
+          "kind": "check",
+          "name": "The board comes back to the starting point at 1x",
+          "successes": 9
+        },
+        {
+          "area": "whiteboard",
+          "attempts": 9,
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "failures": [],
+          "id": "ink-in-place",
+          "kind": "check",
+          "name": "Every stroke is still there with the same points, in the document and on the canvas",
+          "successes": 9
+        },
+        {
+          "area": "whiteboard",
+          "attempts": 9,
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "failures": [],
+          "id": "pictures-in-place",
+          "kind": "check",
+          "name": "Every picture is shown, drawn, and at its saved centre and size",
+          "successes": 9
+        },
+        {
+          "area": "whiteboard",
+          "attempts": 9,
+          "conditions": {
+            "board": "40,000 pt square whiteboard, dotted",
+            "driving": "contentOffset and zoomScale set every 1/60 s; pan 3000 pt/s on screen; pinch 0.6 s",
+            "objects": "1800 strokes in 6 groups of 300, 4 pictures (1600x1200 JPEG shown 480x360 pt)",
+            "rounds": "3",
+            "route": "pan 6,000 pt at 1x, out to 0.15x, pan 17,000 pt, in to 5x, out to 1x and 0.15x, pan back 17,000 pt, in to 1x",
+            "window": "834x1194 pt",
+            "zoom levels": "first 1x to 2.5x and back four times at the start; then 1x, 0.15x, 5x, 1x, 0.15x, 1x each round"
+          },
+          "failures": [],
+          "id": "screen-matches-start",
+          "kind": "check",
+          "name": "The screen at the start point looks as it did before the round (under 0.5% of pixels differ)",
+          "successes": 9
+        }
+      ]
+    },
+    {
+      "id": "pdf",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "persistence",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "icloud-sync",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "backup-restore",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "write-together",
+      "status": "pending",
+      "reason": "Pending. Write Together isn't built yet, so it will be measured once it is."
+    }
+  ]
+}

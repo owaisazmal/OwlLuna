@@ -124,7 +124,7 @@ function withUnit(x: number | null | undefined, unit: string | undefined, whole:
 const isWhole = (r: BenchResult) => Boolean(r.samples?.length) && r.samples!.every((v) => Number.isInteger(v))
 
 export function figure(r: BenchResult): string {
-  if (r.kind === 'check') return `${r.successes} of ${r.attempts}`
+  if (r.kind === 'check') return `${number(r.successes, true)} of ${number(r.attempts, true)}`
   return withUnit(r.median, r.unit, isWhole(r))
 }
 
