@@ -258,6 +258,12 @@ final class PageSelectionTests: XCTestCase {
         return counts
     }
 
+    /// Lets the main actor run what is queued on it now, and no later work. Task.yield() comes back through the
+    /// global pool, so on a busy machine an ink load started meanwhile can finish first.
+    private func turnOfTheMainQueue() async {
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+    }
+
     func testMovePagesIsOneUndoStepAndInkBookmarksTagsAndLinksFollowTheirPages() async throws {
         let document = try await makeDocument()
         let original = order(document)
@@ -446,7 +452,7 @@ final class PageSelectionTests: XCTestCase {
         XCTAssertNil(document.loadedInk(original[1]), "the ink is still on disk")
 
         let first = Task { await document.duplicatePages([original[1], original[3], original[4]]) }
-        await Task.yield()
+        await turnOfTheMainQueue()
         document.removePages([original[3]])
         let position = await first.value
         XCTAssertEqual(position, 4, "after the last chosen page that is still there")
@@ -457,8 +463,9 @@ final class PageSelectionTests: XCTestCase {
         let counts = await strokeCounts(copies, in: document)
         XCTAssertEqual(counts, [4, 4], "copies of the two pages that stayed")
 
+        XCTAssertNil(document.loadedInk(original[2]))
         let second = Task { await document.duplicatePages([original[1], original[2]]) }
-        await Task.yield()
+        await turnOfTheMainQueue()
         document.removePages([original[1], original[2]])
         let gone = await second.value
         XCTAssertNil(gone, "with every chosen page deleted there is nothing to copy")
@@ -472,7 +479,7 @@ final class PageSelectionTests: XCTestCase {
         let original = order(document)
 
         let task = Task { await document.duplicatePages([original[0], original[2]]) }
-        await Task.yield()
+        await turnOfTheMainQueue()
         document.setTags([original[2]: ["late"]])
         document.setPaper(template: .dotted, color: .yellow, forPage: original[0])
         let position = await task.value
