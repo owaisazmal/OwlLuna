@@ -3,13 +3,14 @@ import VisionKit
 
 /// Paper scanned with the camera, straightened and cropped by the system's scanner, becomes pages.
 enum DocumentScan {
+    /// Asked once: each ask goes to the system, and the library's and editor's menus ask every time they're drawn.
     @MainActor
-    static var isAvailable: Bool {
+    static let isAvailable: Bool = {
         #if DEBUG
         if LaunchOptions.arguments.contains("-fakeScan") { return true }
         #endif
         return VNDocumentCameraViewController.isSupported
-    }
+    }()
 
     /// A scan as a page's picture: at most 2,400 px on the long side, as JPEG.
     static func picture(_ image: UIImage) throws -> (data: Data, size: CGSize) {

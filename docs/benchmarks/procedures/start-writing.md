@@ -76,8 +76,8 @@ TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.
 ## Limits
 
 - About 3 s of a cold launch passes before the app's code runs, most of it dyld loading the Debug build's libraries. Compare `cold-app-ready` between builds, and time an App Store build with Instruments' App Launch template.
-- In the app's own time the main thread is almost never idle: SwiftUI builds the first screens, and each startup step that waits on a file read or another task only goes on when the main thread has a turn. A step shows when the user would see it done, not how much work it does, so `library-scan` is mostly waiting for that first build, not scanning.
-- Since 2026-12-08 the library is built while the notebook reopens, so `reopen` and `document-open` take about 0.2 s more each while `library-scan`, `library-load` and `page-ink` take less. Compare `cold-app-ready` across that date, not the steps.
+- In the app's own time the main thread is almost never idle: SwiftUI builds the first screens, and each startup step that waits on a file read or another task only goes on when the main thread has a turn. A step shows when the user would see it done, not how much work it does.
+- On 2026-12-08 the library was built while the notebook reopened, so `reopen` and `document-open` took about 0.2 s more each while `library-scan`, `library-load` and `page-ink` took less. Since 2026-12-09 a launch that reopens a notebook builds the library only once the notebook closes, so every step takes less. Compare `cold-app-ready` across those dates, not the steps.
 - A cold launch here is not one after a restart: the app's code and the system's caches stay in memory. Restart the iPad first for a true first launch.
 - The time before the process starts, while the Home Screen opens the app, is not counted.
 - The stroke is a finger's; the Pencil's own latency is the Apple Pencil benchmark.

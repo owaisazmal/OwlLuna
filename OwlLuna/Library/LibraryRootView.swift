@@ -52,6 +52,15 @@ struct LibraryRootView: View {
     @State private var turning = false
     @State private var showingShelves = false
     @State private var shelfRequests = ShelfRequests()
+    /// A window reopening its notebook builds the library behind it only once something needs it, so the page isn't held up.
+    @State private var libraryWaits = LibraryRootView.launchReopens
+
+    /// At launch, whether some window is about to reopen a notebook. Each window's library waits until it knows whether it's that one.
+    private static var launchReopens: Bool {
+        AppModel.shared.phase == .starting && UIApplication.shared.connectedScenes.contains {
+            $0.session.role == .windowApplication && WindowMemory.reopens(in: $0.session.persistentIdentifier)
+        }
+    }
 
     /// With Reduce Motion the editor cross-fades in over the library instead of zooming out of the cover.
     private var usesZoom: Bool { !reduceMotion }
@@ -138,7 +147,9 @@ struct LibraryRootView: View {
 
     var body: some View {
         ZStack {
-            AnyView(library)
+            Group {
+                if libraryWaits { Color.clear } else { AnyView(library) }
+            }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rootWidth = $0 }
             .tint(Color.accentColor)
             .environment(changes)
@@ -227,16 +238,22 @@ struct LibraryRootView: View {
             if $1 == nil {
                 window.beside = nil
                 window.active = nil
+                libraryWaits = false
             }
             rememberWindow()
         }
+        .onChange(of: window.isLeaving) { if $1 { libraryWaits = false } }
+        .onChange(of: shelfRequests.incomingPDFs.isEmpty) { if !$1 { libraryWaits = false } }
         .onChange(of: window.selected) { rememberWindow() }
         .onChange(of: window.tabs.map(\.id)) { rememberWindow() }
         .onChange(of: window.beside?.id) {
             restoredBeside = open == nil ? "" : $1?.uuidString ?? ""
             rememberWindow()
         }
-        .onChange(of: sceneID) { Task { await restoreOpenNotebook() } }
+        .onChange(of: sceneID) {
+            if let sceneID, !WindowMemory.reopens(in: sceneID, fallback: restoredNotebook) { libraryWaits = false }
+            Task { await restoreOpenNotebook() }
+        }
         .onAppear {
             window.openNotebook = { id, page in Task { await perform(.open(id, page: page)) } }
             incoming.toShelf = { shelfRequests.incomingPDFs += $0 }
@@ -407,6 +424,7 @@ struct LibraryRootView: View {
         guard app.phase == .ready, open == nil, !triedRestore, let sceneID else { return }
         if WindowMemory.reopens(in: sceneID, fallback: restoredNotebook), curtain?.holds() == true { return }
         triedRestore = true
+        defer { if open == nil { libraryWaits = false } }
         BenchProbes.phase("reopenBegins")
         WindowMemory.keep(only: Set(UIApplication.shared.openSessions.map(\.persistentIdentifier)))
         if WindowMemory.restoreCrashed(in: sceneID) {
@@ -415,7 +433,13 @@ struct LibraryRootView: View {
         }
         let remembered = WindowMemory.remembered(in: sceneID) ?? (UUID(uuidString: restoredNotebook), UUID(uuidString: restoredBeside), [])
         // A newer version from another device is brought in first, for a few seconds at most, so the window doesn't start from an older copy.
+        // The library shows meanwhile if that takes a while.
+        let showLibrary = Task {
+            try await Task.sleep(for: .milliseconds(300))
+            libraryWaits = false
+        }
         await app.sync.pullNewer([remembered.notebook, remembered.beside].compactMap { $0 }, within: SyncCenter.reopenLimit)
+        showLibrary.cancel()
         guard open == nil else { return }
         window.restore(remembered.tabs.filter { store.record($0).map { !$0.isTrashed } ?? false }.map { OpenNotebook(id: $0) })
         guard let id = remembered.notebook, let record = store.record(id), !record.isTrashed else { return rememberWindow() }
@@ -423,7 +447,11 @@ struct LibraryRootView: View {
         guard !window.isOpenElsewhere(id), app.pendingAction == nil, heldAction == nil else { return }
         let beside = remembered.beside.flatMap(store.record)
         WindowMemory.setRestoring(true, in: sceneID)
-        openNotebook(id)
+        // With no library built there is no cover to zoom out of: the notebook is simply there.
+        var reopening = Transaction()
+        reopening.disablesAnimations = libraryWaits
+        withTransaction(reopening) { openNotebook(id) }
+        if open == nil { libraryWaits = false }
         if let beside, beside.id != id, !beside.isTrashed, open?.id == id, !window.isOpenElsewhere(beside.id) { window.beside = OpenNotebook(id: beside.id) }
         try? await Task.sleep(for: .seconds(3))
         WindowMemory.setRestoring(false, in: sceneID)
