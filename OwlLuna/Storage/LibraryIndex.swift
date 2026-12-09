@@ -197,6 +197,11 @@ enum LibraryIndex {
         }
     }
 
+    private struct Known: Sendable {
+        var manifestDate: Date?
+        var lacksPDFThumbnail: Bool
+    }
+
     struct Scanned: Sendable {
         var load: ManifestLoad
         /// Nil when it is the text the index already has.
@@ -209,21 +214,26 @@ enum LibraryIndex {
     /// its record was read from, or it is one of `rescanning`; reads every one when `full` is set. Returns those it read.
     @discardableResult
     static func refresh(root: StorageRoot, context: ModelContext, full: Bool = false, rescanning: Set<UUID> = []) async -> Set<UUID> {
-        let stamps = await Task.detached(priority: .userInitiated) { manifestStamps(root: root) }.value
-        BenchProbes.phase("indexStamps")
         let records = (try? context.fetch(FetchDescriptor<NotebookRecord>())) ?? []
         BenchProbes.phase("indexFetched")
         var byID = Dictionary(records.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let stale = stamps.filter { id, stamp in
-            let record = byID[id]
-            return full || rescanning.contains(id) || record?.manifestDate != stamp
-                || (record?.firstPageIsPDF == true && record?.firstPageThumbKey?.hasPrefix(NotebookPage.pdfThumbnailPrefix) != true)
-        }.map(\.key)
+        let known = byID.mapValues { record in
+            Known(manifestDate: record.manifestDate,
+                  lacksPDFThumbnail: record.firstPageIsPDF && record.firstPageThumbKey?.hasPrefix(NotebookPage.pdfThumbnailPrefix) != true)
+        }
         let container = context.container
-        let scanned = await Task.detached(priority: .userInitiated) { await scan(root: root, ids: stale, comparingWith: container) }.value
+        // The stamps, the notebooks that changed and the folders are read in one trip off the main thread.
+        let (stamps, scanned, folderFile) = await Task.detached(priority: .userInitiated) {
+            let stamps = manifestStamps(root: root)
+            let stale = stamps.filter { id, stamp in
+                full || rescanning.contains(id) || known[id]?.manifestDate != stamp || known[id]?.lacksPDFThumbnail == true
+            }.map(\.key)
+            let scanned = await scan(root: root, ids: stale, comparingWith: container)
+            return (stamps, scanned, Result { try FolderFile.load(root) ?? FolderFile() })
+        }.value
+        BenchProbes.phase("indexStamps")
         BenchProbes.phase("indexScanned")
 
-        let folderFile = await Task.detached(priority: .userInitiated) { Result { try FolderFile.load(root) ?? FolderFile() } }.value
         var folders = Dictionary(((try? context.fetch(FetchDescriptor<FolderRecord>())) ?? []).map { ($0.id, $0) },
                                  uniquingKeysWith: { first, _ in first })
         var arrived: Set<UUID> = []

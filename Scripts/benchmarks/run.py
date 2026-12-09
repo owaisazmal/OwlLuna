@@ -160,6 +160,7 @@ def main():
     p.add_argument("--log-dir", help="where the full logs go (default build/benchmarks/<id>)")
     p.add_argument("--logs", nargs="+", help="read these logs instead of running xcodebuild")
     p.add_argument("--force", action="store_true", help="overwrite the run named by --id")
+    p.add_argument("--out", help="write results.json and the logs to this folder instead, to try a change")
     args = p.parse_args()
 
     only = [a for chunk in args.only for a in chunk.split(",") if a]
@@ -178,13 +179,13 @@ def main():
     date = datetime.date.today().isoformat()
     run_id = args.id or common.next_run_id(date, "automated")
     existing = common.RUNS_DIR / run_id / "results.json"
-    if existing.exists() and not args.force:
+    if existing.exists() and not args.force and not args.out:
         sys.exit(f"{existing.relative_to(common.ROOT)} already exists; use --force to overwrite")
 
     classes = find_classes(only)
     if not classes and not args.logs:
         sys.exit("No bench classes found" + (f" for {', '.join(only)}" if only else ""))
-    log_dir = Path(args.log_dir) if args.log_dir else common.ROOT / "build" / "benchmarks" / run_id
+    log_dir = Path(args.log_dir or args.out or common.ROOT / "build" / "benchmarks" / run_id)
     log_dir.mkdir(parents=True, exist_ok=True)
 
     load_start = os.getloadavg()[0]
@@ -227,9 +228,13 @@ def main():
     data["suiteRuns"] = len(logs)
     data["notes"] = notes
     data["areas"] = common.area_entries(results, areas)
-    path = common.write_run(data, args.force)
+    if args.out:
+        path = Path(args.out) / "results.json"
+        path.write_text(common.dumps(data))
+    else:
+        path = common.write_run(data, args.force)
     print(common.summary(data))
-    print(f"Wrote {path.relative_to(common.ROOT)}; full logs in {log_dir}")
+    print(f"Wrote {path}; full logs in {log_dir}")
 
 
 if __name__ == "__main__":

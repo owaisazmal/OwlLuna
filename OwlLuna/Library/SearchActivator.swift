@@ -6,6 +6,7 @@ struct SearchActivator: UIViewRepresentable {
     let isCovered: Bool
     let onFind: () -> Void
     @Environment(\.undoManager) private var undoManager
+    @Environment(AppModel.self) private var app: AppModel?
 
     func makeUIView(context: Context) -> ActivatorView { ActivatorView() }
 
@@ -13,10 +14,20 @@ struct SearchActivator: UIViewRepresentable {
     func updateUIView(_ view: ActivatorView, context: Context) {
         view.onFind = onFind
         view.libraryUndoManager = undoManager
+        let starting = app?.phase == .starting
+        let isCovered = isCovered || starting
+        let justStarted = !starting && view.heldForLaunch
+        view.heldForLaunch = starting
         if isCovered != view.wasCovered {
             view.wasCovered = isCovered
             view.isCovered = isCovered
-            DispatchQueue.main.async { if isCovered { view.resignFirstResponder() } else { view.reclaimFirstResponder() } }
+            if !isCovered && justStarted {
+                // Taking first responder brings up the text input system: a launch leaves it until the library has been on show
+                // a moment, by when a notebook being reopened covers it.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { view.reclaimFirstResponder() }
+            } else {
+                DispatchQueue.main.async { if isCovered { view.resignFirstResponder() } else { view.reclaimFirstResponder() } }
+            }
         }
         guard isSearching != view.wasSearching else { return }
         view.wasSearching = isSearching
@@ -28,6 +39,7 @@ struct SearchActivator: UIViewRepresentable {
         var wasSearching = false
         var wasCovered = false
         var isCovered = false
+        var heldForLaunch = false
         weak var libraryUndoManager: UndoManager?
 
         override var canBecomeFirstResponder: Bool { !isCovered }

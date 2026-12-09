@@ -11,6 +11,7 @@ struct OpenBookSpread: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @PaperNight private var night
     @AppStorage(SettingsKey.evenHighlights) private var evenHighlights = false
@@ -151,7 +152,7 @@ struct OpenBookSpread: View {
     }
 
     private func ribbon(height: CGFloat) -> some View {
-        Text(pageNumber, format: .number)
+        Text(pageNumber.formatted(.number.locale(locale)))
             .font(.caption.weight(.bold).monospacedDigit())
             .foregroundStyle(record.cloth.onCloth)
             .lineLimit(1)

@@ -14,6 +14,7 @@ struct EditorView: View {
     var shown: (EditorSession) -> Void = { _ in }
     let close: () -> Void
     @State private var slot = SessionSlot()
+    @Environment(\.editorPaneWidth) private var width
 
     init(document: NotebookDocument, initialPageID: UUID? = nil, initialPlace: EditorPlace? = nil, isCovered: Bool = false,
          shown: @escaping (EditorSession) -> Void = { _ in }, close: @escaping () -> Void) {
@@ -27,8 +28,28 @@ struct EditorView: View {
 
     var body: some View {
         let session = slot.session { EditorSession(document: document, initialPageID: initialPageID, initialPlace: initialPlace) }
-        EditorContent(session: session, isCovered: isCovered, close: close)
+        EditorContent(session: session, isCovered: isCovered, width: width, close: close)
             .onAppear { shown(session) }
+    }
+}
+
+/// What the bar's buttons measure. Only the title reads it, in a view of its own, so a new measure redraws the title alone.
+@MainActor
+@Observable
+private final class BarWidths {
+    var undo: CGFloat = 96
+    var buttons: CGFloat = 232
+    var leaveBoard: CGFloat = 150
+}
+
+/// Holds the title to the room the bar's buttons leave it.
+private struct TitleRoom<Title: View>: View {
+    let bar: BarWidths
+    let room: (BarWidths) -> CGFloat
+    @ViewBuilder let title: Title
+
+    var body: some View {
+        title.frame(maxWidth: room(bar)).fixedSize(horizontal: true, vertical: false)
     }
 }
 
@@ -92,6 +113,7 @@ fileprivate struct EditorContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
     @Environment(\.verticalBar) private var verticalBar
     @State private var paneWidth: CGFloat = 1024
     @State private var topBand: TopBand?
@@ -140,9 +162,15 @@ fileprivate struct EditorContent: View {
     @FocusState private var findFocused: Bool
     @ScaledMetric(relativeTo: .body) private var findWidth: CGFloat = 260
     @ScaledMetric(relativeTo: .body) private var compactFindWidth: CGFloat = 190
-    @State private var undoGroupWidth: CGFloat = 96
-    @State private var buttonGroupWidth: CGFloat = 232
-    @State private var leaveBoardWidth: CGFloat = 150
+    @State private var bar = BarWidths()
+
+    init(session: EditorSession, isCovered: Bool, width: CGFloat?, close: @escaping () -> Void) {
+        self.session = session
+        self.isCovered = isCovered
+        self.close = close
+        // At the pane's width from the start, the bar is built once instead of narrow first.
+        if let width { _paneWidth = State(initialValue: width) }
+    }
 
     private struct NotesTarget: Identifiable {
         let id: UUID
@@ -213,7 +241,8 @@ fileprivate struct EditorContent: View {
                 Color.desk.ignoresSafeArea()
                 TopBandReader { topBand = $0 }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { paneWidth = $0 }
+            // The first layout comes with no width yet; taken for a pane, it would build the narrow bar and then the wide one.
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if $0 > 0 { paneWidth = $0 } }
             .systemBar(rail: session.mode == .writing ? railBar : nil, band: session.mode == .writing ? bandBar : nil) {
                 AnyView(stripBar(.vertical))
             } row: {
@@ -644,7 +673,7 @@ fileprivate struct EditorContent: View {
                 leaveBoardButton
                     .buttonStyle(.owlLuna(.secondary, inBar: true))
                     .labelStyle(.titleAndIcon)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { leaveBoardWidth = $0 }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bar.leaveBoard = $0 }
             }
             .boardBackground()
         }
@@ -657,7 +686,7 @@ fileprivate struct EditorContent: View {
                     if session.recorder.isRecording { recordButton }
                     AnyView(moreMenu)
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { buttonGroupWidth = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bar.buttons = $0 }
             }
             .boardBackground()
         } else {
@@ -669,7 +698,7 @@ fileprivate struct EditorContent: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 BarGroup { undoButtons }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { undoGroupWidth = $0 }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bar.undo = $0 }
             }
             .boardBackground()
             ToolbarItem(placement: .topBarTrailing) {
@@ -682,7 +711,7 @@ fileprivate struct EditorContent: View {
                     AnyView(exportMenu)
                     AnyView(moreMenu)
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { buttonGroupWidth = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bar.buttons = $0 }
             }
             .boardBackground()
         }
@@ -770,11 +799,16 @@ fileprivate struct EditorContent: View {
         .padding(.top, Space.x2)
     }
 
-    /// The bar lets a long title run under the buttons, so the title is given what they leave.
-    private var titleRoom: CGFloat {
-        if inStrip { return max(paneWidth - (showsPagesColumn ? PagesColumn.width : 0) - 150, 44) }
-        let buttons = isNarrow ? buttonGroupWidth : undoGroupWidth + buttonGroupWidth + Space.x4 + (showsBoardMenu ? 52 + Space.x4 : 0)
-        return max(paneWidth - buttons - 90 - (showsLeaveBoard ? leaveBoardWidth + Space.x2 : 0), 44)
+    /// The bar lets a long title run under the buttons, so the title is given what they leave. Only the title reads
+    /// the buttons' widths, so measuring them doesn't redraw the editor.
+    private var titleRoom: (BarWidths) -> CGFloat {
+        let paneWidth = paneWidth, inStrip = inStrip, column = showsPagesColumn ? PagesColumn.width : 0
+        let isNarrow = isNarrow, boardMenu = showsBoardMenu, leaveBoard = showsLeaveBoard
+        return { bar in
+            if inStrip { return max(paneWidth - column - 150, 44) }
+            let buttons = isNarrow ? bar.buttons : bar.undo + bar.buttons + Space.x4 + (boardMenu ? 52 + Space.x4 : 0)
+            return max(paneWidth - buttons - 90 - (leaveBoard ? bar.leaveBoard + Space.x2 : 0), 44)
+        }
     }
 
     private var toolsButton: some View {
@@ -810,13 +844,13 @@ fileprivate struct EditorContent: View {
                 }
             }
         } label: {
-            HStack(spacing: Space.x2) {
-                SpineChip(cloth: cloth)
-                Text(document.title).font(.headline).foregroundStyle(Color.ink).lineLimit(1)
-                Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
+            TitleRoom(bar: bar, room: titleRoom) {
+                HStack(spacing: Space.x2) {
+                    SpineChip(cloth: cloth)
+                    Text(document.title).font(.headline).foregroundStyle(Color.ink).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
+                }
             }
-            .frame(maxWidth: titleRoom)
-            .fixedSize(horizontal: true, vertical: false)
         }
         .accessibilityLabel(Text("\(document.title), notebook options"))
         .accessibilityIdentifier("editor.title")
@@ -948,7 +982,8 @@ fileprivate struct EditorContent: View {
         let page = min(session.currentPage + 1, document.pages.count), count = document.pages.count
         return Button { showingPages = true } label: {
             VStack(spacing: 0) {
-                Text(page, format: .number)
+                // Formatted here: a Text given a format style resolves it through an attributed string, slow on the first open.
+                Text(page.formatted(.number.locale(locale)))
                     .font(.subheadline.weight(.bold).monospacedDigit())
                     .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(page)))
                 Text("of \(count)")
@@ -1795,3 +1830,20 @@ private extension View {
     }
 }
 
+extension EditorView {
+    /// The editor's view types. The first notebook opened in a launch waits while the Swift runtime makes them, so
+    /// `EditorWarmUp` has them made beforehand, off the main thread.
+    nonisolated static var viewTypes: [Any.Type] {
+        EditorContent.viewTypes + [Body.self, EditorScreen.Body.self, EditorPanes.Body.self, ToolTray.Body.self, InkCard.Body.self]
+    }
+}
+
+extension EditorContent {
+    nonisolated static var viewTypes: [Any.Type] {
+        [Body.self, of { $0.layout }, of { $0.sidePanels }, of { $0.stripBar(.vertical) }, of { $0.runningHead }, of { $0.inkBar },
+         of { $0.cropBar }, of { $0.titleMenu }, of { $0.addMenu }, of { $0.moreMenu }, of { $0.exportMenu }, of { $0.boardMenu }]
+    }
+
+    /// The type a view of the editor's is, without making the view.
+    nonisolated private static func of<T>(_: @MainActor (EditorContent) -> T) -> Any.Type { T.self }
+}

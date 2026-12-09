@@ -20,6 +20,8 @@ final class DocumentRegistry {
     private var changing: [UUID: Int] = [:]
     /// How many of those are being written right now. Opening the notebook waits for them.
     private var writing: [UUID: Int] = [:]
+    /// Closed notebooks whose old files are being cleared out. Opening one, a sync taking it and a library write to it wait until that's done.
+    private var tidying: [UUID: Int] = [:]
     /// Why a recording stopped as its notebook was put away with nobody looking, told when the notebook next opens.
     private var recordingStops: [UUID: String] = [:]
     /// Where Keep Both put the other version, told to the editor that opens the newer one.
@@ -37,7 +39,7 @@ final class DocumentRegistry {
     /// A sync asks before it touches a notebook's files. False while the notebook is open, opening or still saving,
     /// or while the library has a change to its manifest waiting to be written.
     func take(_ id: UUID) -> Bool {
-        guard document(for: id) == nil, opening[id] == nil, changing[id] == nil else { return false }
+        guard document(for: id) == nil, opening[id] == nil, changing[id] == nil, tidying[id] == nil else { return false }
         inHand.insert(id)
         return true
     }
@@ -77,9 +79,10 @@ final class DocumentRegistry {
         changing[id] = left > 0 ? left : nil
     }
 
-    /// Waits for a sync that has the notebook in hand to let it go, so a change isn't lost under the notebook it swaps in.
+    /// Waits for a sync that has the notebook in hand to let it go, so a change isn't lost under the notebook it swaps in,
+    /// and for a closed notebook's old files to be cleared out, so a file the change brings isn't taken for one of them.
     func whenReleased(_ id: UUID) async {
-        while inHand.contains(id) { try? await Task.sleep(for: .milliseconds(20)) }
+        while inHand.contains(id) || tidying[id] != nil { try? await Task.sleep(for: .milliseconds(20)) }
     }
 
     /// The library is about to write a closed notebook's manifest. False while it is open or opening, when the change is
@@ -120,7 +123,7 @@ final class DocumentRegistry {
             defer { self.opening[id] = nil }
             // A sync that has the notebook in hand finishes first, so the editor never reads files being swapped, and so
             // does a library change being written. One made from here on goes to the document.
-            while self.inHand.contains(id) || self.writing[id] != nil { try await Task.sleep(for: .milliseconds(20)) }
+            while self.inHand.contains(id) || self.writing[id] != nil || self.tidying[id] != nil { try await Task.sleep(for: .milliseconds(20)) }
             let document = try await NotebookDocument.open(id, root: root)
             configure(document)
             self.entries[id] = Entry(document: document, sceneIdentifier: scene)
@@ -151,6 +154,16 @@ final class DocumentRegistry {
 
     func unregister(_ id: UUID, document: NotebookDocument) {
         if entries[id]?.document === document { entries[id] = nil }
+    }
+
+    /// Clears out a closed notebook's old files after its editor has gone, holding back an open, a sync or a library write till then.
+    func tidy(_ id: UUID, _ work: @escaping @MainActor () async -> Void) {
+        tidying[id, default: 0] += 1
+        Task {
+            await work()
+            let left = (tidying[id] ?? 1) - 1
+            tidying[id] = left > 0 ? left : nil
+        }
     }
 
     /// Keeps a closed document whose changes couldn't be saved alive and retrying, so nothing is dropped;

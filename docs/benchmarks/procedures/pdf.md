@@ -4,25 +4,26 @@ How quickly OwlLuna imports, opens, marks up and exports a PDF, and whether the 
 
 ## What a run does
 
-Each fixture goes through three runs. A run imports the PDF with `LibraryStore.importPDF`, waits for the background text reading to finish (up to 60 s), opens the notebook with `NotebookDocument.open` in a `PageStackController`, jumps to a distant page, draws two strokes on six pages through the live canvases, moves four pages with `movePage`, and exports with `NotebookExporter.export` (default options). The export is then read back with CGPDFDocument and with PDFKit.
+Each fixture goes through three runs. A run imports the PDF with `LibraryStore.importPDF`, waits until every page can be searched and then until every page has its careful reading (up to 600 s in all), opens the notebook with `NotebookDocument.open` in a `PageStackController`, jumps to a distant page, draws two strokes on six pages through the live canvases, moves four pages with `movePage`, and exports with `NotebookExporter.export` (default options). The export is then read back with CGPDFDocument and with PDFKit.
 
 ## Timers
 
 - `import`: from `importPDF` called to it returning, with the notebook written and indexed. The text reading it starts runs after.
-- `search-ready`: from `importPDF` returning until every page has a text file.
+- `search-ready`: from `importPDF` returning until every page has a text file. A scan's pages get a quick reading first, so this is when the whole scan can be searched.
+- `read-in-full`: same start, until every page's text is stamped as its careful reading. For the text PDF this is the same moment.
 - `open-ink-ready`: from `NotebookDocument.open` called to the first page's canvas being loaded (`onFirstInk`).
 - `open-page-drawn`: same start, to the paper of the pages in view being drawn. Polled every 2 ms.
 - `open-usable`: the later of the two. This is "time until the first page is usable".
 - `jump-distant`: from `scrollToPage` to page 151 (200 pages) or 46 (60 pages) having its canvas loaded and its paper drawn. `jump-other` is the same for the other five annotated pages.
 - `export`: from making `NotebookExporter.Input` from the open document to the PDF's URL coming back.
-- Memory is `phys_footprint` of the test process sampled every 20 ms, with peaks for import, open, jump and annotate, and export. The runs share one process, so later runs start with what earlier ones left, and the baseline depends on which test ran before. `memory-growth` is the peak above the start of the run; run one test alone for a clean start.
+- Memory is `phys_footprint` of the test process sampled every 20 ms, with peaks for import, reading (`memory-peak-reading`, until every page is read in full), open, jump and annotate, and export. The runs share one process, so later runs start with what earlier ones left, and the baseline depends on which test ran before. `memory-growth` is the peak above the start of the run; run one test alone for a clean start.
 
 ## Fixtures
 
 Made in test code with fixed seeds, so nothing is downloaded or stored.
 
 - Text heavy: 200 pages of body text in system fonts, 1.4 MB. Made with `UIGraphicsPDFRenderer`; PDFKit then sets `/Rotate`.
-- Image heavy scan: 60 pages, each one 150 ppi JPEG with paper tone, blotches and grain, written as a scanner would with raw PDF objects. About 55 MB.
+- Image heavy scan: 60 pages, each one 150 ppi JPEG with paper tone, blotches and grain multiplied over the print so the text stays readable, written as a scanner would with raw PDF objects. About 41 MB.
 - Both: a few landscape pages and pages with `/Rotate` 90, 180 and 270. Each page has its number as text ("PAGE 007", burnt into the picture on the scan) and a mark of 14 black or white cells at the top left that holds its number in binary.
 
 ## Checks
@@ -55,7 +56,8 @@ Open a kept export in Preview. Pages should follow the moves in `PDFBench.swift`
 ## Limits
 
 - Timings and memory are those of the test process, which also holds the fixtures and the runs before it. Timings taken while other work is running are not comparable.
-- The reading after import (Vision for the scan) takes a different time on each destination, and the 60 s wait for it can run out.
+- The reading after import (Vision for the scan) takes a different time on each destination, and the 600 s wait for it can run out.
+- Runs before 2026-12-08 drew the scan's grain over the print, so Vision found no text and `scan-search-ready` timed reading blank pages, and the scan's file was about 55 MB. Those scan reading times, sizes and memory figures aren't comparable with later ones.
 - PDFKit sits on the same CoreGraphics PDF code as CGPDFDocument, so the two are not fully independent. Preview is the check that doesn't share the code.
 - The mark and bars are read from rendered pixels at 1 pixel to the point. Ink more than 6 pt out, missing, or on the wrong page is caught; a shift under that is not.
 - The export keeps each scan page's JPEG, so its size is close to the source. It does not show how the app compresses a different scan.

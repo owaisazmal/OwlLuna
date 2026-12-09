@@ -99,7 +99,8 @@ struct ShelfView: View {
     private var visible: [NotebookRecord] { filter.shown(records) }
 
     /// Matches titles and handwriting on a background context, a moment after typing stops, so neither the
-    /// keystroke nor a library full of PDF text ever scans on the main thread.
+    /// keystroke nor a library full of PDF text ever scans on the main thread. Only when the shelf would show nothing
+    /// is the library searched for the words a letter or two off, as handwriting is often misread.
     private func runSearch() async {
         let query = searchText.trimmingCharacters(in: .whitespaces), terms = SearchQuery(query).terms
         guard !terms.isEmpty else {
@@ -113,26 +114,29 @@ struct ShelfView: View {
         defer { if !Task.isCancelled { searchPending = false } }
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
-        let container = context.container
-        let found = await Task.detached(priority: .userInitiated) { () -> Set<UUID> in
-            LibraryIndex.notebookIDs(matching: query, in: ModelContext(container))
-        }.value
+        let (found, search) = await PageSearch.notebookIDs(matching: query, in: context.container) { found, search in
+            var shelf = filter
+            shelf.matches = found.subtracting(hidden(from: search))
+            return !shelf.shown(records).isEmpty
+        }
         guard !Task.isCancelled else { return }
-        // What is written in a locked notebook isn't searched: only its title and its own tags can match.
-        let locked = records.filter(\.isLocked)
-        let hidden = Set(locked.filter { record in
-            !terms.allSatisfy { term in
-                record.title.localizedStandardContains(term) || record.tags.contains { $0.localizedStandardContains(Tags.normalized(term) ?? term) }
-            }
-        }.map(\.id))
-        matches = found.subtracting(hidden)
+        matches = found.subtracting(hidden(from: search))
         guard scope != .trash else { pageHits = PageHits(); return }
-        let closed = Set(locked.map(\.id))
+        let closed = Set(records.filter(\.isLocked).map(\.id))
         let ordered = visible.map(\.id).filter { found.contains($0) && !closed.contains($0) }
-        let hits = await PageSearch.hits(for: query, in: ordered, root: store.root)
+        let hits = await PageSearch.hits(for: search, in: ordered, root: store.root)
         guard !Task.isCancelled else { return }
         withAnimation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion)) { pageHits = hits }
         hitsQuery = query
+    }
+
+    /// What is written in a locked notebook isn't searched: only its title and its own tags can match.
+    private func hidden(from search: SearchQuery) -> Set<UUID> {
+        Set(records.filter { record in
+            record.isLocked && !search.terms.allSatisfy { term in
+                search.contains(term, in: record.title) || record.tags.contains { search.contains(Tags.normalized(term) ?? term, in: $0) }
+            }
+        }.map(\.id))
     }
 
     /// The tagged pages under a tag shelf. Manifests are read off the main thread, an open notebook's pages come from
@@ -155,9 +159,23 @@ struct ShelfView: View {
 
     private var showsPageHits: Bool { !searchText.isEmpty && !pageHits.pages.isEmpty && scope != .trash }
 
-    private var tagPagesKey: String {
-        "\(scope)|\(store.indexVersion)|" + (rule.map { "\($0.match.rawValue)|\(Tags.joined($0.tags))" } ?? "")
+    private struct SearchKey: Hashable {
+        let searchVersion: Int
+        let count: Int
+        let scope: LibraryScope
+        let text: String
     }
+
+    private struct TagPagesKey: Hashable {
+        let scope: LibraryScope
+        let indexVersion: Int
+        let rule: TagRule?
+    }
+
+    /// Values rather than strings: describing the scope in one went through reflection on every update.
+    private var searchKey: SearchKey { SearchKey(searchVersion: store.searchVersion, count: records.count, scope: scope, text: searchText) }
+
+    private var tagPagesKey: TagPagesKey { TagPagesKey(scope: scope, indexVersion: store.indexVersion, rule: rule) }
 
     var body: some View {
         // One chain of these modifiers took 311 KB of the main thread's stack, so each part is handed the one before as a pointer.
@@ -253,7 +271,7 @@ struct ShelfView: View {
             tagPages = [:]
         }
         .onChange(of: sort) { _, _ in sortReversed = false }
-        .task(id: "\(store.searchVersion)|\(records.count)|\(scope)|\(searchText)") { await runSearch() }
+        .task(id: searchKey) { await runSearch() }
         .task(id: tagPagesKey) { await loadTagPages() }
         .sheet(item: $export) { job in ExportSheet(job: job).presentationCornerRadius(Radius.sheet).appModels() }
         .sheet(item: $editingCover) { record in

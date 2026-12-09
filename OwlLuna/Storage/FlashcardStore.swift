@@ -181,16 +181,33 @@ final class FlashcardLibrary {
     /// Reads every notebook's cards. Called at launch and after a sync or a restore changed the library on disk.
     /// A change made here that isn't written yet is kept: each card goes by when it was last changed.
     func load() async {
-        let root = root, held = Set(decks.keys).union(removals.keys)
-        let (found, gone) = await Task.detached(priority: .utility) {
-            var decks: [UUID: CardFiles.Deck] = [:]
-            let ids = root.packageIDs()
-            for id in ids {
-                let deck = CardFiles.read(root.package(id))
-                if !deck.cards.isEmpty || !deck.removed.isEmpty || deck.isReadOnly { decks[id] = deck }
-            }
-            return (decks, held.subtracting(ids))
-        }.value
+        let root = root, held = held
+        take(await Task.detached(priority: .utility) { Self.read(root) }.value, held: held)
+    }
+
+    /// The notebooks this library has cards or removals for; what a read is taken in against.
+    var held: Set<UUID> { Set(decks.keys).union(removals.keys) }
+
+    struct Read: Sendable {
+        var decks: [UUID: CardFiles.Deck] = [:]
+        var notebooks: Set<UUID> = []
+    }
+
+    /// Every notebook's cards file on disk; any thread.
+    nonisolated static func read(_ root: StorageRoot) -> Read {
+        var read = Read()
+        let ids = root.packageIDs()
+        read.notebooks = Set(ids)
+        for id in ids {
+            let deck = CardFiles.read(root.package(id))
+            if !deck.cards.isEmpty || !deck.removed.isEmpty || deck.isReadOnly { read.decks[id] = deck }
+        }
+        return read
+    }
+
+    /// Takes in what `read` found. `held` is what this library held when the read began: of those, a notebook no longer on disk is forgotten.
+    func take(_ files: Read, held: Set<UUID>) {
+        let found = files.decks, gone = held.subtracting(files.notebooks)
         var decks: [UUID: [Flashcard]] = [:], removals: [UUID: [UUID: Date]] = [:]
         for id in Set(found.keys).union(self.decks.keys).union(self.removals.keys) where !gone.contains(id) {
             let read = found[id] ?? CardFiles.Deck()

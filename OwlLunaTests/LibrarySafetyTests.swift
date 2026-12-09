@@ -95,6 +95,18 @@ final class LibrarySafetyTests: XCTestCase {
         XCTAssertFalse(record.isTrashed)
     }
 
+    func testDismissingWithNoSlipUpLeavesTheShelfAlone() {
+        let changes = LibraryChangeCenter()
+        let watched = ChangeFlag()
+        withObservationTracking { _ = changes.current } onChange: { watched.changed = true }
+        changes.dismiss()
+        XCTAssertFalse(watched.changed, "covering the library with no slip up doesn't lay the shelf out again")
+        changes.post("Moved “Physics” to Recently Deleted") {}
+        XCTAssertTrue(watched.changed)
+        changes.dismiss()
+        XCTAssertNil(changes.current)
+    }
+
     func testUndoingAMoveReturnsEachNotebookToItsOwnShelf() async throws {
         let store = try makeStore()
         let changes = LibraryChangeCenter()
@@ -246,4 +258,8 @@ final class LibrarySafetyTests: XCTestCase {
 
 private final class UndoProbe {
     var undone = false
+}
+
+private final class ChangeFlag: @unchecked Sendable {
+    var changed = false
 }

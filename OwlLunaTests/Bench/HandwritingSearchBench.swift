@@ -263,9 +263,9 @@ final class HandwritingSearchBench: XCTestCase {
     /// The library's search as the shelf runs it: matching notebooks from the index, then their pages, in notebook order.
     private func search(_ query: String, order: [UUID], store: LibraryStore, container: ModelContainer) async -> (Double, [UUID]) {
         let start = clock.now
-        let found = await Task.detached(priority: .userInitiated) { LibraryIndex.notebookIDs(matching: query, in: ModelContext(container)) }.value
+        let (found, search) = await PageSearch.notebookIDs(matching: query, in: container) { found, _ in order.contains(where: found.contains) }
         let ordered = order.filter(found.contains)
-        let hits = await PageSearch.hits(for: query, in: ordered, root: store.root)
+        let hits = await PageSearch.hits(for: search, in: ordered, root: store.root)
         let time = milliseconds(start, clock.now)
         return (time, ordered.flatMap { hits.pages[$0] ?? [] }.filter { $0.recording == nil }.map(\.page.id))
     }

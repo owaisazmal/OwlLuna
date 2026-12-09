@@ -167,11 +167,14 @@ struct EditorScreen: View {
                 unsavedReason = document.saveFailureReason ?? String(localized: "the save didn't finish")
                 return
             }
-            await document.collectGarbage()
             store.index(document.manifest)
             DocumentRegistry.shared.unregister(notebookID, document: document)
+            // Clearing out the files of pages gone for good needn't hold up the editor's going.
+            DocumentRegistry.shared.tidy(notebookID) { [store] in
+                await document.collectGarbage()
+                store.indexHandwriting(package: document.package, pages: document.pages)
+            }
             onClose()
-            store.indexHandwriting(package: document.package, pages: document.pages)
         }
     }
 
@@ -213,7 +216,7 @@ struct EditorScreen: View {
         DocumentRegistry.shared.keepUntilSaved(document) { [weak store] in
             store?.index(document.manifest)
             store?.indexHandwriting(package: document.package, pages: document.pages)
-            Task { await document.collectGarbage() }
+            DocumentRegistry.shared.tidy(document.id) { await document.collectGarbage() }
         }
     }
 }

@@ -9,6 +9,7 @@ import os
 @MainActor
 final class PDFBench: XCTestCase {
     private static let runs = 3
+    private static let readInFullLimit: CFTimeInterval = 600
     private var container: ModelContainer?
 
     func testTextHeavyPDF() async throws {
@@ -83,10 +84,11 @@ final class PDFBench: XCTestCase {
     }
 
     private struct Collected {
-        var importMs: [Double] = [], readingMs: [Double] = [], inkReadyMs: [Double] = [], pageDrawnMs: [Double] = [], usableMs: [Double] = []
+        var importMs: [Double] = [], readingMs: [Double] = [], readInFullMs: [Double] = [], inkReadyMs: [Double] = [], pageDrawnMs: [Double] = [], usableMs: [Double] = []
         var jumpFarMs: [Double] = [], jumpOtherMs: [Double] = [], exportMs: [Double] = [], exportMB: [Double] = []
-        var baselineMB: [Double] = [], growthMB: [Double] = [], importPeak: [Double] = [], openPeak: [Double] = [], editPeak: [Double] = [], exportPeak: [Double] = [], overallPeak: [Double] = []
-        var readingUnfinished = 0
+        var baselineMB: [Double] = [], growthMB: [Double] = [], importPeak: [Double] = [], readingPeak: [Double] = [], openPeak: [Double] = [], editPeak: [Double] = []
+        var exportPeak: [Double] = [], overallPeak: [Double] = []
+        var readingUnfinished = 0, readInFullUnfinished = 0
         var counts = Tally(), order = [PDFBenchReader.Engine: Tally](), orientation = [PDFBenchReader.Engine: Tally](), ink = [PDFBenchReader.Engine: Tally]()
         var text = Tally(), reorder = Tally(), kept = Tally(), source = Tally()
     }
@@ -192,10 +194,25 @@ final class PDFBench: XCTestCase {
         collected.importPeak.append(meter.peak)
         let package = NotebookPackage(root: store.root, id: id)
         let textDirectory = package.textDirectory
-        let finishedReading = await wait(60) {
-            ((try? FileManager.default.contentsOfDirectory(atPath: textDirectory.path(percentEncoded: false)))?.count ?? 0) >= pageCount
+        var finishedReading = false
+        while CACurrentMediaTime() - afterImport < Self.readInFullLimit {
+            finishedReading = ((try? FileManager.default.contentsOfDirectory(atPath: textDirectory.path(percentEncoded: false)))?.count ?? 0) >= pageCount
+            if finishedReading { break }
+            try? await Task.sleep(for: .milliseconds(10))
         }
         if finishedReading { collected.readingMs.append(milliseconds(since: afterImport)) } else { collected.readingUnfinished += 1 }
+        // A scan's pages may first get a quick reading; the run goes on once each has its careful one, so it doesn't slow what follows.
+        let pages = try await package.readManifest().manifest.pages
+        var readInFull = false
+        while CACurrentMediaTime() - afterImport < Self.readInFullLimit {
+            readInFull = pages.allSatisfy { page in
+                (try? String(contentsOf: package.textURL(page.id), encoding: .utf8))?.hasPrefix(HandwritingIndexer.header(for: page)) == true
+            }
+            if readInFull { break }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        if readInFull { collected.readInFullMs.append(milliseconds(since: afterImport)) } else { collected.readInFullUnfinished += 1 }
+        collected.readingPeak.append(meter.peak)
 
         meter.reset()
         let openStart = CACurrentMediaTime()
@@ -267,7 +284,7 @@ final class PDFBench: XCTestCase {
         let exported = try await NotebookExporter.export(input) { _ in }
         collected.exportMs.append(milliseconds(since: exportStart))
         collected.exportPeak.append(meter.peak)
-        collected.overallPeak.append(max(collected.importPeak.last ?? 0, collected.openPeak.last ?? 0, collected.editPeak.last ?? 0, collected.exportPeak.last ?? 0))
+        collected.overallPeak.append(max(collected.readingPeak.last ?? 0, collected.openPeak.last ?? 0, collected.editPeak.last ?? 0, collected.exportPeak.last ?? 0))
         collected.growthMB.append((collected.overallPeak.last ?? 0) - baseline)
         collected.exportMB.append(fileMB(exported))
         defer { try? FileManager.default.removeItem(at: exported.deletingLastPathComponent()) }
@@ -338,7 +355,11 @@ final class PDFBench: XCTestCase {
         BenchReport.timing(area, "\(prefix)-import", "\(kind.title): import", samples: c.importMs,
                            conditions: with(["start": "importPDF called", "stop": "notebook written and indexed; background text reading not included"]))
         BenchReport.timing(area, "\(prefix)-search-ready", "\(kind.title): time after import until every page has been read for search", samples: c.readingMs,
-                           conditions: with(["start": "importPDF returned", "stop": "a text file exists for every page", "limit": "60 s, then the run moves on", "runs unfinished": "\(c.readingUnfinished)"]))
+                           conditions: with(["start": "importPDF returned", "stop": "a text file exists for every page", "polling": "10 ms",
+                                             "limit": "\(Int(Self.readInFullLimit)) s, then the run moves on", "runs unfinished": "\(c.readingUnfinished)"]))
+        BenchReport.timing(area, "\(prefix)-read-in-full", "\(kind.title): time after import until every page has its careful reading", samples: c.readInFullMs,
+                           conditions: with(["start": "importPDF returned", "stop": "every page's text is stamped as read in full, not quickly",
+                                             "limit": "\(Int(Self.readInFullLimit)) s, then the run moves on", "runs unfinished": "\(c.readInFullUnfinished)"]))
         BenchReport.timing(area, "\(prefix)-open-ink-ready", "\(kind.title): open to first page ready for ink", samples: c.inkReadyMs,
                            conditions: with(["start": "NotebookDocument.open called", "stop": "first page's canvas loaded (onFirstInk)", "reading": "finished before opening"]))
         BenchReport.timing(area, "\(prefix)-open-page-drawn", "\(kind.title): open to first page drawn", samples: c.pageDrawnMs,
@@ -356,6 +377,8 @@ final class PDFBench: XCTestCase {
                           conditions: with(["measure": "phys_footprint of the test process, after the fixture was made"]))
         BenchReport.value(area, "\(prefix)-memory-peak-import", "\(kind.title): peak memory during import", unit: "MB", samples: c.importPeak,
                           conditions: with(["measure": "phys_footprint, sampled every 20 ms"]))
+        BenchReport.value(area, "\(prefix)-memory-peak-reading", "\(kind.title): peak memory from import until every page was read in full", unit: "MB",
+                          samples: c.readingPeak, conditions: with(["measure": "phys_footprint, sampled every 20 ms"]))
         BenchReport.value(area, "\(prefix)-memory-peak-open", "\(kind.title): peak memory during open", unit: "MB", samples: c.openPeak,
                           conditions: with(["measure": "phys_footprint, sampled every 20 ms"]))
         BenchReport.value(area, "\(prefix)-memory-peak-annotate", "\(kind.title): peak memory while jumping and annotating", unit: "MB", samples: c.editPeak,

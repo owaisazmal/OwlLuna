@@ -33,7 +33,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private var document: NotebookDocument { session.document }
     private let scrollView = PageScrollView()
     private let contentView = UIView()
-    private lazy var addPageCard = AddPageCard { [weak self] in self?.addPageAtEnd() }
+    /// Made the first time it shows, which is only ever on an iPhone: setting up its title's font is slow the first time.
+    private var addPageCard: AddPageCard?
     /// The room under the last page the card takes, with the gap above the tools; kept while a pinch is under way.
     private var addPageRoom: CGFloat = 0
     /// A drag past the last page and what it shows, which follows the pages while it falls back once let go.
@@ -260,8 +261,6 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         scrollView.scrollsToTop = false
         view.addSubview(scrollView)
         scrollView.addSubview(contentView)
-        addPageCard.isHidden = true
-        scrollView.addSubview(addPageCard)
         endPullView.isHidden = true
         scrollView.addSubview(endPullView)
         anchor.undoProxy = undoProxy
@@ -724,12 +723,18 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// The card fills the room under the last page down to the tools; it sits out a pinch, which doesn't scale it.
     private func layoutAddPage() {
         guard showsAddPage, addPageRoom > 0, !scrollView.isZooming, let last = layout.frames.last else {
-            addPageCard.isHidden = true
+            addPageCard?.isHidden = true
             return
         }
-        addPageCard.isHidden = false
-        addPageCard.frame = CGRect(x: last.minX * bakedScale, y: scrollView.contentSize.height,
-                                   width: last.width * bakedScale, height: addPageRoom - Space.x3)
+        let card = addPageCard ?? {
+            let card = AddPageCard { [weak self] in self?.addPageAtEnd() }
+            scrollView.insertSubview(card, belowSubview: endPullView)
+            addPageCard = card
+            return card
+        }()
+        card.isHidden = false
+        card.frame = CGRect(x: last.minX * bakedScale, y: scrollView.contentSize.height,
+                            width: last.width * bakedScale, height: addPageRoom - Space.x3)
     }
 
     private func clamped(_ offset: CGPoint) -> CGPoint {
@@ -4032,7 +4037,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         if let single = layout.single {
             return PageEndPullGesture.frame(.trailing, page: layout.frames[single].scaled(by: scale), edge: scrollView.contentSize.width, room: room)
         }
-        let card = addPageCard.isHidden ? 0 : addPageRoom
+        let card = addPageCard?.isHidden == false ? addPageRoom : 0
         return PageEndPullGesture.frame(.below, page: (layout.frames.last ?? .zero).scaled(by: scale), edge: scrollView.contentSize.height + card, room: room)
     }
 
@@ -4333,7 +4338,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         pendingPage = nil
         cancelEndPull()
         dropLaser()
-        addPageCard.isHidden = true
+        addPageCard?.isHidden = true
         if fingersDraw { document.dismissNotices(.twoFingersScroll) }
     }
 

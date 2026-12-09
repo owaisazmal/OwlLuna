@@ -110,6 +110,11 @@ final class AppModel {
             LibrarySync.sweepArriving(root: root, untouchedSince: launched)
             LibraryStore.sweepUnfinished(root: root, untouchedSince: launched)
         }
+        // Read while the index is brought up to date and taken in together, so the library is laid out once with all of it.
+        let held = flashcards.held
+        let files = Task.detached(priority: .userInitiated) {
+            (shelves: SmartShelfFile.read(root).shelves, log: WritingActivity.read(root), cards: FlashcardLibrary.read(root))
+        }
         // An index made by an older build reads every manifest once, for what that build didn't keep.
         let indexSchema = UserDefaults.standard.integer(forKey: SettingsKey.indexSchema)
         BenchProbes.phase("scanBegins")
@@ -118,11 +123,14 @@ final class AppModel {
         if indexSchema != LibraryIndex.schemaNumber { UserDefaults.standard.set(LibraryIndex.schemaNumber, forKey: SettingsKey.indexSchema) }
         await library.settleJournal()
         BenchProbes.phase("journalSettled")
-        await library.loadSmartShelves()
+        let read = await files.value
+        library.takeSmartShelves(read.shelves)
         BenchProbes.phase("shelvesLoaded")
-        await activity.load()
+        activity.take(read.log)
         BenchProbes.phase("activityLoaded")
-        await flashcards.load()
+        flashcards.take(read.cards, held: held)
+        // A turn for the hidden library to lay this out, so it isn't done in the same pass as a notebook reopened over it.
+        await Task.yield()
         BenchProbes.phase("startDone")
         phase = .ready
         spotlight.schedule(library)

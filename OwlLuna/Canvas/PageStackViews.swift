@@ -155,6 +155,8 @@ final class PageCanvasView: PKCanvasView {
 
     /// Where the strokes lie on the page, kept from the start of a pinch to its end.
     private var pinchedInk: [CGRect]?
+    /// The ink in reach of the last part of the page worked out, for as long as the page shows that part.
+    private var inkReach: (shown: CGRect, reach: CGRect)?
 
     /// A pinch out shows ever more of the page, and PencilKit tiles all of it at the scale the pinch began at, ink or not.
     /// So a pinched canvas covers its strokes in view and no more, and one without any covers a single point.
@@ -162,11 +164,15 @@ final class PageCanvasView: PKCanvasView {
     private func window(_ frame: CGRect, content: CGSize, offset: CGPoint, scale: CGFloat, pinch: CGFloat?) -> (CGRect, CGPoint) {
         guard let pinch, scale > 0 else {
             pinchedInk = nil
+            inkReach = nil
             return (frame, offset)
         }
         if pinchedInk == nil { pinchedInk = drawing.strokes.map(\.renderBounds) }
         let shown = CGRect(x: offset.x / scale, y: offset.y / scale, width: frame.width / scale, height: frame.height / scale)
-        let ink = (pinchedInk ?? []).reduce(CGRect.null) { $1.intersects(shown) ? $0.union($1) : $0 }.insetBy(dx: -2, dy: -2).intersection(shown)
+        if inkReach?.shown != shown {
+            inkReach = (shown, (pinchedInk ?? []).reduce(CGRect.null) { $1.intersects(shown) ? $0.union($1) : $0 })
+        }
+        let ink = (inkReach?.reach ?? .null).insetBy(dx: -2, dy: -2).intersection(shown)
         guard !ink.isNull, !ink.isEmpty else { return (CGRect(origin: frame.origin, size: CGSize(width: 1, height: 1)), offset) }
         var x = ((ink.minX - shown.minX) * scale).rounded(.down), y = ((ink.minY - shown.minY) * scale).rounded(.down)
         var size = CGSize(width: min((ink.width * scale).rounded(.up) + 1, frame.width - x), height: min((ink.height * scale).rounded(.up) + 1, frame.height - y))

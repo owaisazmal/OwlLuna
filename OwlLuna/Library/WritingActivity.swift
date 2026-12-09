@@ -81,11 +81,19 @@ final class WritingActivity {
 
     func load() async {
         let root = root
-        var loaded = await Task.detached(priority: .userInitiated) { () -> ActivityLog in
-            var log = ActivityFile.read(root)
-            log.compact(before: ActivityFile.compactionCutoff(now: .now, calendar: .current))
-            return log
-        }.value
+        take(await Task.detached(priority: .userInitiated) { Self.read(root) }.value)
+    }
+
+    /// The log on disk, compacted; any thread.
+    nonisolated static func read(_ root: StorageRoot) -> ActivityLog {
+        var log = ActivityFile.read(root)
+        log.compact(before: ActivityFile.compactionCutoff(now: .now, calendar: .current))
+        return log
+    }
+
+    /// Takes in a log read from disk, keeping what was recorded here since.
+    func take(_ read: ActivityLog) {
+        var loaded = read
         loaded.merge(log)
         log = loaded
         hasHistory = log.hasPages

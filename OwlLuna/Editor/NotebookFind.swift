@@ -22,7 +22,7 @@ struct FindRects: Sendable {
 
     /// Every term is on the page, each within one source's text.
     func holds(_ search: SearchQuery) -> Bool {
-        search.terms.allSatisfy { term in texts.contains { $0.localizedStandardContains(term) } }
+        search.terms.allSatisfy { term in texts.contains { search.contains(term, in: $0) } }
     }
 
     static func += (found: inout FindRects, more: FindRects) {
@@ -75,7 +75,7 @@ struct FlatText {
 /// Where words are on a page: in what was typed, in a PDF's own text, and in what the recogniser reads of ink, scans and pictures.
 enum NotebookFind {
     static func contains(_ text: String, anyOf search: SearchQuery) -> Bool {
-        search.terms.contains { text.localizedStandardContains($0) }
+        search.terms.contains { search.contains($0, in: text) }
     }
 
     /// A text box that holds a term is marked whole; presenter notes count toward the page but aren't marked.
@@ -107,19 +107,20 @@ enum NotebookFind {
 
     /// Vision waits synchronously for its own tasks. Suspend the caller instead of holding a
     /// cooperative worker, which can otherwise stop recognition and unrelated work on small pools.
-    static func readInBackground(_ image: UIImage) async -> [RecognizedLine]? {
+    static func readInBackground(_ image: UIImage, quickly: Bool = false) async -> [RecognizedLine]? {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
-                continuation.resume(returning: read(image))
+                continuation.resume(returning: read(image, quickly: quickly))
             }
         }
     }
 
-    static func read(_ image: UIImage) -> [RecognizedLine]? {
+    /// Read quickly, a dense page of print takes a fourteenth of the time, with about nine words in ten as a careful reading has them.
+    static func read(_ image: UIImage, quickly: Bool = false) -> [RecognizedLine]? {
         guard let cgImage = image.cgImage else { return nil }
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
+        request.recognitionLevel = quickly ? .fast : .accurate
+        request.usesLanguageCorrection = !quickly
         request.automaticallyDetectsLanguage = true
         do { try VNImageRequestHandler(cgImage: cgImage).perform([request]) } catch { return nil }
         return request.results?.compactMap { $0.topCandidates(1).first.map(RecognizedLine.init) } ?? []
@@ -284,27 +285,38 @@ final class NotebookFinder {
         onChange?()
     }
 
-    /// Reads from the page being looked at to the end, then from the start, so the nearest match ahead comes first.
+    /// When no page has the words, they are looked for again a letter or two off, as handwriting is often misread.
+    /// What was read for the first look is kept, so the second is quick.
     private func run(_ search: SearchQuery) async {
         let pages = document.pages
         guard !pages.isEmpty else { return reset() }
-        let start = min(max(startPage(), 0), pages.count - 1)
-        var found: [Int: [FindMatch]] = [:]
         matches = []
         current = nil
         onChange?()
+        guard await look(for: search, in: pages) else { return }
+        if matches.isEmpty, search.canBeNear {
+            guard await look(for: search.nearly, in: pages) else { return }
+        }
+        isSearching = false
+        let count = matches.count
+        AccessibilityNotification.Announcement(count == 0 ? String(localized: "No matches") : String(localized: "\(count) matches")).post()
+    }
+
+    /// Reads from the page being looked at to the end, then from the start, so the nearest match ahead comes first.
+    /// False when a newer search took over.
+    private func look(for search: SearchQuery, in pages: [NotebookPage]) async -> Bool {
+        let start = min(max(startPage(), 0), pages.count - 1)
+        var found: [Int: [FindMatch]] = [:]
         for index in Array(start..<pages.count) + Array(0..<start) {
             let rects = await rects(for: search, on: pages[index])
-            if Task.isCancelled { return }
+            if Task.isCancelled { return false }
             guard !rects.isEmpty else { continue }
             found[index] = rects.map { FindMatch(pageID: pages[index].id, page: index, rect: $0) }
             matches = found.keys.sorted().flatMap { found[$0] ?? [] }
             if current == nil { current = found[index]?.first }
             onChange?()
         }
-        isSearching = false
-        let count = matches.count
-        AccessibilityNotification.Announcement(count == 0 ? String(localized: "No matches") : String(localized: "\(count) matches")).post()
+        return true
     }
 
     /// Marks only a page that has every term somewhere on it.

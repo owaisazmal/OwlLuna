@@ -1,6 +1,7 @@
 import XCTest
 import PDFKit
 import SwiftData
+import os
 @testable import OwlLuna
 
 /// Scanned sheets become pages, and what is printed on them is read for search, as it is on a PDF of scanned pages.
@@ -137,6 +138,64 @@ final class ScanTests: XCTestCase {
         _ = await index(HandwritingIndexer.Job(package: package, pages: [pages[1]]))
         let reread = await package.readText(pages[1].id)
         XCTAssertEqual(reread?.hasPrefix("#ink:none+pdf\nPhotosynthesis turns light"), true, "read as \(reread ?? "nothing")")
+    }
+
+    /// A scanned PDF's pages are each read quickly first, so the notebook can be searched soon, then read carefully,
+    /// and each page keeps its own words.
+    func testALongScanIsReadQuicklyThenCarefully() async throws {
+        let subjects = ["BIOLOGY", "HISTORY", "PHYSICS", "GEOGRAPHY", "CHEMISTRY", "LITERATURE", "ECONOMICS"]
+        let url = FileManager.default.temporaryDirectory.appending(path: "scanned-\(UUID().uuidString).pdf")
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        try UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: sheetSize)).writePDF(to: url) { context in
+            for subject in subjects {
+                context.beginPage()
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = 1
+                UIGraphicsImageRenderer(size: CGSize(width: 1240, height: 1754), format: format).image { sheet in
+                    UIColor.white.setFill()
+                    sheet.fill(CGRect(x: 0, y: 0, width: 1240, height: 1754))
+                    (subject as NSString).draw(at: CGPoint(x: 120, y: 160), withAttributes: [.font: UIFont.systemFont(ofSize: 84, weight: .bold)])
+                }.draw(in: context.pdfContextBounds)
+            }
+        }
+        let package = NotebookPackage(root: temporaryRoot(self), id: UUID())
+        let paper = PageDefaults(template: .blank, paperColor: .white, pageSize: .letter)
+        try await package.create(NotebookManifest(id: package.id, title: "Scans", defaults: paper, pages: [paper.newPage()]))
+        let file = try await package.importAsset(from: url, ext: "pdf")
+        let pages = try PDFImport.pages(at: package.assetURL(file), file: file)
+        XCTAssertEqual(pages.count, subjects.count)
+
+        let steps = OSAllocatedUnfairLock(initialState: [Double]())
+        let quick = OSAllocatedUnfairLock(initialState: (text: String?.none, drafts: [String]()))
+        let job = HandwritingIndexer.Job(package: package, pages: pages) { text in
+            var drafts: [String] = []
+            for page in pages { drafts.append(await package.readText(page.id) ?? "") }
+            quick.withLock { [drafts] in $0 = (text, drafts) }
+        }
+        let text = await withCheckedContinuation { continuation in
+            Task.detached(priority: .utility) {
+                let text = await HandwritingIndexer.shared.index(job) { step in steps.withLock { $0.append(step) } }
+                continuation.resume(returning: text)
+            }
+        }
+        try XCTSkipIf(text.isEmpty, "text recognition isn't available on this simulator")
+        let (quickText, drafts) = quick.withLock { $0 }
+        XCTAssertEqual(drafts.count, subjects.count, "handed the text once every page had a quick reading")
+        for (draft, subject) in zip(drafts, subjects) {
+            XCTAssertTrue(draft.hasPrefix(HandwritingIndexer.quickStamp), "draft \(draft)")
+            XCTAssertTrue(draft.localizedCaseInsensitiveContains(subject), "\(subject) read quickly as \(draft)")
+            XCTAssertTrue(quickText?.localizedCaseInsensitiveContains(subject) == true)
+        }
+        for (page, subject) in zip(pages, subjects) {
+            let read = await package.readText(page.id) ?? ""
+            XCTAssertTrue(read.hasPrefix(HandwritingIndexer.header(for: page)))
+            XCTAssertTrue(read.localizedCaseInsensitiveContains(subject), "\(subject) read as \(read)")
+            for other in subjects where other != subject { XCTAssertFalse(read.localizedCaseInsensitiveContains(other), "\(other) on the \(subject) page") }
+        }
+        let reported = steps.withLock { $0 }
+        XCTAssertEqual(reported.count, subjects.count, "progress before each page")
+        XCTAssertEqual(reported, reported.sorted(), "progress only goes forward")
+        XCTAssertTrue(reported.allSatisfy { $0 >= 0 && $0 < 1 })
     }
 
     func testWordsOnAScannedPDFAreFoundWhereTheyArePrinted() async throws {

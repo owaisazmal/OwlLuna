@@ -19,9 +19,15 @@ enum PDFText {
         page.selection(for: page.bounds(for: .cropBox)).map { rects(of: $0, on: page, pageSize: pageSize) } ?? []
     }
 
-    /// A picture of a page, such as a scan or slides saved as images, has next to no text of its own.
+    /// A picture of a page, such as a scan or slides saved as images, has next to no text of its own. A page of text
+    /// is told by its first lines.
     static func isPicture(withText text: String?) -> Bool {
-        (text ?? "").unicodeScalars.count(where: CharacterSet.alphanumerics.contains) < 40
+        var letters = 0
+        for scalar in (text ?? "").unicodeScalars where CharacterSet.alphanumerics.contains(scalar) {
+            letters += 1
+            if letters == 40 { return false }
+        }
+        return true
     }
 
     /// The page drawn on white with what was written on it, its long side 2,400 px like a scan's, for the recogniser to read.

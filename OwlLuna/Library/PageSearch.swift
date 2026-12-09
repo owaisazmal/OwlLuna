@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 struct PageHit: Identifiable, Hashable, Sendable {
     let notebookID: UUID
@@ -9,6 +10,8 @@ struct PageHit: Identifiable, Hashable, Sendable {
     var recording: Recording?
     /// Set when the page is listed for its tags, not for a match.
     var tags: [String] = []
+    /// Set when the page has the words only a letter or two off, as handwriting is often misread.
+    var isNear = false
     var id: String { "\(notebookID.uuidString)-\(page.id.uuidString)-\(recording?.id.uuidString ?? "")" }
 
     struct Recording: Hashable, Sendable {
@@ -42,7 +45,11 @@ struct PageHits: Hashable, Sendable {
 /// recordings from their transcripts. A recording's match opens the first page written on while it ran.
 enum PageSearch {
     static func hits(for query: String, in ids: [UUID], root: StorageRoot, limitPerNotebook: Int = 8, limit: Int = 60) async -> PageHits {
-        let search = SearchQuery(query)
+        await hits(for: SearchQuery(query), in: ids, root: root, limitPerNotebook: limitPerNotebook, limit: limit)
+    }
+
+    /// Searched nearly, as when the notebooks were found a letter or two off, the pages are listed for the words nearly too.
+    static func hits(for search: SearchQuery, in ids: [UUID], root: StorageRoot, limitPerNotebook: Int = 8, limit: Int = 60) async -> PageHits {
         var result = PageHits()
         guard !search.isEmpty else { return result }
         var total = 0
@@ -63,14 +70,17 @@ enum PageSearch {
             for (index, page) in pages.enumerated() {
                 if Task.isCancelled { return result }
                 guard let text = await package.readText(page.id) else { continue }
-                take(text) { PageHit(notebookID: id, page: page, index: index, snippet: $0) }
+                take(text) { PageHit(notebookID: id, page: page, index: index, snippet: $0, isNear: search.isNear) }
             }
             for recording in manifest.recordings where recording.transcriptFile != nil {
                 if Task.isCancelled { return result }
                 let index = recording.inkedPages?.compactMap { id in pages.firstIndex { $0.id == id } }.min() ?? 0
                 guard pages.indices.contains(index),
                       let text = try? String(contentsOf: package.transcriptTextURL(recording.id), encoding: .utf8) else { continue }
-                take(text) { PageHit(notebookID: id, page: pages[index], index: index, snippet: $0, recording: PageHit.Recording(id: recording.id, name: recording.name)) }
+                take(text) {
+                    PageHit(notebookID: id, page: pages[index], index: index, snippet: $0, recording: PageHit.Recording(id: recording.id, name: recording.name),
+                            isNear: search.isNear)
+                }
             }
             if !hits.isEmpty { result.pages[id] = hits }
             if more > 0 { result.more[id] = more }
@@ -92,14 +102,50 @@ enum PageSearch {
         return (start > body.startIndex ? "…" : "") + excerpt + (end < body.endIndex ? "…" : "")
     }
 
+    /// The notebooks with every term of the query exactly, or, when `shows` finds none of those would be shown, the ones
+    /// with every term a letter or two off; and the search that found them. Both looks run off the main thread, and the
+    /// near one, which reads every notebook's text, stops when the search is cancelled.
+    @MainActor
+    static func notebookIDs(matching query: String, in container: ModelContainer,
+                            shows: (Set<UUID>, SearchQuery) -> Bool) async -> (ids: Set<UUID>, search: SearchQuery) {
+        let search = SearchQuery(query)
+        let found = await Task.detached(priority: .userInitiated) { LibraryIndex.notebookIDs(matching: query, in: ModelContext(container)) }.value
+        guard search.canBeNear, !Task.isCancelled, !shows(found, search) else { return (found, search) }
+        let look = Task.detached(priority: .userInitiated) { nearNotebookIDs(matching: query, in: ModelContext(container)) }
+        let near = await withTaskCancellationHandler { await look.value } onCancel: { look.cancel() }
+        return (near, search.nearly)
+    }
+
+    /// The notebooks with every term of the query in their title, tags or text a letter or two off. Text is read a few
+    /// notebooks at a time, each lot in a context of its own, so a library of PDFs isn't held at once.
+    static func nearNotebookIDs(matching query: String, in context: ModelContext) -> Set<UUID> {
+        let search = SearchQuery(query).nearly
+        guard search.canBeNear else { return [] }
+        var labels: [UUID: String] = [:]
+        for record in (try? context.fetch(FetchDescriptor<NotebookRecord>())) ?? [] {
+            labels[record.id] = [record.title, record.tagsRaw, record.pageTagsRaw].joined(separator: "\n")
+        }
+        var withText = FetchDescriptor<NotebookSearchText>()
+        withText.propertiesToFetch = [\.notebookID]
+        let ids = ((try? context.fetch(withText)) ?? []).map(\.notebookID), hasText = Set(ids)
+        var found = Set(labels.filter { id, label in !hasText.contains(id) && search.matches(label) }.keys)
+        for start in stride(from: 0, to: ids.count, by: 16) {
+            if Task.isCancelled { return [] }
+            let batch = Array(ids[start..<min(start + 16, ids.count)])
+            let rows = (try? ModelContext(context.container).fetch(FetchDescriptor<NotebookSearchText>(predicate: #Predicate { batch.contains($0.notebookID) }))) ?? []
+            for row in rows where search.matches((labels[row.notebookID] ?? "") + "\n" + row.text) { found.insert(row.notebookID) }
+        }
+        return found
+    }
+
     /// Mustard under ink at night; on light paper the audit reads a pale band as faint text, so it deepens to ochre under cream.
     private static let highlighter = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .mustard : UIColor(hex: 0x806113) })
     private static let onHighlighter = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .onMustard : .labelCream })
 
     /// The snippet with the query and its terms in bold on a mustard band, so a match never relies on colour alone.
-    static func highlighted(_ snippet: String, query: String) -> AttributedString {
+    static func highlighted(_ snippet: String, query: String, near: Bool = false) -> AttributedString {
         var text = AttributedString(snippet)
-        for match in SearchQuery(query).highlights(in: snippet) {
+        for match in (near ? SearchQuery(query).nearly : SearchQuery(query)).highlights(in: snippet) {
             guard let range = Range(match, in: text) else { continue }
             text[range].backgroundColor = highlighter
             text[range].foregroundColor = onHighlighter
@@ -186,7 +232,7 @@ private struct PageHitCard: View {
                     } else {
                         Text(hit.place).metaStyle(.caption)
                     }
-                    Text(PageSearch.highlighted(hit.snippet, query: query))
+                    Text(PageSearch.highlighted(hit.snippet, query: query, near: hit.isNear))
                         .font(.subheadline)
                         .foregroundStyle(Color.ink)
                         .lineLimit(3)

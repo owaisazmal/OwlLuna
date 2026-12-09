@@ -745,6 +745,11 @@ final class LibraryStore {
         smartShelves = await Task.detached(priority: .userInitiated) { SmartShelfFile.read(root).shelves }.value
     }
 
+    /// Takes in the filters read at launch, before any change to them can have been made.
+    func takeSmartShelves(_ shelves: [SmartShelf]) {
+        if shelves != smartShelves { smartShelves = shelves }
+    }
+
     /// Replaces the saved filters. Writes are chained so they land in order, with a sync's shelf pass among them, and
     /// each takes only the shelves that changed, stamped, into the file as it is, keeping what this version can't read
     /// and what a sync brought in meanwhile.
@@ -816,7 +821,8 @@ final class LibraryStore {
     func indexHandwriting(package: NotebookPackage, pages: [NotebookPage]) {
         let id = package.id
         Task(priority: .utility) { [weak self] in
-            let text = await HandwritingIndexer.shared.index(HandwritingIndexer.Job(package: package, pages: pages))
+            let job = HandwritingIndexer.Job(package: package, pages: pages) { [weak self] text in await self?.updateSearchText(text, for: id) }
+            let text = await HandwritingIndexer.shared.index(job)
             self?.updateSearchText(text, for: id)
         }
     }

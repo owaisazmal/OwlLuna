@@ -77,6 +77,7 @@ struct EditorPanes: View {
             EditorScreen(notebookID: current.id, initialPageID: current.pageID, initialPlace: window.place(for: current), sceneID: sceneID, beforeClose: beforeClose) { closed(current.id) }
                 .id(current.id)
                 .environment(\.editorPane, window.beside == nil ? .single : .primary)
+                .environment(\.editorPaneWidth, size == .zero ? nil : split && !stacked ? length : size.width)
                 .frame(width: split && !stacked ? length : nil, height: split && stacked ? length : nil)
             if let beside = window.beside {
                 divider
@@ -86,6 +87,7 @@ struct EditorPanes: View {
                 }
                 .id(beside.id)
                 .environment(\.editorPane, .secondary)
+                .environment(\.editorPaneWidth, size == .zero ? nil : split && !stacked ? size.width - Self.dividerWidth - length : size.width)
             }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }

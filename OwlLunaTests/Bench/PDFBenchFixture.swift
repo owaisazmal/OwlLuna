@@ -308,20 +308,17 @@ enum PDFBenchFixture {
             UIGraphicsPopContext()
             drawLabel(number: page.number, in: ctx)
             ctx.restoreGState()
-            ctx.setBlendMode(.multiply)
-            ctx.setAlpha(0.35)
+            // UIImage draws with its own blend and alpha, so the grain is laid over the print by passing them in.
             let offset = CGFloat(rng.next() % 256)
             var tileY = -offset
             while tileY < pixels.height {
                 var tileX = -offset
                 while tileX < pixels.width {
-                    noise.draw(at: CGPoint(x: tileX, y: tileY))
+                    noise.draw(at: CGPoint(x: tileX, y: tileY), blendMode: .multiply, alpha: 0.35)
                     tileX += 256
                 }
                 tileY += 256
             }
-            ctx.setAlpha(1)
-            ctx.setBlendMode(.normal)
             ctx.scaleBy(x: k, y: k)
             drawMark(number: page.number, in: ctx)
         }

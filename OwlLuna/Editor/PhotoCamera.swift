@@ -21,7 +21,10 @@ struct PhotoCamera: View {
         return hasCamera
     }
 
-    private static let hasCamera = AVCaptureDevice.default(for: .video) != nil
+    nonisolated private static let hasCamera = AVCaptureDevice.default(for: .video) != nil
+
+    /// Looking for a camera takes a moment the first time, so it is done off the main thread before the editor asks.
+    nonisolated static func lookForCamera() { _ = hasCamera }
 
     var body: some View {
         GeometryReader { proxy in

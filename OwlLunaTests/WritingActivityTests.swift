@@ -152,6 +152,24 @@ final class WritingActivityTests: XCTestCase {
         XCTAssertTrue(ActivityFile.read(root).days.isEmpty)
     }
 
+    func testALogReadAtLaunchKeepsWhatWasRecordedBeforeItWasTakenIn() async throws {
+        let root = temporaryRoot(self)
+        let earlier = makeActivity(root)
+        let onDisk = UUID(), meanwhile = UUID()
+        earlier.record(notebook: onDisk, pages: [UUID()], at: .now)
+        await earlier.flush().value
+
+        let activity = makeActivity(root)
+        let read = WritingActivity.read(root)
+        activity.record(notebook: meanwhile, pages: [UUID(), UUID()], at: .now)
+        activity.take(read)
+        let today = ActivityFile.dayKey(for: .now, calendar: .current)
+        XCTAssertEqual(activity.log.days[today].map { Set($0.notebooks.keys) }, Set([onDisk, meanwhile]))
+        XCTAssertTrue(activity.hasHistory)
+        XCTAssertEqual(activity.week.pageCount, 3)
+        await activity.flush().value
+    }
+
     func testNothingIsRecordedWhileHistoryIsOff() async {
         let activity = makeActivity(temporaryRoot(self))
         await activity.load()

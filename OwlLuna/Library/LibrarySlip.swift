@@ -23,7 +23,8 @@ final class LibraryChangeCenter {
     }
 
     func dismiss() {
-        current = nil
+        // Setting it, even to nil again, lays the shelf out again.
+        if current != nil { current = nil }
     }
 
     func requestPermanentDelete(_ ids: [UUID]) {

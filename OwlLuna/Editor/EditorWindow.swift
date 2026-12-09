@@ -205,4 +205,6 @@ enum EditorPaneRole { case single, primary, secondary }
 
 extension EnvironmentValues {
     @Entry var editorPane = EditorPaneRole.single
+    /// How wide the pane is, once the window knows, for an editor to lay out its bar at that width from the start.
+    @Entry var editorPaneWidth: CGFloat? = nil
 }

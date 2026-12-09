@@ -9,6 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Add › Page Before Current adds a page in front of the one you are on, with the same ruling, colour and size, and goes to it. In the page navigator, a page's card has Insert Page Before above Insert Page After. Undo takes the page away.
+- Search finds handwriting that was read a letter or two wrong. When nothing on the shelf has the words exactly, the library looks again for whole words one letter off, or two in longer words, and marks the near word in each page's snippet. Find in Notebook does the same when nothing matches.
+
+### Changed
+
+- A scan, or a PDF of scanned pages, can be searched much sooner after it's added. Each page gets a quick reading first and its careful reading after, as before.
+- The library comes up sooner after a launch, and a notebook opens sooner, most of all the first one after a launch.
+- After a pinch out on a large whiteboard, its ink is drawn sharp straight away. Before, it could stay blank or blurred for a few seconds.
 
 ### Fixed
 

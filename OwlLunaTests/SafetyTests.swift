@@ -306,6 +306,33 @@ final class RegistrySafetyTests: XCTestCase {
         XCTAssertEqual(configured.value, 1)
         DocumentRegistry.shared.unregister(manifest.id, document: a)
     }
+
+    func testAClosedNotebookOpensAndSyncsOnlyOnceItsOldFilesAreCleared() async throws {
+        let root = temporaryRoot(self)
+        let manifest = NotebookManifest(title: "Tidied", defaults: PageDefaults(template: .blank, paperColor: .white, pageSize: .letter),
+                                        pages: [.template(.blank, color: .white, size: .letter)])
+        try await NotebookPackage(root: root, id: manifest.id).create(manifest)
+        let registry = DocumentRegistry.shared
+        let (cleared, clear) = AsyncStream<Void>.makeStream()
+        let tidied = Counter()
+        registry.tidy(manifest.id) {
+            for await _ in cleared {}
+            tidied.value += 1
+        }
+        let taken = registry.take(manifest.id)
+        if taken { registry.release(manifest.id) }
+        XCTAssertFalse(taken, "a sync waits while the old files go")
+
+        let opening = Task { try await registry.open(manifest.id, root: root, scene: nil) { _ in } }
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(registry.isOpening(manifest.id))
+        XCTAssertNil(registry.document(for: manifest.id), "and so does opening the notebook")
+
+        clear.finish()
+        let document = try await opening.value
+        defer { registry.unregister(manifest.id, document: document) }
+        XCTAssertEqual(tidied.value, 1, "which opens once they have gone")
+    }
 }
 
 final class StorageSafetyTests: XCTestCase {

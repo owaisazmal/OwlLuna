@@ -14,6 +14,9 @@ actor HandwritingIndexer {
     struct Job: Sendable {
         let package: NotebookPackage
         let pages: [NotebookPage]
+        /// When set, pages of a scan never read before get a quick reading first, this is handed the notebook's text once
+        /// they all have one, and each page is then read carefully.
+        var onQuickReading: (@Sendable (String) async -> Void)?
     }
 
     /// Queues recognition for pages whose text is missing or older than their ink. Returns the notebook's full text.
@@ -21,6 +24,9 @@ actor HandwritingIndexer {
     @discardableResult
     func index(_ job: Job, progress: @Sendable (Double) async -> Void = { _ in }) async -> String {
         let pdf = OpenPDF()
+        if let onQuickReading = job.onQuickReading, await readQuickly(job, pdf: pdf) {
+            await onQuickReading(LibraryIndex.searchText(in: job.package.textDirectory))
+        }
         for (done, page) in job.pages.enumerated() {
             await progress(Double(done) / Double(job.pages.count))
             guard !Task.isCancelled,
@@ -38,6 +44,49 @@ actor HandwritingIndexer {
             if running[page.id]?.token == token { running[page.id] = nil }
         }
         return LibraryIndex.searchText(in: job.package.textDirectory)
+    }
+
+    /// A careful reading of a dense scanned page takes seconds, a quick one a few tenths of a second with most words
+    /// right. Pages never read whose paper is a picture are read quickly, the rest of a PDF's pages as they always are.
+    /// A quick reading's stamp is never current, so the page is read carefully after. True when anything was written.
+    private func readQuickly(_ job: Job, pdf: OpenPDF) async -> Bool {
+        var wrote = false
+        for page in job.pages where page.hasPicture || page.hasPDFText {
+            guard !Task.isCancelled,
+                  FileManager.default.fileExists(atPath: job.package.manifestURL.path(percentEncoded: false)) else { break }
+            guard running[page.id] == nil, !Self.hasText(page, in: job.package) else { continue }
+            if let picture = await picture(of: page, in: job.package, pdf: pdf) {
+                guard let lines = await NotebookFind.readInBackground(picture, quickly: true)?.map(\.text.string),
+                      running[page.id] == nil, !Self.hasText(page, in: job.package) else { continue }
+                let typed = page.typedText
+                try? await job.package.writeText(Self.quickStamp + (lines + (typed.isEmpty ? [] : [typed])).joined(separator: "\n"), pageID: page.id)
+            } else {
+                let token = UUID()
+                let task = Task(priority: .utility) { await recognize(page, in: job.package, pdf: pdf) }
+                running[page.id] = (token, task)
+                await task.value
+                if running[page.id]?.token == token { running[page.id] = nil }
+            }
+            wrote = true
+        }
+        return wrote
+    }
+
+    static let quickStamp = "#ink:quick\n"
+
+    private nonisolated static func hasText(_ page: NotebookPage, in package: NotebookPackage) -> Bool {
+        FileManager.default.fileExists(atPath: package.textURL(page.id).path(percentEncoded: false))
+    }
+
+    /// The scan or photo a page shows, or the picture of a PDF page that is a picture of a page, drawn off the actor.
+    /// Nil for a page with text of its own.
+    private nonisolated func picture(of page: NotebookPage, in package: NotebookPackage, pdf: OpenPDF) async -> UIImage? {
+        if page.hasPDFText, case .pdf(let file, let index) = page.background, let sheet = pdf.page(index, of: package.assetURL(file)),
+           PDFText.isPicture(withText: sheet.string) {
+            return PDFText.picture(of: sheet)
+        }
+        guard page.hasPicture, case .image(let file) = page.background else { return nil }
+        return UIImage(contentsOfFile: package.assetURL(file).path(percentEncoded: false))
     }
 
     func cancel(page: UUID) {

@@ -414,6 +414,37 @@ final class PDFIntoNotebookTests: XCTestCase {
         XCTAssertTrue(record.isLocked)
         XCTAssertEqual(record.pageCount, 3)
     }
+
+    func testAPDFAddedWhileAClosedNotebookClearsOutItsOldFilesIsKept() async throws {
+        let store = try makeStore()
+        let notebook = try await makeNotebook(in: store)
+        let document = try await open(notebook.id, in: store)
+        // Its editor has closed: saved and let go, with the files of pages gone for good still being cleared out.
+        _ = await document.flush()
+        DocumentRegistry.shared.unregister(notebook.id, document: document)
+        let (cleared, clear) = AsyncStream<Void>.makeStream(), (tidied, tidy) = AsyncStream<Void>.makeStream()
+        DocumentRegistry.shared.tidy(notebook.id) {
+            for await _ in cleared {}
+            await document.collectGarbage()
+            tidy.finish()
+        }
+        let package = NotebookPackage(root: store.root, id: notebook.id)
+        let adding = Task { try await store.addPDF(from: try pdf("Handout", pages: 2), to: notebook.id) }
+        for _ in 0..<100 {
+            if try await package.readManifest().manifest.pages.count > notebook.pages.count { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let meanwhile = try await package.readManifest().manifest
+        XCTAssertEqual(meanwhile.pages.map(\.id), notebook.pages.map(\.id), "the PDF waits for the old files to go")
+
+        clear.finish()
+        let added = try await adding.value
+        for await _ in tidied {}
+        let saved = try await package.readManifest().manifest
+        XCTAssertEqual(saved.pages.map(\.id), notebook.pages.map(\.id) + added)
+        let kept = try XCTUnwrap(saved.pages.last?.background.assetFile)
+        XCTAssertEqual(CGPDFDocument(package.assetURL(kept) as CFURL)?.numberOfPages, 2, "and the PDF its pages stand on is kept")
+    }
 }
 
 /// A locked PDF's password prompt: what it was asked, and what it answers in turn.

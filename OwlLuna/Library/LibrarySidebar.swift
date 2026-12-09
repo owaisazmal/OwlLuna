@@ -10,6 +10,7 @@ struct LibrarySidebar: View {
     @Environment(LibraryChangeCenter.self) private var changes
     @Environment(\.undoManager) private var undoManager
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \FolderRecord.sortIndex) private var folders: [FolderRecord]
     @Query(filter: #Predicate<NotebookRecord> { $0.deletedAt == nil }) private var notebooks: [NotebookRecord]
@@ -239,7 +240,8 @@ struct LibrarySidebar: View {
     @ViewBuilder
     private func countLabel(_ count: Int?) -> some View {
         if let count, count > 0, !dynamicTypeSize.isAccessibilitySize {
-            Text(count, format: .number).font(.subheadline.monospacedDigit())
+            // Formatted here: a Text given a format style resolves it through an attributed string, slow at launch.
+            Text(count.formatted(.number.locale(locale))).font(.subheadline.monospacedDigit())
         }
     }
 

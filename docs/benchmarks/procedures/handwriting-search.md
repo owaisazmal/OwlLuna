@@ -4,7 +4,7 @@ Can you find a handwritten phrase later? This measures how long a new page takes
 
 ## What is timed and scored
 
-OwlLuna reads a notebook's handwriting when the notebook is closed: the save finishes, the library indexes the notebook, and Vision reads each page whose ink changed. `HandwritingSearchBench` takes the same path: `LibraryStore.indexHandwriting`, `HandwritingIndexer`, then the library search (`LibraryIndex.notebookIDs`, then `PageSearch.hits`).
+OwlLuna reads a notebook's handwriting when the notebook is closed: the save finishes, the library indexes the notebook, and Vision reads each page whose ink changed. `HandwritingSearchBench` takes the same path: `LibraryStore.indexHandwriting`, `HandwritingIndexer`, then the library search (`PageSearch.notebookIDs`, then `PageSearch.hits`). When no notebook on the shelf has the words exactly, the search looks again for whole words a letter or two off (one at 5 letters or more, two at 8 or more), as handwriting is often misread. Runs before 2026-12-08 searched for exact words only.
 
 - `searchable-time-<style>-<language>` starts when the new page's save is written and stops when a library search for one of the page's words returns it. The library's 250 ms pause after typing isn't included. A page over 30 s counts in `stalls over 30 s`. One with no text after 240 s fails `searchable-pages-…`, as does one none of its words find.
 - `word-accuracy-…` is the share of transcript words read exactly, in order, per page. Both texts are lower-cased and anything not a letter or digit becomes a space. Accents are kept. Words are matched along the cheapest word-by-word alignment.

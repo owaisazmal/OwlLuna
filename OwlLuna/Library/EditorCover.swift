@@ -15,12 +15,22 @@ private struct EditorCover<Editor: View>: ViewModifier {
     let window: EditorWindow
     @ViewBuilder let editor: (OpenNotebook) -> Editor
     @Environment(LibraryStore.self) private var store
+    @Environment(AppModel.self) private var app: AppModel?
     @State private var puttingAway = false
 
     func body(content: Content) -> some View {
         content.fullScreenCover(item: Binding(get: { enabled && !puttingAway ? open : nil }, set: { if $0 == nil { takenDown() } else { open = $0 } })) { item in
             editor(item).background(OutgoingSheetGuard())
         }
+        .task(id: app?.phase == .ready) { await warmUp() }
+        .onChange(of: open != nil) { _, opening in if opening { EditorWarmUp.start() } }
+    }
+
+    /// The first open is readied once the library has sat for a moment, or alongside a notebook that is already opening.
+    private func warmUp() async {
+        guard app?.phase != .starting else { return }
+        if open == nil { try? await Task.sleep(for: .milliseconds(500)) }
+        if !Task.isCancelled { EditorWarmUp.start() }
     }
 
     /// The library is back once what the editor had open is saved, and opens nothing meanwhile.

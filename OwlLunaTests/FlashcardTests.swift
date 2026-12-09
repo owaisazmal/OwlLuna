@@ -175,6 +175,31 @@ final class FlashcardTests: XCTestCase {
         XCTAssertEqual(Set(left.removed.keys), Set(cards.map(\.id)), "what is left says they were deleted, so another iPad's copy doesn't bring them back")
     }
 
+    func testCardsReadAtLaunchAreTakenInWithThoseMadeMeanwhileAndANotebookGoneIsForgotten() async throws {
+        let root = temporaryRoot(self)
+        let kept = try await makeNotebook(root), gone = try await makeNotebook(root)
+        let earlier = FlashcardLibrary(root: root)
+        await earlier.load()
+        earlier.add([card("On disk", "1")], to: kept.id)
+        earlier.add([card("Deleted with its notebook", "2")], to: gone.id)
+        await earlier.flush()
+
+        let library = FlashcardLibrary(root: root)
+        let held = library.held, read = FlashcardLibrary.read(root)
+        library.add([card("Made meanwhile", "3")], to: kept.id)
+        library.take(read, held: held)
+        XCTAssertTrue(library.isLoaded)
+        XCTAssertEqual(Set(library.cards(in: kept.id).map(\.front.text)), ["On disk", "Made meanwhile"])
+        XCTAssertEqual(library.cards(in: gone.id).map(\.front.text), ["Deleted with its notebook"])
+        await library.flush()
+
+        let heldBefore = library.held
+        try FileManager.default.removeItem(at: root.package(gone.id))
+        library.take(FlashcardLibrary.read(root), held: heldBefore)
+        XCTAssertTrue(library.cards(in: gone.id).isEmpty, "a notebook no longer on disk takes its cards with it")
+        XCTAssertEqual(Set(library.cards(in: kept.id).map(\.front.text)), ["On disk", "Made meanwhile"])
+    }
+
     func testADeletedCardPutBackKeepsItsPlaceItsScheduleAndItsClipping() async throws {
         let root = temporaryRoot(self)
         let manifest = try await makeNotebook(root)
