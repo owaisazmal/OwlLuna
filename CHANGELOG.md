@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add › Page Before Current adds a page in front of the one you are on, with the same ruling, colour and size, and goes to it. In the page navigator, a page's card has Insert Page Before above Insert Page After. Undo takes the page away.
 - Search finds handwriting that was read a letter or two wrong. When nothing on the shelf has the words exactly, the library looks again for whole words one letter off, or two in longer words, and marks the near word in each page's snippet. Find in Notebook does the same when nothing matches.
+- A shape the lasso holds on its own can be changed by its points. Lasso a line, arrow, rectangle, triangle, circle or ellipse drawn from Shapes or by holding the pen at the end of a stroke, and square tabs stand on its ends, corners or rim in place of the box's handles. Drag a line's end to change its length and direction, a rectangle's corner to resize it (it stays a rectangle, the opposite corner kept), a triangle's corner on its own, or a circle's rim to change its radius. While you drag, a tag shows the length and angle, the size or the radius, in centimetres or inches, and a line's end settles level, upright or at 45° when it comes near. Rectangles, triangles and ellipses keep the knob that turns them. Each drag is one Undo, and VoiceOver can step a tab. Hand-drawn ink, and more than one stroke, keep the box.
 
 ### Changed
 
@@ -20,6 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - On Chalkboard, and on light paper that Dark Mode shows dark, pen colours are named as they are written there. Ink is written lighter or darker on those pages, so Green wrote light green, Light Green wrote dark green and Light Blue wrote dark blue under the old names. The names now follow the ink: Light Green, Green, Dark Blue, Dark Pink, White for black and Light Brown for brown. A pen's options show its colours as they are written on that page, on the page's colour, as the lasso's Colour card already did. On light paper nothing changes.
+- A stroke taken away just after it was drawn, by Undo or by Snap Highlighter or a straightened shape putting another in its place, could stay drawn on the page until the next stroke. An undone highlight on a PDF page showed again while the pen was down over the same line and went when it lifted.
+- With Even Colour on, highlights no longer lose the grouping that keeps highlights drawn one after another from darkening where they cross once Even Colour is off.
 
 ## [1.0.0-build.9] - 2026-12-03
 

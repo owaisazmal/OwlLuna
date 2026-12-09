@@ -3,7 +3,9 @@ import PencilKit
 
 /// A canvas bound to one page. Its undo manager is a proxy so PencilKit never writes to the document stack.
 final class PageCanvasView: PKCanvasView {
-    var pageID: UUID?
+    var pageID: UUID? {
+        didSet { if pageID != oldValue { for canvas in both { canvas.mayShowGoneInk = false } } }
+    }
     var isLoaded = false
     weak var undoProxy: UndoManager?
     /// Counted lazily, only when an assistive technology asks, and reset whenever the drawing changes.
@@ -12,6 +14,8 @@ final class PageCanvasView: PKCanvasView {
     var tileChecks = 0
     /// A render found a tile of this canvas blank where ink runs, and it waits to be drawn again when the page is at rest.
     var awaitsRedraw = false
+    /// The canvas was given a drawing while it drew the stroke that landed live, so its tiles may picture strokes it no longer has.
+    var mayShowGoneInk = false
     private let holdGuard = LoneFingerHoldGuard()
     /// How many of PencilKit's handwriting holds wait for the guard, for tests.
     private(set) var guardedHolds = 0
@@ -317,6 +321,8 @@ final class PageCanvasView: PKCanvasView {
         heldWaits = 0
         // Nothing waits to be shown any more, but a canvas that lost a tile still waits for its rest; an emptied one has nothing to draw again.
         if ink.strokes.isEmpty { for canvas in both { canvas.awaitsRedraw = false } }
+        // PencilKit can draw such a canvas's tiles from the drawing it had, and show a stroke that was taken away until the next one lands (iOS 27.0 to 27.2).
+        for canvas in both where canvas.drawsLandedInkLive { canvas.mayShowGoneInk = true }
         if !both.contains(where: \.awaitsRedraw) { atRest?.cancel() }
         guard let ground else { return drawing = ink }
         let strokes = ink.strokes
@@ -618,9 +624,16 @@ final class PageCanvasView: PKCanvasView {
         return false
     }
 
+    /// Whether PencilKit still draws the stroke that last landed live, with its tiles put away until it has drawn them.
+    var drawsLandedInkLive: Bool { tileHolders(in: self).contains { $0.isHidden && $0.layer.sublayers?.isEmpty == false } }
+
     private func tileLayers(in view: UIView) -> [CALayer] {
-        guard NSStringFromClass(type(of: view)) == "PKCanvasAttachmentView" else { return view.subviews.flatMap { tileLayers(in: $0) } }
-        return view.subviews.flatMap { holder in (holder.layer.sublayers ?? []).filter { $0.delegate == nil } }
+        tileHolders(in: view).flatMap { holder in (holder.layer.sublayers ?? []).filter { $0.delegate == nil } }
+    }
+
+    private func tileHolders(in view: UIView) -> [UIView] {
+        guard NSStringFromClass(type(of: view)) == "PKCanvasAttachmentView" else { return view.subviews.flatMap { tileHolders(in: $0) } }
+        return view.subviews
     }
 
     /// The page's own actions for assistive technologies, such as turning it in single flow.

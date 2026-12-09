@@ -270,6 +270,19 @@ final class InkLassoOverlay: UIView {
     private var lifted: [(view: UIImageView, rect: CGRect)] = []
     /// What a drag has done to the lifted ink so far, in stack points.
     private var change = CGAffineTransform.identity
+    /// A shape held alone wears tabs on its own points instead of the box's handles.
+    private(set) var shapeTabs: [ShapeTab] = []
+    /// Whether a held shape keeps the box's knob to be turned by: not a line, an arrow or a circle.
+    private(set) var shapeTurns = false
+    private var shapeGrips: [ShapeGrip] = []
+    /// A step on a shape's tab from an assistive technology.
+    var onShapeStep: ((ShapeHandle, _ up: Bool) -> Void)?
+    /// The shape as a dragged tab has reshaped it so far, in stack points, drawn in its ink's colour and width.
+    private let preview = CAShapeLayer()
+    private var previewPoints: [CGPoint] = []
+    private var previewWidth: CGFloat = 1
+    private let measureTag = MeasureTag()
+    private var tagPoint: CGPoint?
 
     /// The upright rectangle round what is caught, in stack points.
     var selectionBounds: CGRect? { selectionBox?.bounds }
@@ -287,6 +300,10 @@ final class InkLassoOverlay: UIView {
             if dash { layer.lineDashPattern = [7, 5] }
             self.layer.addSublayer(layer)
         }
+        preview.fillColor = nil
+        preview.lineCap = .round
+        preview.lineJoin = .round
+        layer.insertSublayer(preview, at: 0)
         floating.isUserInteractionEnabled = false
         addSubview(floating)
         for grip in grips {
@@ -294,6 +311,8 @@ final class InkLassoOverlay: UIView {
             grip.onStep = { [weak self, handle = grip.handle] up in self?.onStep?(handle, up) }
             addSubview(grip)
         }
+        measureTag.isHidden = true
+        addSubview(measureTag)
         colour()
         registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self]) { (self: Self, _) in self.colour() }
     }
@@ -310,6 +329,7 @@ final class InkLassoOverlay: UIView {
         for line in [lasso, outline, stalk] { line.strokeColor = mustard }
         for line in [lassoUnder, outlineUnder, stalkUnder] { line.strokeColor = ink }
         for grip in grips { grip.colour(traitCollection) }
+        for grip in shapeGrips { grip.colour(traitCollection) }
     }
 
     private func onScreen(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x * scale, y: point.y * scale) }
@@ -320,7 +340,7 @@ final class InkLassoOverlay: UIView {
     }
 
     private func redraw() {
-        let layout = layout, handled = hasHandles && path.isEmpty
+        let layout = layout, handled = hasHandles && path.isEmpty, boxHandled = handled && shapeTabs.isEmpty, knobbed = boxHandled || handled && shapeTurns
         // The box and its handles go to the screen together.
         CATransaction.withoutActions {
             let line = UIBezierPath()
@@ -336,7 +356,7 @@ final class InkLassoOverlay: UIView {
                 let stem = UIBezierPath()
                 stem.move(to: layout.stalkFoot)
                 stem.addLine(to: layout.center(of: .knob))
-                stalk.path = handled ? stem.cgPath : nil
+                stalk.path = knobbed ? stem.cgPath : nil
             } else {
                 outline.path = nil
                 stalk.path = nil
@@ -344,14 +364,24 @@ final class InkLassoOverlay: UIView {
             outlineUnder.path = outline.path
             stalkUnder.path = stalk.path
             for grip in grips {
-                grip.isHidden = layout == nil || !handled
-                guard let layout, handled else { continue }
+                let shown = grip.handle == .knob ? knobbed : boxHandled
+                grip.isHidden = layout == nil || !shown
+                guard let layout, shown else { continue }
                 grip.transform = .identity
                 grip.center = layout.center(of: grip.handle)
                 grip.transform = CGAffineTransform(rotationAngle: layout.box.turn)
                 if let selectionBox { grip.show(selectionBox.applying(change)) }
             }
+            for (grip, shown) in zip(shapeGrips, shapeTabs) {
+                grip.isHidden = layout == nil || !handled
+                grip.center = onScreen(shown.at.applying(change))
+            }
+            let reshaped = UIBezierPath()
+            for (index, point) in previewPoints.enumerated() { index == 0 ? reshaped.move(to: onScreen(point)) : reshaped.addLine(to: onScreen(point)) }
+            preview.path = previewPoints.isEmpty ? nil : reshaped.cgPath
+            preview.lineWidth = previewWidth * scale
         }
+        measureTag.show(tagPoint == nil ? nil : tagText, near: onScreen(tagPoint ?? .zero), in: visibleArea)
         for item in lifted { item.view.frame = item.rect.scaled(by: scale) }
         floating.transform = CGAffineTransform(a: change.a, b: change.b, c: change.c, d: change.d, tx: change.tx * scale, ty: change.ty * scale)
     }
@@ -388,7 +418,84 @@ final class InkLassoOverlay: UIView {
     /// The handle a touch at a point of the stack takes hold of, if it lands on one.
     func handle(at point: CGPoint) -> InkHandle? {
         guard hasHandles, path.isEmpty, let layout else { return nil }
-        return layout.handle(at: onScreen(point))
+        if shapeTabs.isEmpty { return layout.handle(at: onScreen(point)) }
+        guard shapeTurns, let knob = knobDistance(onScreen(point)), knob <= InkBoxLayout.reach, knob <= nearestTab(onScreen(point))?.distance ?? .infinity else { return nil }
+        return .knob
+    }
+
+    /// How far a point on the screen is from the knob's middle, along the screen's sides, while a held shape shows it.
+    private func knobDistance(_ screen: CGPoint) -> CGFloat? {
+        guard shapeTurns, let layout else { return nil }
+        let knob = layout.center(of: .knob)
+        return max(abs(screen.x - knob.x), abs(screen.y - knob.y))
+    }
+
+    // MARK: A shape held alone
+
+    private var tagText: String?
+
+    /// The part of the overlay on the screen, in its own points.
+    private var visibleArea: CGRect {
+        guard let window else { return bounds }
+        let shown = convert(window.bounds, from: window).intersection(bounds)
+        return shown.isNull ? bounds : shown
+    }
+
+    /// Puts tabs on a held shape's points, or takes them away for the box's handles.
+    func showShapeTabs(_ tabs: [ShapeTab], turns: Bool = false) {
+        while shapeGrips.count < tabs.count {
+            let grip = ShapeGrip()
+            let index = shapeGrips.count
+            grip.onStep = { [weak self] up in
+                guard let self, shapeTabs.indices.contains(index) else { return }
+                onShapeStep?(shapeTabs[index].handle, up)
+            }
+            grip.colour(traitCollection)
+            insertSubview(grip, belowSubview: measureTag)
+            shapeGrips.append(grip)
+        }
+        while shapeGrips.count > tabs.count { shapeGrips.removeLast().removeFromSuperview() }
+        shapeTabs = tabs
+        shapeTurns = turns && !tabs.isEmpty
+        for (grip, shown) in zip(shapeGrips, tabs) { grip.show(shown) }
+        redraw()
+    }
+
+    /// The tab a touch at a point of the stack takes hold of: the nearest within a fingertip, or less where tabs
+    /// stand close, so there is room between them to move the shape by.
+    /// The knob, where a held shape keeps it, takes a touch nearer to it than to any tab.
+    func shapeTab(at point: CGPoint) -> ShapeHandle? {
+        guard hasHandles, path.isEmpty, selectionBox != nil, let nearest = nearestTab(onScreen(point)) else { return nil }
+        if let knob = knobDistance(onScreen(point)), knob <= InkBoxLayout.reach, knob < nearest.distance { return nil }
+        return nearest.handle
+    }
+
+    private func nearestTab(_ screen: CGPoint) -> (handle: ShapeHandle, distance: CGFloat)? {
+        let spots = shapeTabs.map { onScreen($0.at.applying(change)) }
+        var nearest: (handle: ShapeHandle, distance: CGFloat)?
+        for (index, spot) in spots.enumerated() {
+            let neighbour = spots.enumerated().filter { $0.offset != index }.map { hypot($0.element.x - spot.x, $0.element.y - spot.y) }.min() ?? .infinity
+            let reach = min(InkBoxLayout.reach, max(10, 0.35 * neighbour)), distance = max(abs(screen.x - spot.x), abs(screen.y - spot.y))
+            if distance <= reach, distance < nearest?.distance ?? .infinity { nearest = (shapeTabs[index].handle, distance) }
+        }
+        return nearest
+    }
+
+    /// Shows a shape being reshaped: its outline in stack points, drawn `width` broad in `color`, its tabs where they
+    /// are now, and the tag by the dragged one.
+    func showReshape(_ outline: [CGPoint], color: UIColor, width: CGFloat, tabs: [ShapeTab], tag text: String?, near point: CGPoint) {
+        previewPoints = outline
+        previewWidth = width
+        preview.strokeColor = color.cgColor
+        tagText = text
+        tagPoint = point
+        showShapeTabs(tabs, turns: shapeTurns)
+    }
+
+    private func endReshape() {
+        previewPoints = []
+        tagText = nil
+        tagPoint = nil
     }
 
     /// Shows the caught ink as pictures that follow a drag; the canvases have stopped drawing it.
@@ -412,6 +519,7 @@ final class InkLassoOverlay: UIView {
         lifted.forEach { $0.view.removeFromSuperview() }
         lifted = []
         change = .identity
+        endReshape()
         redraw()
     }
 }
