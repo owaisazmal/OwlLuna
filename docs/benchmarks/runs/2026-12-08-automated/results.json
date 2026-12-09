@@ -6,8 +6,8 @@
   "app": {
     "version": "1.0",
     "build": "9",
-    "commit": "037eff2",
-    "dirty": true,
+    "commit": "deddc60",
+    "dirty": false,
     "configuration": "Debug"
   },
   "device": {
