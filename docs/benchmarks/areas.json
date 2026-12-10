@@ -31,18 +31,18 @@
       "question": "How long from opening OwlLuna to the first stroke?",
       "procedure": "procedures/start-writing.md",
       "method": "automated",
-      "setup": "Notebooks of 3 and 100 pages, five launches and five returns each, with one stroke written after each. The app's own time starts when its code does.",
+      "setup": "Notebooks of 3 and 100 pages. Launch times are from an optimised build started with no test attached; the strokes are written after five launches and five returns of the Debug build. The app's own time starts when its code does.",
       "featured": [
         {
-          "id": "cold-app-ready-small",
+          "id": "optimised-app-ready-small",
           "label": "Launch until a page takes ink, the app's own time"
         },
         {
-          "id": "cold-app-ready-heavy",
+          "id": "optimised-app-ready-heavy",
           "label": "Same, 100-page notebook"
         },
         {
-          "id": "cold-ready-heavy",
+          "id": "optimised-ready-heavy",
           "label": "With the app loading first, 100-page notebook"
         },
         {

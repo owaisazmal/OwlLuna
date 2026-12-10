@@ -53,9 +53,12 @@ final class ToolTrayUITests: XCTestCase {
             }
             // An element's own swipe finds no visible frame in a popover on a screen on its side; the window's points do.
             let window = app.windows.firstMatch
+            // Dragged from the middle of what shows of it: a tall row's own middle can lie under the card's foot, where a press closes the card.
             func scrollUp(from element: XCUIElement) {
-                let x = element.frame.midX / window.frame.width
-                window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: element.frame.midY / window.frame.height))
+                let frame = element.frame, foot = tray.frame.minY - 8
+                let y = foot > frame.minY ? (frame.minY + min(frame.maxY, foot)) / 2 : frame.midY
+                let x = frame.midX / window.frame.width
+                window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y / window.frame.height))
                     .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.04)))
             }
             // Options that don't fit scroll; they are dragged from the roll, then from the switch, never from a bar.

@@ -17,17 +17,23 @@ The bench opens the notebook once, goes to the Home Screen and stops the app. Fr
 2. Return: XCUITest goes to the Home Screen, waits 2 s, brings the app back and draws another stroke.
 3. Home Screen, then the app is stopped. Five runs per notebook.
 
+## Launches with no test attached
+
+An app that XCUITest drives takes more than twice as long to be ready for ink. So after the tests, `run.py` starts the app itself from the command line (`Scripts/benchmarks/launches.py`) with `-benchProbes` and reads the marks the app prints once the page is ready (`BENCH-LAUNCH {…}`). It sets the window to reopen the bench notebook, launches once to warm up, then five times per notebook, stopping the app 4 s after each is ready. No stroke is written.
+
+It does this with the Debug build the tests use (`launch-` results) and with an optimised build of the same code (`optimised-` results): the Release configuration built with `SWIFT_ACTIVE_COMPILATION_CONDITIONS=BENCH`, which keeps only the bench launch arguments, `BenchProbes` and the rule that skips the splash under them. It loads no Debug libraries and is the closest here to an App Store build. On 2026-12-09 it was only 2 to 4% quicker than Debug: the time goes to SwiftUI, UIKit and PencilKit, which are optimised in both builds.
+
 ## Timers
 
-The app keeps the times itself (`OwlLuna/App/BenchProbes.swift`, Debug only) and shows them as JSON in a label for the test to read, so XCUITest's own driving is not counted. A cold launch starts at the process's start time from the kernel (`sysctl` `kinfo_proc`); a return starts when the app is told it is coming to the foreground.
+The app keeps the times itself (`OwlLuna/App/BenchProbes.swift`, Debug and BENCH builds only) and shows them as JSON in a label for the test to read, so XCUITest's own driving is not counted. A cold launch starts at the process's start time from the kernel (`sysctl` `kinfo_proc`); a return starts when the app is told it is coming to the foreground.
 
-- App code: the app delegate's `didFinishLaunching`. Before it is dyld loading the app, which in a Debug build is most of the time, and, in a UI test, XCUITest setting up.
+- App code: the app delegate's `didFinishLaunching`. Before it the system starts the process and loads the app and its frameworks, and, in a UI test, XCUITest sets up.
 - First frame: the display time of the first frame after the library has its notebooks or the editor has appeared, whichever is first.
 - Ready for ink: the reopened page's ink is on screen, where the "Open to first ink" signpost ends. On a return the editor is already there, so the first frame is when it can take ink.
 - Touch-down and stroke end: PencilKit's calls as the stroke begins and when it is added to the page. The time between them is XCUITest's drag and is not published.
 - Retained: the page's ink file on disk decodes with a stroke of the new stroke's creation date. The file is read again each time it changes, checked every 10 ms. This includes the app's 1.2 s autosave delay. After a cold launch it is usually shorter: opening a notebook makes sure a save starts within 5 s, and the bench's stroke ends about 4 s after the open, so `cold-save` is mostly 5 s minus the time to the stroke. A faster open makes it longer, though the stroke reaches disk at the same moment.
 
-The results from process start include that loading. The `cold-app-` results start at `didFinishLaunching` instead, so they are the app's own time, and `cold-phase-` splits it with marks in the app's startup, each a Debug-only call that does nothing in a Release build:
+The results from process start include that loading. The `cold-app-` results start at `didFinishLaunching` instead, so they are the app's own time, and `cold-phase-` splits it with marks in the app's startup, each a call that does nothing in an App Store build:
 
 | step | from mark | to mark |
 | --- | --- | --- |
@@ -58,6 +64,11 @@ Results, each id ending in `-small` or `-heavy`:
 | `return-save` | stroke end | retained |
 | `return-total` | `return-first-frame` plus `return-save` | |
 | `cold-retained`, `return-retained` | check: the stroke reached the disk within 20 s | |
+| `launch-to-app-code`, `optimised-to-app-code` | process start | app code |
+| `launch-ready`, `optimised-ready` | process start | ready for ink |
+| `launch-app-first-frame`, `optimised-app-first-frame` | app code | first frame |
+| `launch-app-ready`, `optimised-app-ready` | app code | ready for ink |
+| `optimised-phase-scene` and the other steps | the steps above, in the optimised build | |
 
 ## Run it
 
@@ -71,11 +82,11 @@ Or with xcodebuild:
 TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination '<destination>' -parallel-testing-enabled NO -only-testing:OwlLunaUITests/StartWritingBench
 ```
 
-`<destination>` is any iPad that Xcode lists. It takes about 5 min, 2 min 20 s per notebook.
+`<destination>` is any iPad that Xcode lists. The tests take about 5 min, 2 min 20 s per notebook, and the launches about 4 min more after building the optimised app once. `--skip-launches` leaves the launches out; the xcodebuild command runs only the tests.
 
 ## Limits
 
-- About 3 s of a cold launch passes before the app's code runs, most of it dyld loading the Debug build's libraries. Compare `cold-app-ready` between builds, and time an App Store build with Instruments' App Launch template.
+- About 1.7 s of a cold launch passes before the app's code runs, 2.4 s under XCUITest, and the optimised build takes as long as Debug: the system's log shows the process's first line about 1.7 s after it is made, before any of the app's code. That part is the bench's, not the app's. Compare `optimised-app-ready` between builds, and time an App Store build with Instruments' App Launch template.
 - In the app's own time the main thread is almost never idle: SwiftUI builds the first screens, and each startup step that waits on a file read or another task only goes on when the main thread has a turn. A step shows when the user would see it done, not how much work it does.
 - On 2026-12-08 the library was built while the notebook reopened, so `reopen` and `document-open` took about 0.2 s more each while `library-scan`, `library-load` and `page-ink` took less. Since 2026-12-09 a launch that reopens a notebook builds the library only once the notebook closes, so every step takes less. Compare `cold-app-ready` across those dates, not the steps.
 - A cold launch here is not one after a restart: the app's code and the system's caches stay in memory. Restart the iPad first for a true first launch.

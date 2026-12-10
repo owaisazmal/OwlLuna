@@ -41,6 +41,7 @@ struct OwlLunaSettingsView: View {
     @State private var agendaMessage: String?
     @State private var confirmingHistoryClear = false
     @State private var backupWork: BackupWork?
+    @State private var backupProgress: LibraryBackup.Progress?
     @State private var backingUp: Task<Void, Never>?
     @State private var lastBackup: URL?
     @State private var sharedBackup: SharedFile?
@@ -366,16 +367,21 @@ struct OwlLunaSettingsView: View {
 
     private var backupSection: some View {
         SettingsSection("Backup", note: "A backup is one file holding your whole library: every notebook, locked or recently deleted ones included, with your folders, smart shelves, stickers and writing history. It is not encrypted, so keep it somewhere you trust. Restoring adds what is missing and never replaces a notebook: one that differs from the backup comes back beside yours as a copy.") {
-            SettingsActionRow(title: "Back Up Library…", systemImage: "externaldrive", isBusy: backupWork == .backingUp, action: backUp)
+            SettingsActionRow(title: "Back Up Library…", systemImage: "externaldrive", isBusy: backupWork == .backingUp && backupTicks == nil, action: backUp)
                 .accessibilityIdentifier("settings.backup.create")
             if let lastBackup {
                 SettingsActionRow(title: "Share the Backup Again", systemImage: "square.and.arrow.up") { shareAgain(lastBackup) }
                     .accessibilityIdentifier("settings.backup.share")
             }
-            SettingsActionRow(title: "Restore from a Backup…", systemImage: "arrow.counterclockwise", isBusy: backupWork == .restoring) {
+            SettingsActionRow(title: "Restore from a Backup…", systemImage: "arrow.counterclockwise", isBusy: backupWork == .restoring && backupTicks == nil) {
                 choosingBackup = true
             }
             .accessibilityIdentifier("settings.backup.restore")
+            if let ticks = backupTicks {
+                SyncTicks(title: ticks.title, progress: ticks.progress)
+                    .accessibilityIdentifier("settings.backup.progress")
+                    .settingsRow()
+            }
         }
         .disabled(backupWork != nil)
     }
@@ -420,12 +426,32 @@ struct OwlLunaSettingsView: View {
         }
     }
 
+    /// The words and ticks for a backup or a restore under way, once it is known to hold several notebooks.
+    private var backupTicks: (title: Text, progress: SyncProgress)? {
+        guard backupWork != nil, let progress = backupProgress, progress.total > 1 else { return nil }
+        let count = min(progress.done + 1, progress.total), whole = SyncProgress(done: progress.total, total: progress.total)
+        switch progress.step {
+        case .writing: return (Text("Backing up \(count) of \(progress.total) notebooks"), SyncProgress(done: progress.done, total: progress.total))
+        case .checking: return (Text("Checking the backup"), whole)
+        case .unpacking: return (Text("Restoring \(count) of \(progress.total) notebooks"), SyncProgress(done: progress.done, total: progress.total))
+        case .adding, .reading: return (Text("Adding the notebooks to your library"), whole)
+        }
+    }
+
+    /// Takes each report to the screen, in the order they were made.
+    private var showingProgress: LibraryBackup.Report {
+        let shown = $backupProgress
+        return { step in DispatchQueue.main.async { shown.wrappedValue = step } }
+    }
+
     private func backUp() {
         backupWork = .backingUp
+        backupProgress = nil
+        let progress = showingProgress
         backingUp = Task {
             defer { backupWork = nil }
             do {
-                guard let url = try await store.backupToShare() else { return }
+                guard let url = try await store.backupToShare(progress: progress) else { return }
                 guard !Task.isCancelled else { return ExportFolder.discard([url]) }
                 if let lastBackup { ExportFolder.discard([lastBackup]) }
                 lastBackup = url
@@ -448,12 +474,14 @@ struct OwlLunaSettingsView: View {
 
     private func restore(_ url: URL) {
         backupWork = .restoring
+        backupProgress = nil
+        let progress = showingProgress
         Task {
             defer { backupWork = nil }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
-                let summary = try await store.restoreBackup(from: url)
+                let summary = try await store.restoreBackup(from: url, progress: progress)
                 await activity.load()
                 await AppModel.shared.flashcards.load()
                 backupMessage = summary.message

@@ -162,9 +162,9 @@ final class AppModel {
     }
 }
 
-/// Test-only launch arguments. A Release build reads none of them.
+/// Test-only launch arguments. A Release build reads none of them, unless it is built with `BENCH` for the benchmarks.
 enum LaunchOptions {
-    #if DEBUG
+    #if DEBUG || BENCH
     static let arguments = ProcessInfo.processInfo.arguments
 
     static func value(_ key: String) -> String? {

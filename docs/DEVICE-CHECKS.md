@@ -388,7 +388,7 @@ The files have only been opened in Chrome and Quick Look on a Mac, never in a dr
 4. Change the notebook's ink and restore the original backup. The earlier notebook comes back as a copy beside the edited one, with its picture and ink intact.
 5. Choose a PDF or text file for restore. It reports that the file isn't an OwlLuna backup and leaves the library unchanged.
 
-Expect: backups are never greyed out solely because Files reports a generic type. Repeat after updating an existing installation, and with an iCloud backup that Files has removed from local storage. Keep screenshots of the picker and each restore result, with the storage provider and file extension.
+Expect: backups are never greyed out solely because Files reports a generic type. With several notebooks, a row of ticks counts them during a backup and a restore. Repeat after updating an existing installation, and with an iCloud backup that Files has removed from local storage. Keep screenshots of the picker and each restore result, with the storage provider and file extension.
 
 ## Face ID
 

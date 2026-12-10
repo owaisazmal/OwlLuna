@@ -1,8 +1,9 @@
 import UIKit
 import PencilKit
 
-#if DEBUG
+#if DEBUG || BENCH
 /// `-benchProbes`: when a cold launch or a return is ready for ink and has its first stroke on disk, shown as JSON in `bench.startWriting.phases`.
+/// A cold launch's marks are also printed as a `BENCH-LAUNCH` line once it is ready, for launches timed with no test attached.
 @MainActor
 final class BenchProbes: NSObject {
     static let shared = BenchProbes()
@@ -21,6 +22,7 @@ final class BenchProbes: NSObject {
     private var sequence = 0
     private var link: CADisplayLink?
     private var shown = false
+    private var launchPrinted = false
     private var wentAway = false
     private var window: UIWindow?
     private var label: UILabel?
@@ -93,6 +95,10 @@ final class BenchProbes: NSObject {
         guard var record, record.marks[name] == nil else { return }
         record.marks[name] = (time - record.start) * 1000
         self.record = record
+        if record.kind == "cold", !launchPrinted, record.marks["editorReady"] != nil, record.marks["firstFrame"] != nil {
+            launchPrinted = true
+            FileHandle.standardOutput.write(Data("BENCH-LAUNCH \(Self.json(record))\n".utf8))
+        }
     }
 
     @objc private func wentToBackground() {
@@ -113,11 +119,15 @@ final class BenchProbes: NSObject {
 
     private func publish() {
         guard let record else { return }
+        if label == nil { install() }
+        label?.text = Self.json(record)
+    }
+
+    private static func json(_ record: Record) -> String {
         var fields: [String: Any] = ["kind": record.kind, "sequence": record.sequence, "retained": record.marks["retained"] != nil]
         for (name, value) in record.marks { fields[name + "Ms"] = (value * 10).rounded() / 10 }
-        guard let data = try? JSONSerialization.data(withJSONObject: fields, options: .sortedKeys) else { return }
-        if label == nil { install() }
-        label?.text = String(decoding: data, as: UTF8.self)
+        let data = (try? JSONSerialization.data(withJSONObject: fields, options: .sortedKeys)) ?? Data()
+        return String(decoding: data, as: UTF8.self)
     }
 
     private func install() {

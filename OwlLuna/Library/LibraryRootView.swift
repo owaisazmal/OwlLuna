@@ -426,7 +426,8 @@ struct LibraryRootView: View {
         triedRestore = true
         defer { if open == nil { libraryWaits = false } }
         BenchProbes.phase("reopenBegins")
-        WindowMemory.keep(only: Set(UIApplication.shared.openSessions.map(\.persistentIdentifier)))
+        // After the app was stopped iPadOS can list no sessions at all here, so this window always keeps its own.
+        WindowMemory.keep(only: Set(UIApplication.shared.openSessions.map(\.persistentIdentifier)).union([sceneID]))
         if WindowMemory.restoreCrashed(in: sceneID) {
             restoredNotebook = ""
             return

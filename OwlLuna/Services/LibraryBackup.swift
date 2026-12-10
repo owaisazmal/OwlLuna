@@ -39,7 +39,19 @@ enum LibraryBackup {
         var journal: UUID?
 
         var isEmpty: Bool { added + copies + cardsMerged + folders + stickers + papers + smartShelves == 0 }
+        /// Every notebook the backup held.
+        var notebooks: Int { added + copies + unchanged + cardsMerged + unreadable }
     }
+
+    /// How far a backup or a restore has got, in notebooks. `total` is 0 until it is known.
+    struct Progress: Sendable, Equatable {
+        enum Step: Sendable { case writing, checking, unpacking, adding, reading }
+        var step: Step
+        var done = 0
+        var total = 0
+    }
+
+    typealias Report = @Sendable (Progress) -> Void
 
     enum Failure: LocalizedError, Equatable {
         case notABackup, newer, archive, needsPasscode, noRoom, unreadable, unverified
@@ -84,10 +96,10 @@ enum LibraryBackup {
     }
 
     /// Writes a backup to a temporary file, reads it back, and returns it. Open notebooks should be saved first.
-    static func create(root: StorageRoot, journal: UUID? = nil, now: Date = .now,
+    static func create(root: StorageRoot, journal: UUID? = nil, now: Date = .now, progress: @escaping Report = { _ in },
                        through disk: (ArchiveByteStream) -> ArchiveByteStream? = { $0 }) throws -> URL {
         do {
-            return try write(root: root, journal: journal, now: now, through: disk)
+            return try write(root: root, journal: journal, now: now, progress: progress, through: disk)
         } catch is ArchiveError {
             throw Failure.archive
         } catch {
@@ -95,7 +107,8 @@ enum LibraryBackup {
         }
     }
 
-    private static func write(root: StorageRoot, journal: UUID?, now: Date, through disk: (ArchiveByteStream) -> ArchiveByteStream?) throws -> URL {
+    private static func write(root: StorageRoot, journal: UUID?, now: Date, progress: @escaping Report,
+                              through disk: (ArchiveByteStream) -> ArchiveByteStream?) throws -> URL {
         let fileManager = FileManager.default
         return try ExportFolder.make(.backup) { directory in
             let staging = directory.appending(path: "info", directoryHint: .isDirectory)
@@ -114,9 +127,15 @@ enum LibraryBackup {
                   let file = ArchiveByteStream.fileStream(path: FilePath(destination.path(percentEncoded: false)), mode: .writeOnly, options: [.create, .truncate],
                                                           permissions: FilePermissions(rawValue: 0o644)).flatMap(disk) else { throw Failure.archive }
             streams.insert(file.close, at: 0)
-            guard let compress = ArchiveByteStream.compressionStream(using: .lzfse, writingTo: file) else { throw Failure.archive }
+            // Most of a library is already compressed (PDFs, recordings, pictures), so the lighter LZ4 gives up little. Restore reads either.
+            guard let compress = ArchiveByteStream.compressionStream(using: .lz4, writingTo: file) else { throw Failure.archive }
             streams.insert(compress.close, at: 0)
-            guard let encode = ArchiveStream.encodeStream(writingTo: compress) else { throw Failure.archive }
+            let tally = NotebookTally(.writing, total: ids.count, report: progress)
+            let written: ArchiveHeader.EntryFilter = { message, path, _ in
+                if message == .encodeWriting { tally.passes(path) }
+                return .ok
+            }
+            guard let encode = ArchiveStream.encodeStream(writingTo: compress, selectUsing: written) else { throw Failure.archive }
             streams.insert(encode.close, at: 0)
 
             // Thumbnails are a cache, and a half-deleted notebook isn't part of the library.
@@ -131,6 +150,7 @@ enum LibraryBackup {
             }
             // The last compressed block is written as the streams close.
             while !streams.isEmpty { try streams.removeFirst()() }
+            progress(Progress(step: .checking, done: ids.count, total: ids.count))
             guard (try? notebooks(in: destination)) == ids else { throw Failure.unverified }
             return destination
         }
@@ -159,8 +179,9 @@ enum LibraryBackup {
         }
     }
 
-    private static func extract(_ archive: URL, to directory: URL) throws {
+    private static func extract(_ archive: URL, to directory: URL, progress: @escaping Report) throws {
         try reading(archive, unopened: .unreadable, undecodable: .notABackup) { decode in
+            let tally = NotebookTally(.unpacking, report: progress)
             // A file that can't be written, on a full disk or otherwise, is only reported here, from another thread.
             let failed = OSAllocatedUnfairLock<Int32?>(initialState: nil)
             let inside: ArchiveHeader.EntryFilter = { message, path, _ in
@@ -168,6 +189,13 @@ enum LibraryBackup {
                     let code = errno
                     failed.withLock { $0 = $0 ?? code }
                     return .cancel
+                }
+                // backup.json leads the archive, so the count is known almost at once.
+                if message == .extractEnd, path.string == infoFile {
+                    let info = (try? Data(contentsOf: directory.appending(path: infoFile))).flatMap { try? JSONValue.parse($0) }
+                    if let count = info?["notebooks"]?.doubleValue { tally.know(total: Int(count)) }
+                } else if message == .extractBegin {
+                    tally.passes(path)
                 }
                 // Nothing is written outside the folder the backup is unpacked into.
                 return path.isAbsolute || path.components.contains { $0.string == ".." } ? .skip : .ok
@@ -193,21 +221,23 @@ enum LibraryBackup {
     /// state comes back beside it as a copy. `indexed` are the folders the index has, which stand in for a folder list
     /// here that can't be read. The caller refreshes the index afterwards.
     static func restore(from archive: URL, into root: StorageRoot, keepsHistory: Bool = true, now: Date = .now, indexed: [FolderEntry] = [],
+                        progress: @escaping Report = { _ in },
                         beforeRewrite: @Sendable (NotebookPackage) async throws -> Void = { _ in }) async throws -> Summary {
         do {
-            return try await restoring(from: archive, into: root, keepsHistory: keepsHistory, now: now, indexed: indexed, beforeRewrite: beforeRewrite)
+            return try await restoring(from: archive, into: root, keepsHistory: keepsHistory, now: now, indexed: indexed, progress: progress,
+                                       beforeRewrite: beforeRewrite)
         } catch {
             throw Failure.explaining(error)
         }
     }
 
     private static func restoring(from archive: URL, into root: StorageRoot, keepsHistory: Bool, now: Date, indexed: [FolderEntry],
-                                  beforeRewrite: @Sendable (NotebookPackage) async throws -> Void) async throws -> Summary {
+                                  progress: @escaping Report, beforeRewrite: @Sendable (NotebookPackage) async throws -> Void) async throws -> Summary {
         let fileManager = FileManager.default
         let directory = fileManager.temporaryDirectory.appending(path: "restore-\(UUID().uuidString)", directoryHint: .isDirectory)
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? fileManager.removeItem(at: directory) }
-        try extract(archive, to: directory)
+        try extract(archive, to: directory, progress: progress)
 
         let info = (try? Data(contentsOf: directory.appending(path: infoFile))).flatMap { try? JSONValue.parse($0) }
         guard let version = info?["version"]?.doubleValue else { throw Failure.notABackup }
@@ -218,7 +248,9 @@ enum LibraryBackup {
         try fileManager.createDirectory(at: root.library, withIntermediateDirectories: true)
 
         var renamed: [UUID: UUID] = [:]
-        for id in backup.packageIDs().sorted(by: { $0.uuidString < $1.uuidString }) {
+        let arrived = backup.packageIDs().sorted(by: { $0.uuidString < $1.uuidString })
+        for (index, id) in arrived.enumerated() {
+            progress(Progress(step: .adding, done: index, total: arrived.count))
             guard let incoming = try? await NotebookPackage(root: backup, id: id).readManifest().manifest else {
                 summary.unreadable += 1
                 continue
@@ -359,6 +391,47 @@ private final class Census: ArchiveStreamProtocol {
     func readBlob(key: ArchiveHeader.FieldKey, into buffer: UnsafeMutableRawBufferPointer) throws { throw ArchiveError.invalidValue }
     func cancel() {}
     func close() throws {}
+}
+
+/// Counts the notebooks an archive's entries reach, in the archive's order, and reports each new one.
+private final class NotebookTally: Sendable {
+    private struct State {
+        var last = ""
+        var begun = 0
+        var total: Int
+    }
+
+    private let state: OSAllocatedUnfairLock<State>
+    private let step: LibraryBackup.Progress.Step
+    private let report: LibraryBackup.Report
+
+    init(_ step: LibraryBackup.Progress.Step, total: Int = 0, report: @escaping LibraryBackup.Report) {
+        state = OSAllocatedUnfairLock(initialState: State(total: total))
+        self.step = step
+        self.report = report
+        report(LibraryBackup.Progress(step: step, total: total))
+    }
+
+    /// Called for every entry, and several times for a large file. Reports go out under the lock, so they arrive in order.
+    func passes(_ path: FilePath) {
+        var parts = path.components.makeIterator()
+        guard parts.next()?.string == "Library", let package = parts.next(),
+              package.extension == StorageRoot.packageExtension || package.extension == StorageRoot.legacyPackageExtension else { return }
+        let name = package.string
+        state.withLock { state in
+            guard state.last != name else { return }
+            state.last = name
+            state.begun += 1
+            report(LibraryBackup.Progress(step: step, done: state.begun - 1, total: state.total))
+        }
+    }
+
+    func know(total: Int) {
+        state.withLock { state in
+            state.total = total
+            report(LibraryBackup.Progress(step: step, done: max(state.begun - 1, 0), total: total))
+        }
+    }
 }
 
 extension LibraryBackup.Summary {

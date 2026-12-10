@@ -80,6 +80,11 @@ enum SavingUI {
                 button.tap()
                 return ribbon.waitForExistence(timeout: 20) ? .tapped : nil
             }
+            // Before 14:00 the seed puts this notebook under Yesterday, a row a landscape screen doesn't reach.
+            if button.exists, button.frame.midY > app.frame.maxY {
+                if ribbon.waitForExistence(timeout: 2) { return .restored }
+                app.swipeUp()
+            }
             usleep(250_000)
         }
         return nil

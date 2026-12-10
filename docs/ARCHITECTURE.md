@@ -325,7 +325,7 @@ SwiftData holds the index (`LibraryIndexSchemaV6`): notebook records, folders, a
 
 ### Backup and restore
 
-`LibraryBackup.create` writes `Library/`, `Stickers/` and `Papers/` into an LZFSE Apple Archive (`.owllunabackup`) with a small `backup.json`, leaving out `thumbs/`. A restore only adds. A notebook the library lacks moves in under its own ID, an identical one is left alone apart from merging its flashcards, and one that differs moves in as "Title (from backup)" under a new ID, so nothing is ever replaced. Unpacking skips absolute paths, `..` and symbolic links. A backup from a newer version is refused, not half-read.
+`LibraryBackup.create` writes `Library/`, `Stickers/` and `Papers/` into an LZ4-compressed Apple Archive (`.owllunabackup`; backups made up to 1.0 build 9 used LZFSE and restore the same way) with a small `backup.json`, leaving out `thumbs/`. A restore only adds. A notebook the library lacks moves in under its own ID, an identical one is left alone apart from merging its flashcards, and one that differs moves in as "Title (from backup)" under a new ID, so nothing is ever replaced. Unpacking skips absolute paths, `..` and symbolic links. A backup from a newer version is refused, not half-read. Both report each notebook as they reach it (`LibraryBackup.Progress`: writing and checking, or unpacking, adding and reading), which Settings shows as ticks once there are several.
 
 ### iCloud sync
 

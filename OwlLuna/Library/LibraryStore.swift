@@ -976,13 +976,13 @@ extension LibraryStore {
     }
 
     /// Saves what is open, then writes the whole library into one file. Refused while an open notebook can't be saved.
-    func makeBackup() async throws -> URL {
+    func makeBackup(progress: @escaping LibraryBackup.Report = { _ in }) async throws -> URL {
         var unsaved: [String] = []
         for document in DocumentRegistry.shared.openDocuments where !(await document.flush()) { unsaved.append(document.title) }
         guard unsaved.isEmpty else { throw LibraryBackup.Failure.unsaved(unsaved) }
         await finishWritingShelves()
         let root = root, journal = dailyJournal?.id, holdsLocked = hasLockedNotebooks
-        let url = try await Task.detached(priority: .userInitiated) { try LibraryBackup.create(root: root, journal: journal) }.value
+        let url = try await Task.detached(priority: .userInitiated) { try LibraryBackup.create(root: root, journal: journal, progress: progress) }.value
         if holdsLocked || hasLockedNotebooks { backupsHoldingLocked.insert(url) }
         return url
     }
@@ -990,13 +990,13 @@ extension LibraryStore {
     /// The backup file to hand to the share sheet: `made` if one was already written, or else a new one. It holds
     /// locked notebooks in full, so with any in the library, or in `made` when it was written, this first asks what
     /// opening one would. Nil when refused.
-    func backupToShare(_ made: URL? = nil) async throws -> URL? {
+    func backupToShare(_ made: URL? = nil, progress: @escaping LibraryBackup.Report = { _ in }) async throws -> URL? {
         if hasLockedNotebooks || made.map(backupsHoldingLocked.contains) == true {
             guard NotebookLock.shared.isAvailable else { throw LibraryBackup.Failure.needsPasscode }
             guard await NotebookLock.shared.confirm(String(localized: "Back up your library, including locked notebooks")) else { return nil }
         }
         if let made { return made }
-        return try await makeBackup()
+        return try await makeBackup(progress: progress)
     }
 
     /// Notebooks, folders or stickers were changed on disk by something other than this store (a sync): read them again.
@@ -1019,12 +1019,13 @@ extension LibraryStore {
     }
 
     /// Adds a backup's notebooks, folders and stickers to the library, then brings the index up to date.
-    func restoreBackup(from url: URL) async throws -> LibraryBackup.Summary {
+    func restoreBackup(from url: URL, progress: @escaping LibraryBackup.Report = { _ in }) async throws -> LibraryBackup.Summary {
         await finishWritingShelves()
         let root = root, keepsHistory = defaults.bool(forKey: SettingsKey.keepsWritingHistory, default: true), indexed = folderEntries()
         let summary = try await Task.detached(priority: .userInitiated) {
-            try await LibraryBackup.restore(from: url, into: root, keepsHistory: keepsHistory, indexed: indexed)
+            try await LibraryBackup.restore(from: url, into: root, keepsHistory: keepsHistory, indexed: indexed, progress: progress)
         }.value
+        progress(LibraryBackup.Progress(step: .reading, done: summary.notebooks, total: summary.notebooks))
         await readAgain()
         // The library keeps the journal it has, or else takes the backup's, and only that one stays marked.
         if let journal = dailyJournal?.id ?? summary.journal.flatMap({ record($0) == nil ? nil : $0 }) { setDailyJournal(journal) }

@@ -5,6 +5,8 @@
   run.py <udid> --only start-writing --only pdf --repeat 3
   run.py <device udid>            (a connected device)
   run.py "iPad Pro 11-inch (M5)" --logs a.log b.log   (read finished logs, one per repeat)
+
+start-writing also times launches with no test attached, in the Debug build and an optimised one (launches.py).
 """
 import argparse
 import datetime
@@ -19,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench_common as common
+import launches
 
 CLASS_RE = re.compile(r"final class (\w+Bench)\b")
 BENCH_RE = re.compile(r"BENCH (\{.*\})\s*$")
@@ -161,6 +164,7 @@ def main():
     p.add_argument("--logs", nargs="+", help="read these logs instead of running xcodebuild")
     p.add_argument("--force", action="store_true", help="overwrite the run named by --id")
     p.add_argument("--out", help="write results.json and the logs to this folder instead, to try a change")
+    p.add_argument("--skip-launches", action="store_true", help="leave out start-writing's launches with no test attached")
     args = p.parse_args()
 
     only = [a for chunk in args.only for a in chunk.split(",") if a]
@@ -190,12 +194,19 @@ def main():
 
     load_start = os.getloadavg()[0]
     notes, bench, logs = [], [], []
+    launching = not args.logs and not args.skip_launches and (not only or launches.AREA in only)
+    if launching and not simulator:
+        notes.append(f"{launches.AREA}: launches with no test attached were not timed on this destination")
+        launching = False
     if args.logs:
         logs = [Path(l) for l in args.logs]
     else:
         prefix = "platform=iOS Simulator" if simulator else "platform=iOS"
         dest = f"{prefix},id={target['udid']}"
         print(f"{run_id}: {len(classes)} classes, {args.repeat} repeat(s), destination {dest}")
+        if launching:
+            optimised = launches.build_optimised(args.scheme, dest, args.derived_data, log_dir / "optimised-build.log")
+            debug_app = Path(args.derived_data) / "Build/Products/Debug-iphonesimulator/OwlLuna.app"
         for i in range(1, args.repeat + 1):
             log = log_dir / f"repeat-{i}.log"
             print(f"repeat {i} of {args.repeat}, log {log}")
@@ -203,6 +214,13 @@ def main():
             if code != 0:
                 notes.append(f"xcodebuild exited with {code} in repeat {i}; see the log for failed tests")
             logs.append(log)
+            if launching:
+                launch_log = log_dir / f"launches-{i}.log"
+                try:
+                    notes += [n for n in launches.run(target["udid"], debug_app, optimised, launch_log) if n not in notes]
+                except RuntimeError as error:
+                    notes.append(f"{launches.AREA}: the launches in repeat {i} stopped: {error}")
+                logs.append(launch_log)
     for log in logs:
         bench.extend(read_bench(log))
     load_end = os.getloadavg()[0]
@@ -225,7 +243,7 @@ def main():
     host["loadAverageStart"] = round(load_start, 1)
     host["loadAverageEnd"] = round(load_end, 1)
     data["host"] = host
-    data["suiteRuns"] = len(logs)
+    data["suiteRuns"] = len([l for l in logs if not l.name.startswith("launches-")])
     data["notes"] = notes
     data["areas"] = common.area_entries(results, areas)
     if args.out:

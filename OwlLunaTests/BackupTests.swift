@@ -2,6 +2,7 @@ import XCTest
 import SwiftData
 import PencilKit
 import AppleArchive
+import os
 import System
 import UniformTypeIdentifiers
 @testable import OwlLuna
@@ -540,6 +541,54 @@ final class BackupTests: XCTestCase {
         } catch {
             XCTAssertEqual(error.localizedDescription, CocoaError(.fileWriteNoPermission).localizedDescription, "any other error is passed on as it is")
         }
+    }
+
+    func testABackupIsLZ4AndAnOlderLZFSEOneStillRestores() async throws {
+        let store = try makeStore()
+        let notes = try await makeNotebook("Mechanics", in: store)
+        let made = try LibraryBackup.create(root: store.root)
+        addTeardownBlock { try? FileManager.default.removeItem(at: made.deletingLastPathComponent()) }
+        XCTAssertEqual(try FileHandle(forReadingFrom: made).read(upToCount: 4), Data("pbz4".utf8), "a new backup is compressed with LZ4")
+
+        // The same archive compressed with LZFSE, as backups were up to 1.0 build 9.
+        let older = made.deletingLastPathComponent().appending(path: "older.\(LibraryBackup.fileExtension)")
+        let source = try XCTUnwrap(ArchiveByteStream.fileStream(path: FilePath(made.path(percentEncoded: false)), mode: .readOnly, options: [],
+                                                                permissions: FilePermissions(rawValue: 0o644)))
+        let decompress = try XCTUnwrap(ArchiveByteStream.decompressionStream(readingFrom: source))
+        let file = try XCTUnwrap(ArchiveByteStream.fileStream(path: FilePath(older.path(percentEncoded: false)), mode: .writeOnly,
+                                                              options: [.create, .truncate], permissions: FilePermissions(rawValue: 0o644)))
+        let compress = try XCTUnwrap(ArchiveByteStream.compressionStream(using: .lzfse, writingTo: file))
+        _ = try ArchiveByteStream.process(readingFrom: decompress, writingTo: compress)
+        for stream in [compress, file, decompress, source] { try stream.close() }
+        XCTAssertEqual(try FileHandle(forReadingFrom: older).read(upToCount: 4), Data("pbze".utf8))
+
+        for backup in [made, older] {
+            let fresh = try makeStore()
+            let summary = try await fresh.restoreBackup(from: backup)
+            XCTAssertEqual(summary.added, 1, backup.lastPathComponent)
+            XCTAssertEqual(fresh.root.packageIDs(), [notes.id], backup.lastPathComponent)
+        }
+    }
+
+    func testABackupAndARestoreReportEachNotebook() async throws {
+        typealias Progress = LibraryBackup.Progress
+        let store = try makeStore()
+        for title in ["Mechanics", "Optics", "Waves"] { _ = try await makeNotebook(title, in: store) }
+        let reports = OSAllocatedUnfairLock<[Progress]>(initialState: [])
+        let note: LibraryBackup.Report = { step in reports.withLock { if $0.last != step { $0.append(step) } } }
+
+        let backup = try await store.makeBackup(progress: note)
+        addTeardownBlock { try? FileManager.default.removeItem(at: backup.deletingLastPathComponent()) }
+        XCTAssertEqual(reports.withLock { $0 }, (0..<3).map { Progress(step: .writing, done: $0, total: 3) } + [Progress(step: .checking, done: 3, total: 3)])
+
+        reports.withLock { $0 = [] }
+        let fresh = try makeStore()
+        _ = try await fresh.restoreBackup(from: backup, progress: note)
+        let restoring = reports.withLock { $0 }
+        XCTAssertEqual(restoring.first, Progress(step: .unpacking))
+        XCTAssertEqual(restoring.last { $0.step == .unpacking }, Progress(step: .unpacking, done: 2, total: 3))
+        XCTAssertEqual(restoring.filter { $0.step == .adding }, (0..<3).map { Progress(step: .adding, done: $0, total: 3) })
+        XCTAssertEqual(restoring.last, Progress(step: .reading, done: 3, total: 3))
     }
 
     func testABackupThatCannotBeUnpackedStopsTheRestore() async throws {

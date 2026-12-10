@@ -1,0 +1,1449 @@
+{
+  "schema": 1,
+  "id": "2026-12-09-automated-2",
+  "date": "2026-12-09",
+  "kind": "automated",
+  "app": {
+    "version": "1.0",
+    "build": "9",
+    "commit": "cd91044",
+    "dirty": true,
+    "configuration": "Debug"
+  },
+  "device": {
+    "model": "iPad Pro 11-inch (M5)",
+    "os": "iPadOS 27.2"
+  },
+  "host": {
+    "model": "MacBook Pro (M1 Pro)",
+    "os": "macOS 27.0.1",
+    "xcode": "27.2",
+    "loadAverage": 3.3,
+    "loadAverageStart": 3.0,
+    "loadAverageEnd": 3.3
+  },
+  "suiteRuns": 3,
+  "notes": [],
+  "areas": [
+    {
+      "id": "pencil-latency",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "start-writing",
+      "status": "measured",
+      "results": [
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-to-app-code-heavy",
+          "kind": "timing",
+          "name": "Cold launch: process start to the app delegate's didFinishLaunching, the part before the app's own code runs",
+          "unit": "ms",
+          "n": 15,
+          "samples": [2544.6, 2480.8, 2543.1, 2517.6, 2546.1, 2472.2, 2434.9, 2541.4, 2487.8, 2459.1, 2445.5, 2468.1, 2457.2, 2478.3, 2466.4],
+          "median": 2478.3,
+          "min": 2434.9,
+          "max": 2546.1
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-first-frame-heavy",
+          "kind": "timing",
+          "name": "Cold launch: process start to the first frame of the library or editor",
+          "unit": "ms",
+          "n": 15,
+          "samples": [3687.9, 3465.8, 3751.3, 3473.4, 3639.6, 3658.2, 3430.4, 3707.5, 3692.1, 3549.3, 3624.5, 3394.6, 3371.0, 3622.8, 3198.7],
+          "median": 3622.8,
+          "min": 3198.7,
+          "max": 3751.3
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-ready-heavy",
+          "kind": "timing",
+          "name": "Cold launch: process start to the reopened page's ink on screen, ready to write on",
+          "unit": "ms",
+          "n": 15,
+          "samples": [4774.4, 4630.5, 4682.3, 4689.9, 4711.4, 4604.9, 4501.7, 4764.2, 4693.6, 4648.2, 4623.9, 4718.7, 4609.2, 4648.8, 4637.5],
+          "median": 4648.8,
+          "min": 4501.7,
+          "max": 4774.4
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-app-first-frame-heavy",
+          "kind": "timing",
+          "name": "Cold launch: the app's own code starting to the first frame of the library or editor, leaving out the time before it",
+          "unit": "ms",
+          "n": 15,
+          "samples": [1143.3, 985.0, 1208.2, 955.8, 1093.5, 1186.0, 995.5, 1166.1, 1204.3, 1090.2, 1179.0, 926.5, 913.8, 1144.5, 732.3],
+          "median": 1093.5,
+          "min": 732.3,
+          "max": 1208.2
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-app-ready-heavy",
+          "kind": "timing",
+          "name": "Cold launch: the app's own code starting to the reopened page's ink on screen, leaving out the time before it",
+          "unit": "ms",
+          "n": 15,
+          "samples": [2229.8, 2149.7, 2139.2, 2172.3, 2165.3, 2132.7, 2066.8, 2222.8, 2205.8, 2189.1, 2178.4, 2250.6, 2152.0, 2170.5, 2171.1],
+          "median": 2171.1,
+          "min": 2066.8,
+          "max": 2250.6
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-scene-heavy",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: the window and root view are built and the app's models are made",
+          "unit": "ms",
+          "n": 15,
+          "samples": [290.8, 291.5, 297.8, 303.5, 303.5, 282.0, 283.9, 293.7, 291.5, 281.7, 289.7, 292.8, 282.5, 284.1, 283.4],
+          "median": 290.8,
+          "min": 281.7,
+          "max": 303.5
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-library-scan-heavy",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: the library index is brought up to date with the notebooks on disk",
+          "unit": "ms",
+          "n": 15,
+          "samples": [293.5, 290.2, 305.1, 286.7, 284.3, 304.0, 292.2, 295.9, 295.8, 282.1, 299.3, 293.7, 287.7, 289.4, 273.7],
+          "median": 292.2,
+          "min": 273.7,
+          "max": 305.1
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-library-load-heavy",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: the journal, smart shelves, writing activity and flashcards are loaded",
+          "unit": "ms",
+          "n": 15,
+          "samples": [162.5, 143.4, 158.6, 148.2, 141.3, 149.9, 141.1, 139.1, 143.2, 131.4, 151.0, 128.2, 141.1, 136.1, 168.1],
+          "median": 143.2,
+          "min": 128.2,
+          "max": 168.1
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-reopen-heavy",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: the last open notebook is found and its editor is asked for",
+          "unit": "ms",
+          "n": 15,
+          "samples": [76.4, 69.9, 143.3, 66.1, 166.7, 167.2, 68.2, 145.5, 178.0, 204.1, 179.0, 191.1, 70.3, 130.8, 168.0],
+          "median": 145.5,
+          "min": 66.1,
+          "max": 204.1
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-editor-present-heavy",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: the editor is put on screen",
+          "unit": "ms",
+          "n": 15,
+          "samples": [138.1, 91.9, 118.6, 100.3, 134.8, 106.8, 126.2, 127.4, 112.5, 108.4, 105.6, 221.9, 95.6, 132.6, 118.7],
+          "median": 118.6,
+          "min": 91.9,
+          "max": 221.9
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-document-open-heavy",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: the notebook's manifest is read",
+          "unit": "ms",
+          "n": 15,
+          "samples": [320.5, 186.3, 178.2, 267.0, 149.1, 172.0, 297.9, 161.0, 178.0, 185.5, 144.9, 80.9, 195.1, 162.1, 264.6],
+          "median": 178.2,
+          "min": 80.9,
+          "max": 320.5
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-page-ink-heavy",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: the editor and page stack are built and page 1's ink file is read",
+          "unit": "ms",
+          "n": 15,
+          "samples": [683.2, 760.2, 676.7, 766.8, 736.1, 702.5, 755.1, 820.0, 767.3, 737.0, 738.3, 784.7, 836.3, 810.6, 642.3],
+          "median": 755.1,
+          "min": 642.3,
+          "max": 836.3
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-ink-drawn-heavy",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: page 1's ink is drawn on screen",
+          "unit": "ms",
+          "n": 15,
+          "samples": [264.8, 316.3, 260.9, 233.7, 249.5, 248.3, 102.2, 240.2, 239.5, 258.9, 270.6, 257.3, 243.4, 224.8, 252.3],
+          "median": 249.5,
+          "min": 102.2,
+          "max": 316.3
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-save-heavy",
+          "kind": "timing",
+          "name": "Cold launch: the first stroke's end to the stroke in the page's ink file on disk",
+          "unit": "ms",
+          "n": 15,
+          "samples": [1098.2, 959.5, 1205.5, 1028.1, 1077.0, 1198.3, 1153.0, 980.0, 1036.8, 1084.4, 1111.2, 942.2, 940.7, 968.3, 1233.0],
+          "median": 1077.0,
+          "min": 940.7,
+          "max": 1233.0
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-total-heavy",
+          "kind": "timing",
+          "name": "Cold launch: ready to write plus stroke end to saved, leaving out the wait for the touch and the drag",
+          "unit": "ms",
+          "n": 15,
+          "samples": [5872.6, 5590.0, 5887.8, 5718.0, 5788.4, 5803.2, 5654.7, 5744.2, 5730.4, 5732.6, 5735.1, 5660.9, 5549.9, 5617.1, 5870.5],
+          "median": 5732.6,
+          "min": 5549.9,
+          "max": 5887.8
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "return-first-frame-heavy",
+          "kind": "timing",
+          "name": "Return to the app: the move to the foreground to the first frame, already able to take ink",
+          "unit": "ms",
+          "n": 15,
+          "samples": [118.3, 104.9, 107.8, 102.7, 107.7, 102.8, 101.1, 103.7, 105.5, 101.5, 99.9, 101.5, 104.9, 108.2, 106.6],
+          "median": 104.9,
+          "min": 99.9,
+          "max": 118.3
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "return-save-heavy",
+          "kind": "timing",
+          "name": "Return to the app: the first stroke's end to the stroke in the page's ink file on disk",
+          "unit": "ms",
+          "n": 15,
+          "samples": [1231.9, 1229.9, 1265.6, 1227.8, 1235.3, 1259.4, 1225.3, 1261.3, 1263.9, 1270.0, 1225.5, 1229.0, 1224.8, 1223.6, 1224.4],
+          "median": 1229.9,
+          "min": 1223.6,
+          "max": 1270.0
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "return-total-heavy",
+          "kind": "timing",
+          "name": "Return to the app: first frame plus stroke end to saved",
+          "unit": "ms",
+          "n": 15,
+          "samples": [1350.2, 1334.8, 1373.4, 1330.5, 1343.0, 1362.2, 1326.4, 1365.0, 1369.4, 1371.5, 1325.4, 1330.5, 1329.7, 1331.8, 1331.0],
+          "median": 1334.8,
+          "min": 1325.4,
+          "max": 1373.4
+        },
+        {
+          "area": "start-writing",
+          "attempts": 15,
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "failures": [],
+          "id": "cold-retained-heavy",
+          "kind": "check",
+          "name": "The first stroke after a cold launch is in the page's saved ink",
+          "successes": 15
+        },
+        {
+          "area": "start-writing",
+          "attempts": 15,
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "failures": [],
+          "id": "return-retained-heavy",
+          "kind": "check",
+          "name": "The first stroke after a return is in the page's saved ink",
+          "successes": 15
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-to-app-code-small",
+          "kind": "timing",
+          "name": "Cold launch: process start to the app delegate's didFinishLaunching, the part before the app's own code runs",
+          "unit": "ms",
+          "n": 15,
+          "samples": [2517.7, 2483.4, 2464.6, 2731.7, 2502.0, 2467.0, 2459.9, 2446.5, 2427.8, 2437.4, 2430.9, 2442.7, 2450.5, 2460.2, 2440.6],
+          "median": 2459.9,
+          "min": 2427.8,
+          "max": 2731.7
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-first-frame-small",
+          "kind": "timing",
+          "name": "Cold launch: process start to the first frame of the library or editor",
+          "unit": "ms",
+          "n": 15,
+          "samples": [3448.6, 3426.7, 3625.3, 4012.5, 3425.4, 3393.7, 3373.4, 3362.8, 3084.8, 3150.5, 3141.2, 3363.5, 3360.3, 3393.6, 3355.1],
+          "median": 3373.4,
+          "min": 3084.8,
+          "max": 4012.5
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-ready-small",
+          "kind": "timing",
+          "name": "Cold launch: process start to the reopened page's ink on screen, ready to write on",
+          "unit": "ms",
+          "n": 15,
+          "samples": [4370.1, 4749.0, 4698.8, 4926.6, 4657.5, 4623.5, 4611.5, 4602.7, 4534.2, 4603.9, 4545.3, 4558.3, 4565.0, 4630.4, 4604.5],
+          "median": 4604.5,
+          "min": 4370.1,
+          "max": 4926.6
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-app-first-frame-small",
+          "kind": "timing",
+          "name": "Cold launch: the app's own code starting to the first frame of the library or editor, leaving out the time before it",
+          "unit": "ms",
+          "n": 15,
+          "samples": [930.9, 943.3, 1160.7, 1280.8, 923.4, 926.7, 913.5, 916.3, 657.0, 713.1, 710.3, 920.8, 909.8, 933.4, 914.5],
+          "median": 920.8,
+          "min": 657.0,
+          "max": 1280.8
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-app-ready-small",
+          "kind": "timing",
+          "name": "Cold launch: the app's own code starting to the reopened page's ink on screen, leaving out the time before it",
+          "unit": "ms",
+          "n": 15,
+          "samples": [1852.4, 2265.6, 2234.2, 2194.9, 2155.5, 2156.5, 2151.6, 2156.2, 2106.4, 2166.5, 2114.4, 2115.6, 2114.5, 2170.2, 2163.9],
+          "median": 2156.2,
+          "min": 1852.4,
+          "max": 2265.6
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-scene-small",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: the window and root view are built and the app's models are made",
+          "unit": "ms",
+          "n": 15,
+          "samples": [290.8, 283.3, 282.8, 303.4, 301.4, 281.8, 290.3, 282.5, 280.9, 281.7, 279.0, 281.5, 281.7, 279.0, 284.0],
+          "median": 282.5,
+          "min": 279.0,
+          "max": 303.4
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-library-scan-small",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: the library index is brought up to date with the notebooks on disk",
+          "unit": "ms",
+          "n": 15,
+          "samples": [133.7, 105.9, 105.7, 316.4, 121.5, 109.8, 115.6, 119.9, 118.1, 118.1, 110.7, 117.7, 111.2, 116.2, 109.3],
+          "median": 116.2,
+          "min": 105.7,
+          "max": 316.4
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-library-load-small",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: the journal, smart shelves, writing activity and flashcards are loaded",
+          "unit": "ms",
+          "n": 15,
+          "samples": [158.4, 165.5, 145.0, 164.1, 151.1, 162.5, 166.2, 150.8, 129.0, 155.7, 158.4, 173.2, 143.4, 163.2, 156.4],
+          "median": 158.4,
+          "min": 129.0,
+          "max": 173.2
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-reopen-small",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: the last open notebook is found and its editor is asked for",
+          "unit": "ms",
+          "n": 15,
+          "samples": [222.9, 237.4, 229.6, 171.3, 233.4, 219.6, 219.9, 231.2, 198.0, 227.8, 228.8, 211.8, 237.8, 237.2, 227.1],
+          "median": 227.8,
+          "min": 171.3,
+          "max": 237.8
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-editor-present-small",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: the editor is put on screen",
+          "unit": "ms",
+          "n": 15,
+          "samples": [101.6, 128.7, 116.5, 140.0, 92.3, 131.3, 98.3, 110.6, 130.5, 116.4, 112.8, 115.4, 114.6, 115.3, 115.6],
+          "median": 115.4,
+          "min": 92.3,
+          "max": 140.0
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-document-open-small",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: the notebook's manifest is read",
+          "unit": "ms",
+          "n": 15,
+          "samples": [61.1, 306.4, 212.7, 173.5, 191.3, 280.0, 224.5, 287.3, 142.2, 250.4, 243.4, 236.4, 253.2, 303.4, 255.2],
+          "median": 243.4,
+          "min": 61.1,
+          "max": 306.4
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-page-ink-small",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: the editor and page stack are built and page 1's ink file is read",
+          "unit": "ms",
+          "n": 15,
+          "samples": [838.2, 720.4, 837.6, 711.4, 755.6, 707.7, 760.4, 720.8, 859.8, 729.3, 736.8, 761.5, 712.9, 702.4, 750.1],
+          "median": 736.8,
+          "min": 702.4,
+          "max": 859.8
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-phase-ink-drawn-small",
+          "kind": "timing",
+          "name": "Cold launch, within the app's own time: page 1's ink is drawn on screen",
+          "unit": "ms",
+          "n": 15,
+          "samples": [45.7, 318.0, 304.3, 214.8, 308.9, 263.8, 276.4, 253.1, 247.9, 287.1, 244.5, 218.1, 259.7, 253.5, 266.2],
+          "median": 259.7,
+          "min": 45.7,
+          "max": 318.0
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-save-small",
+          "kind": "timing",
+          "name": "Cold launch: the first stroke's end to the stroke in the page's ink file on disk",
+          "unit": "ms",
+          "n": 15,
+          "samples": [1012.9, 925.3, 897.4, 1098.4, 950.3, 1037.2, 954.1, 1008.7, 884.6, 1020.5, 953.3, 958.5, 1006.0, 996.9, 951.6],
+          "median": 958.5,
+          "min": 884.6,
+          "max": 1098.4
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "cold-total-small",
+          "kind": "timing",
+          "name": "Cold launch: ready to write plus stroke end to saved, leaving out the wait for the touch and the drag",
+          "unit": "ms",
+          "n": 15,
+          "samples": [5383.0, 5674.3, 5596.2, 6025.0, 5607.8, 5660.7, 5565.6, 5611.4, 5418.8, 5624.4, 5498.6, 5516.8, 5571.0, 5627.3, 5556.1],
+          "median": 5596.2,
+          "min": 5383.0,
+          "max": 6025.0
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "return-first-frame-small",
+          "kind": "timing",
+          "name": "Return to the app: the move to the foreground to the first frame, already able to take ink",
+          "unit": "ms",
+          "n": 15,
+          "samples": [104.3, 99.1, 98.5, 98.2, 102.9, 99.3, 98.0, 115.4, 98.6, 100.7, 101.1, 96.3, 97.7, 98.5, 97.8],
+          "median": 98.6,
+          "min": 96.3,
+          "max": 115.4
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "return-save-small",
+          "kind": "timing",
+          "name": "Return to the app: the first stroke's end to the stroke in the page's ink file on disk",
+          "unit": "ms",
+          "n": 15,
+          "samples": [1280.8, 1236.1, 1282.9, 1289.6, 1238.8, 1287.3, 1244.4, 1237.0, 1284.2, 1236.8, 1238.6, 1225.7, 1237.0, 1226.8, 1235.8],
+          "median": 1238.6,
+          "min": 1225.7,
+          "max": 1289.6
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "id": "return-total-small",
+          "kind": "timing",
+          "name": "Return to the app: first frame plus stroke end to saved",
+          "unit": "ms",
+          "n": 15,
+          "samples": [1385.1, 1335.2, 1381.4, 1387.8, 1341.7, 1386.6, 1342.4, 1352.4, 1382.8, 1337.5, 1339.7, 1322.0, 1334.7, 1325.3, 1333.6],
+          "median": 1341.7,
+          "min": 1322.0,
+          "max": 1387.8
+        },
+        {
+          "area": "start-writing",
+          "attempts": 15,
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "failures": [],
+          "id": "cold-retained-small",
+          "kind": "check",
+          "name": "The first stroke after a cold launch is in the page's saved ink",
+          "successes": 15
+        },
+        {
+          "area": "start-writing",
+          "attempts": 15,
+          "conditions": {
+            "cold launch": "terminated from the background, launched again; the notebook reopens by itself",
+            "input": "finger, -drawingInput anyInput",
+            "notebook": "3 pages of 50 strokes",
+            "return": "Home Screen for 2 s, then back to the app",
+            "runs": "5",
+            "stroke": "one XCUITest drag on page 1"
+          },
+          "failures": [],
+          "id": "return-retained-small",
+          "kind": "check",
+          "name": "The first stroke after a return is in the page's saved ink",
+          "successes": 15
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Debug, the build the tests use",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "launch-to-app-code-small",
+          "kind": "timing",
+          "name": "Launch with no test attached: process start to the app delegate's didFinishLaunching",
+          "unit": "ms",
+          "n": 15,
+          "samples": [1906.4, 1942.1, 1916.2, 1786.8, 1775.9, 1732.7, 1736.4, 1746.1, 1749.2, 1739.3, 1733.9, 1740.9, 1722.1, 1728.5, 1723.4],
+          "median": 1740.9,
+          "min": 1722.1,
+          "max": 1942.1
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Debug, the build the tests use",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "launch-ready-small",
+          "kind": "timing",
+          "name": "Launch with no test attached: process start to the reopened page's ink on screen, ready to write on",
+          "unit": "ms",
+          "n": 15,
+          "samples": [2887.3, 2857.3, 2863.2, 2668.9, 2641.1, 2608.9, 2658.8, 2624.5, 2651.6, 2633.0, 2626.3, 2643.4, 2613.7, 2625.4, 2619.7],
+          "median": 2641.1,
+          "min": 2608.9,
+          "max": 2887.3
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Debug, the build the tests use",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "launch-app-first-frame-small",
+          "kind": "timing",
+          "name": "Launch with no test attached: the app's own code starting to the first frame of the library or editor",
+          "unit": "ms",
+          "n": 15,
+          "samples": [423.4, 402.8, 415.8, 406.7, 294.6, 396.8, 387.4, 293.1, 388.3, 392.0, 400.7, 392.0, 391.3, 388.1, 390.8],
+          "median": 392.0,
+          "min": 293.1,
+          "max": 423.4
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Debug, the build the tests use",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "launch-app-ready-small",
+          "kind": "timing",
+          "name": "Launch with no test attached: the app's own code starting to the reopened page's ink on screen",
+          "unit": "ms",
+          "n": 15,
+          "samples": [980.9, 915.2, 947.0, 882.1, 865.2, 876.2, 922.4, 878.4, 902.4, 893.7, 892.4, 902.5, 891.6, 896.9, 896.3],
+          "median": 896.3,
+          "min": 865.2,
+          "max": 980.9
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Debug, the build the tests use",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "launch-to-app-code-heavy",
+          "kind": "timing",
+          "name": "Launch with no test attached: process start to the app delegate's didFinishLaunching",
+          "unit": "ms",
+          "n": 15,
+          "samples": [1975.1, 1788.9, 1863.7, 1777.0, 1738.3, 1737.9, 1724.1, 1726.3, 1714.8, 1715.6, 1702.1, 1727.6, 1717.1, 1737.2, 1760.9],
+          "median": 1737.2,
+          "min": 1702.1,
+          "max": 1975.1
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Debug, the build the tests use",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "launch-ready-heavy",
+          "kind": "timing",
+          "name": "Launch with no test attached: process start to the reopened page's ink on screen, ready to write on",
+          "unit": "ms",
+          "n": 15,
+          "samples": [3058.1, 2773.0, 2867.8, 2738.5, 2707.3, 2714.5, 2670.6, 2685.2, 2687.1, 2679.1, 2652.8, 2712.4, 2679.0, 2695.6, 2725.0],
+          "median": 2707.3,
+          "min": 2652.8,
+          "max": 3058.1
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Debug, the build the tests use",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "launch-app-first-frame-heavy",
+          "kind": "timing",
+          "name": "Launch with no test attached: the app's own code starting to the first frame of the library or editor",
+          "unit": "ms",
+          "n": 15,
+          "samples": [431.2, 407.0, 421.6, 319.2, 395.4, 397.6, 389.6, 390.2, 387.3, 389.9, 291.9, 395.6, 390.9, 391.0, 308.4],
+          "median": 390.9,
+          "min": 291.9,
+          "max": 431.2
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Debug, the build the tests use",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "launch-app-ready-heavy",
+          "kind": "timing",
+          "name": "Launch with no test attached: the app's own code starting to the reopened page's ink on screen",
+          "unit": "ms",
+          "n": 15,
+          "samples": [1083.0, 984.1, 1004.1, 961.5, 969.0, 976.6, 946.5, 958.9, 972.3, 963.5, 950.7, 984.8, 961.9, 958.4, 964.1],
+          "median": 964.1,
+          "min": 946.5,
+          "max": 1083.0
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "optimised-to-app-code-small",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached: process start to the app delegate's didFinishLaunching",
+          "unit": "ms",
+          "n": 15,
+          "samples": [1847.9, 1812.8, 1808.7, 1896.5, 1823.3, 1709.8, 1720.2, 1704.0, 1721.5, 1716.5, 1715.3, 1720.3, 1722.4, 1731.6, 1699.7],
+          "median": 1721.5,
+          "min": 1699.7,
+          "max": 1896.5
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "optimised-ready-small",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached: process start to the reopened page's ink on screen, ready to write on",
+          "unit": "ms",
+          "n": 15,
+          "samples": [2711.6, 2692.3, 2696.9, 2804.7, 2725.7, 2567.4, 2581.1, 2554.7, 2581.1, 2585.4, 2557.5, 2597.4, 2581.7, 2614.3, 2557.3],
+          "median": 2585.4,
+          "min": 2554.7,
+          "max": 2804.7
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "optimised-app-first-frame-small",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached: the app's own code starting to the first frame of the library or editor",
+          "unit": "ms",
+          "n": 15,
+          "samples": [293.1, 402.8, 403.3, 415.3, 312.4, 380.5, 382.8, 379.0, 293.6, 379.2, 284.7, 393.0, 285.0, 386.6, 382.1],
+          "median": 380.5,
+          "min": 284.7,
+          "max": 415.3
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "optimised-app-ready-small",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached: the app's own code starting to the reopened page's ink on screen",
+          "unit": "ms",
+          "n": 15,
+          "samples": [863.7, 879.5, 888.2, 908.2, 902.4, 857.6, 860.9, 850.7, 859.6, 868.9, 842.2, 877.1, 859.3, 882.7, 857.6],
+          "median": 863.7,
+          "min": 842.2,
+          "max": 908.2
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "optimised-phase-scene-small",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: the window and root view are built and the app's models are made",
+          "unit": "ms",
+          "n": 15,
+          "samples": [198.3, 205.8, 198.9, 202.5, 201.1, 191.2, 192.2, 190.6, 190.5, 189.3, 192.6, 191.0, 191.3, 193.2, 191.0],
+          "median": 192.2,
+          "min": 189.3,
+          "max": 205.8
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "optimised-phase-library-scan-small",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: the library index is brought up to date with the notebooks on disk",
+          "unit": "ms",
+          "n": 15,
+          "samples": [18.9, 21.4, 23.3, 23.7, 22.7, 19.7, 21.6, 22.2, 21.5, 22.2, 21.3, 21.7, 23.2, 22.8, 22.0],
+          "median": 22.0,
+          "min": 18.9,
+          "max": 23.7
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "optimised-phase-library-load-small",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: the journal, smart shelves, writing activity and flashcards are loaded",
+          "unit": "ms",
+          "n": 15,
+          "samples": [30.2, 29.9, 30.7, 31.4, 29.5, 26.1, 27.2, 25.9, 26.5, 26.9, 26.4, 30.0, 26.8, 28.6, 27.7],
+          "median": 27.7,
+          "min": 25.9,
+          "max": 31.4
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "optimised-phase-reopen-small",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: the last open notebook is found and its editor is asked for",
+          "unit": "ms",
+          "n": 15,
+          "samples": [71.1, 73.2, 77.3, 75.3, 88.0, 74.1, 70.5, 71.3, 83.9, 72.6, 80.3, 71.1, 71.9, 70.2, 71.8],
+          "median": 72.6,
+          "min": 70.2,
+          "max": 88.0
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "optimised-phase-editor-present-small",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: the editor is put on screen",
+          "unit": "ms",
+          "n": 15,
+          "samples": [47.3, 50.1, 50.7, 49.7, 48.0, 46.8, 49.1, 46.9, 45.2, 45.7, 47.5, 47.6, 48.7, 49.2, 47.2],
+          "median": 47.6,
+          "min": 45.2,
+          "max": 50.7
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "optimised-phase-document-open-small",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: the notebook's manifest is read",
+          "unit": "ms",
+          "n": 15,
+          "samples": [25.2, 26.0, 27.0, 22.9, 8.2, 20.5, 24.6, 19.9, 8.3, 22.1, 14.1, 20.2, 24.1, 20.8, 24.6],
+          "median": 22.1,
+          "min": 8.2,
+          "max": 27.0
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "optimised-phase-page-ink-small",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: the editor and page stack are built and page 1's ink file is read",
+          "unit": "ms",
+          "n": 15,
+          "samples": [434.6, 437.8, 436.1, 457.1, 461.0, 444.4, 436.4, 441.7, 447.1, 452.6, 422.6, 455.5, 435.4, 455.0, 428.7],
+          "median": 441.7,
+          "min": 422.6,
+          "max": 461.0
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "3 pages of 50 strokes",
+            "runs": "5"
+          },
+          "id": "optimised-phase-ink-drawn-small",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: page 1's ink is drawn on screen",
+          "unit": "ms",
+          "n": 15,
+          "samples": [38.1, 35.3, 44.2, 45.6, 43.9, 34.8, 39.3, 32.2, 36.6, 37.5, 37.4, 40.0, 37.9, 42.9, 44.6],
+          "median": 38.1,
+          "min": 32.2,
+          "max": 45.6
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "optimised-to-app-code-heavy",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached: process start to the app delegate's didFinishLaunching",
+          "unit": "ms",
+          "n": 15,
+          "samples": [1722.0, 1746.0, 1701.3, 1737.3, 1727.5, 1704.5, 1709.2, 1724.2, 1716.4, 1701.3, 1705.3, 1700.9, 1709.5, 1694.1, 1711.2],
+          "median": 1709.5,
+          "min": 1694.1,
+          "max": 1746.0
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "optimised-ready-heavy",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached: process start to the reopened page's ink on screen, ready to write on",
+          "unit": "ms",
+          "n": 15,
+          "samples": [2685.8, 2700.3, 2654.8, 2666.6, 2672.0, 2649.5, 2641.0, 2644.1, 2652.8, 2636.7, 2643.3, 2648.9, 2656.5, 2636.5, 2644.0],
+          "median": 2649.5,
+          "min": 2636.5,
+          "max": 2700.3
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "optimised-app-first-frame-heavy",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached: the app's own code starting to the first frame of the library or editor",
+          "unit": "ms",
+          "n": 15,
+          "samples": [385.1, 383.9, 389.9, 290.5, 380.4, 283.0, 282.3, 382.6, 385.6, 379.5, 377.4, 379.0, 383.8, 384.3, 284.4],
+          "median": 380.4,
+          "min": 282.3,
+          "max": 389.9
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "optimised-app-ready-heavy",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached: the app's own code starting to the reopened page's ink on screen",
+          "unit": "ms",
+          "n": 15,
+          "samples": [963.8, 954.3, 953.5, 929.3, 944.5, 945.0, 931.8, 919.9, 936.4, 935.4, 938.0, 948.0, 947.0, 942.4, 932.8],
+          "median": 942.4,
+          "min": 919.9,
+          "max": 963.8
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "optimised-phase-scene-heavy",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: the window and root view are built and the app's models are made",
+          "unit": "ms",
+          "n": 15,
+          "samples": [195.3, 195.3, 194.0, 194.9, 191.3, 190.3, 190.9, 190.0, 192.6, 190.8, 190.3, 191.4, 190.6, 190.9, 190.3],
+          "median": 190.9,
+          "min": 190.0,
+          "max": 195.3
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "optimised-phase-library-scan-heavy",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: the library index is brought up to date with the notebooks on disk",
+          "unit": "ms",
+          "n": 15,
+          "samples": [23.1, 22.3, 22.3, 22.3, 22.1, 22.4, 21.7, 23.3, 21.9, 22.1, 22.7, 22.8, 23.5, 22.5, 22.1],
+          "median": 22.3,
+          "min": 21.7,
+          "max": 23.5
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "optimised-phase-library-load-heavy",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: the journal, smart shelves, writing activity and flashcards are loaded",
+          "unit": "ms",
+          "n": 15,
+          "samples": [28.7, 26.7, 28.5, 26.8, 26.9, 26.1, 26.2, 29.8, 28.2, 27.6, 26.8, 27.1, 27.7, 26.4, 28.6],
+          "median": 27.1,
+          "min": 26.1,
+          "max": 29.8
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "optimised-phase-reopen-heavy",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: the last open notebook is found and its editor is asked for",
+          "unit": "ms",
+          "n": 15,
+          "samples": [69.7, 69.2, 72.8, 72.8, 72.1, 70.8, 70.6, 71.4, 71.0, 70.0, 69.5, 69.2, 70.0, 72.8, 84.2],
+          "median": 70.8,
+          "min": 69.2,
+          "max": 84.2
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "optimised-phase-editor-present-heavy",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: the editor is put on screen",
+          "unit": "ms",
+          "n": 15,
+          "samples": [46.4, 48.4, 49.6, 48.0, 46.4, 49.0, 47.3, 46.0, 49.0, 46.6, 46.1, 46.7, 49.3, 48.9, 47.0],
+          "median": 47.3,
+          "min": 46.0,
+          "max": 49.6
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "optimised-phase-document-open-heavy",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: the notebook's manifest is read",
+          "unit": "ms",
+          "n": 15,
+          "samples": [19.9, 19.5, 20.0, 24.0, 19.9, 19.3, 19.1, 24.2, 20.5, 20.2, 24.5, 20.5, 21.5, 20.8, 9.6],
+          "median": 20.2,
+          "min": 9.6,
+          "max": 24.5
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "optimised-phase-page-ink-heavy",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: the editor and page stack are built and page 1's ink file is read",
+          "unit": "ms",
+          "n": 15,
+          "samples": [475.6, 475.8, 474.2, 449.0, 477.9, 477.5, 474.7, 446.6, 473.1, 473.8, 454.0, 472.7, 475.0, 470.6, 453.5],
+          "median": 473.8,
+          "min": 446.6,
+          "max": 477.9
+        },
+        {
+          "area": "start-writing",
+          "conditions": {
+            "build": "Release, optimised, with only the bench launch arguments compiled in (BENCH)",
+            "launch": "started from the command line with no test attached and stopped 4 s after the page is ready; the notebook reopens by itself",
+            "notebook": "100 pages of 500 strokes, 1,000 on page 1",
+            "runs": "5"
+          },
+          "id": "optimised-phase-ink-drawn-heavy",
+          "kind": "timing",
+          "name": "Optimised build, launch with no test attached, within the app's own time: page 1's ink is drawn on screen",
+          "unit": "ms",
+          "n": 15,
+          "samples": [105.1, 97.1, 92.1, 91.5, 87.9, 89.6, 81.3, 88.6, 80.1, 84.3, 104.1, 97.6, 89.4, 89.5, 97.5],
+          "median": 89.6,
+          "min": 80.1,
+          "max": 105.1
+        }
+      ]
+    },
+    {
+      "id": "battery",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "handwriting-search",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "memory-canvas",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "whiteboard",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "pdf",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "persistence",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "icloud-sync",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "backup-restore",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "write-together",
+      "status": "pending",
+      "reason": "Pending. Write Together isn't built yet, so it will be measured once it is."
+    }
+  ]
+}

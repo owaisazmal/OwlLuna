@@ -4,7 +4,7 @@ import SwiftUI
 enum LaunchAnimation {
     @MainActor private static var claimed = false
 
-    #if DEBUG
+    #if DEBUG || BENCH
     static func isEnabled(arguments: [String], underTest: Bool, firstScene: Bool) -> Bool {
         firstScene && !underTest && !arguments.contains("-storageRoot") && !arguments.contains("-skipLaunchAnimation")
     }
@@ -14,7 +14,7 @@ enum LaunchAnimation {
     @MainActor static var isEnabled: Bool {
         let first = !claimed
         claimed = true
-        #if DEBUG
+        #if DEBUG || BENCH
         return isEnabled(arguments: LaunchOptions.arguments, underTest: NSClassFromString("XCTestCase") != nil, firstScene: first)
         #else
         return first

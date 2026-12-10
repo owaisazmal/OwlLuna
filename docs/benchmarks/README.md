@@ -30,7 +30,7 @@ python3 Scripts/benchmarks/run.py "<destination>"
 
 `<destination>` is any iPad that Xcode lists, by name or UDID. The script builds the tests, runs every `*Bench` class in `OwlLunaTests/Bench` and `OwlLunaUITests/Bench` one at a time, and writes `runs/<date>-automated/results.json` and `report.md`. The whole set takes about an hour. `--only <area>` runs one area, `--repeat <n>` runs the set n times.
 
-The bench tests are skipped unless `TEST_RUNNER_OWLLUNA_BENCH=1` is set, so the normal test runs don't include them. They run in a Debug build, since the tests can't be built in Release, so compare a run with another Debug run. Other work on the Mac slows them down; the run records the load average at its start and end.
+The bench tests are skipped unless `TEST_RUNNER_OWLLUNA_BENCH=1` is set, so the normal test runs don't include them. They run in a Debug build, since the tests can't be built in Release, so compare a run with another Debug run. The start-writing launch times are also taken with no test attached, in the Debug build and in an optimised one. Other work on the Mac slows them down; the run records the load average at its start and end.
 
 Then check it:
 

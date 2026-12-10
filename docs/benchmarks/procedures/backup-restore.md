@@ -34,7 +34,7 @@ What it is made of, so it costs what a student's library does:
 - Handwriting is the small library's generator, 120 to 250 strokes a page.
 - Pictures are 2000 by 1500 PNGs of noise under bands of colour, about 3 MB each.
 - A textbook page is 28 lines of text and its own 1200 by 900 JPEG of noise, about 0.7 MB. The same picture on every page would be stored once by the PDF writer and the PDF would be 2 MB.
-- A recording is a tone under random noise, encoded as AAC with the app's own settings, joined from three one-minute masters and put in an m4a with `RecordingFile.remux`, as the app does when a recording stops. About 8 KB a second. A bare tone is squeezed by a quarter by the backup's compression; this isn't, as with speech.
+- A recording is a tone under random noise, encoded as AAC with the app's own settings, joined from three one-minute masters and put in an m4a with `RecordingFile.remux`, as the app does when a recording stops. About 8 KB a second. A bare tone was squeezed by a quarter by the backup's compression (LZFSE at the time); this isn't, as with speech.
 - 1,095 MB on disk, thumbnails left out: PDFs 653 MB, recordings 313 MB, pictures 77 MB, ink 43 MB, text and manifests 6 MB. That is a semester of notebooks with a few recorded lectures; a year of recorded lectures would be several times it.
 
 ## What is timed

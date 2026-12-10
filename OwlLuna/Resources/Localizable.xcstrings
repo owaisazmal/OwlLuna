@@ -7964,6 +7964,28 @@
         }
       }
     },
+    "Adding the notebooks to your library" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notizbücher werden zu deiner Bibliothek hinzugefügt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadiendo los cuadernos a tu biblioteca"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajout des carnets à votre bibliothèque"
+          }
+        }
+      }
+    },
     "Adding the paper" : {
       "localizations" : {
         "de" : {
@@ -9288,6 +9310,28 @@
         }
       }
     },
+    "Backing up %lld of %lld notebooks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup: %lld von %lld Notizbüchern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia de seguridad: %lld de %lld cuadernos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarde : %lld sur %lld carnets"
+          }
+        }
+      }
+    },
     "Backup" : {
       "localizations" : {
         "de" : {
@@ -10518,6 +10562,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vérifiez l’orthographe ou essayez d’autres mots."
+          }
+        }
+      }
+    },
+    "Checking the backup" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup wird geprüft"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando la copia de seguridad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification de la sauvegarde"
           }
         }
       }
@@ -30406,6 +30472,28 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Restoring %lld of %lld notebooks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiederherstellung: %lld von %lld Notizbüchern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurando %lld de %lld cuadernos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restauration : %lld sur %lld carnets"
           }
         }
       }
