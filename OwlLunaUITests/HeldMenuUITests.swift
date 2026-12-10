@@ -45,6 +45,53 @@ final class HeldMenuUITests: XCTestCase {
         XCTAssertFalse(app.textFields["Title"].exists, "letting go of a held New doesn't start a notebook")
     }
 
+    func testHoldingNewOpensItsCardWithoutStartingANotebook() throws {
+        try holdNew(textSize: nil)
+    }
+
+    /// A held bar button shows the Large Content Viewer at these sizes, and New's card still has to open.
+    func testHoldingNewOpensItsCardAtAnAccessibilityTextSize() throws {
+        try holdNew(textSize: "UICTContentSizeCategoryAccessibilityL")
+    }
+
+    /// Upright beside the sidebar New stands alone on an 11-inch iPad, and turned it has its chevron: a hold opens the card from both.
+    private func holdNew(textSize: String?) throws {
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        XCUIDevice.shared.orientation = .portrait
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launchArguments = ["-storageRoot", "heldmenu", "-resetStorage", "-seedLibrary", "2"]
+            + (textSize.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
+        app.launch()
+        let new = app.buttons["New"].firstMatch, overflow = app.buttons["TopOverflowBarButtonItem"]
+        let deadline = Date().addingTimeInterval(30)
+        while !new.exists, !overflow.exists, Date() < deadline { usleep(500_000) }
+        try XCTSkipIf(phone && !new.exists && overflow.exists, "an iPhone's bar has no room for New at this text size")
+        XCTAssertTrue(new.exists, "New is in the bar")
+        let importPDF = app.buttons["Import PDF…"].firstMatch, title = app.textFields["Title"], cancel = app.buttons["Cancel"].firstMatch
+        new.press(forDuration: 1)
+        XCTAssertTrue(importPDF.waitForExistence(timeout: 5), "holding New opens its card")
+        XCTAssertFalse(title.exists, "letting go of a held New doesn't start a notebook")
+        // At this size a folded Duo's keyboard pushes the sheet's Cancel off the top of the screen, so the iPad checks the rest.
+        if phone, textSize != nil { return }
+        app.buttons["New Notebook"].firstMatch.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "the card's rows work")
+        cancel.waitUntilStill()
+        cancel.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        new.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "a tap on New still starts a notebook")
+        cancel.waitUntilStill()
+        cancel.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        if phone { return }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(app.buttons["New Menu"].firstMatch.waitForExistence(timeout: 10), "turned, the bar has room for the chevron")
+        new.press(forDuration: 1)
+        XCTAssertTrue(importPDF.waitForExistence(timeout: 5), "holding New beside its chevron opens the card")
+        XCTAssertFalse(title.exists, "and doesn't start a notebook")
+    }
+
     func testHoldingYourOwnStickerOpensItsMenuWithoutPlacingIt() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-storageRoot", "heldmenu", "-resetStorage", "-seedLibrary", "3", "-drawingInput", "anyInput"]

@@ -8,9 +8,13 @@ final class IncomingPDFDesk {
     /// Where the pages went, for the slip.
     struct Added: Identifiable {
         let id = UUID()
-        let notebook: UUID
+        /// The notebook the slip opens; nil when several came in, or none.
+        let notebook: UUID?
         let message: String
         let firstPage: UUID?
+        var symbol = "doc.richtext"
+        /// Stays until it is closed, for news that mustn't be missed.
+        var stays = false
     }
 
     /// The PDFs the Card asks about, in the order they came.
@@ -20,6 +24,9 @@ final class IncomingPDFDesk {
     var showsCard = false
     private(set) var showsList = false
     private(set) var run: PDFImportRun?
+    /// Files of notebooks coming in, apart from any PDF going into a notebook.
+    private(set) var notebookRun: PDFImportRun?
+    @ObservationIgnored private var notebookTally = Tally()
     var added: Added?
     /// Another Notebook… was chosen: the PDFs wait for the list.
     private var listing = false
@@ -85,6 +92,45 @@ final class IncomingPDFDesk {
 
     func endRun(_ ended: PDFImportRun) {
         if run === ended { run = nil }
+        if notebookRun === ended { notebookRun = nil }
+    }
+
+    /// Files of notebooks, chosen in the library or opened from another app: each comes in whole on `shelf`, and the
+    /// slip says what came of them. A copy made for the app goes once it is in.
+    func bringIn(_ files: [URL], shelf: UUID?, store: LibraryStore) {
+        guard !files.isEmpty else { return }
+        // Files that come while others are still coming in join them, and one slip tells of them all.
+        let going = notebookRun.flatMap { $0.isFinished ? nil : $0 }
+        let run = going ?? PDFImportRun(noun: .files)
+        if going == nil { notebookTally = Tally() }
+        let tally = notebookTally
+        notebookRun = run
+        run.add(files) { url, _, progress in
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer {
+                if scoped { url.stopAccessingSecurityScopedResource() }
+                IncomingPDFs.discard(url)
+            }
+            // Unpacking is the first half, adding to the library the second.
+            let summary = try await store.importNotebooks(from: url, shelf: shelf) { step in
+                guard step.total > 0 else { return }
+                let part = Double(step.done) / Double(step.total) / 2
+                progress(step.step == .adding ? 0.5 + part : part)
+            }
+            tally.summary.add(summary)
+            tally.files += 1
+        }
+        guard going == nil else { return }
+        Task {
+            await run.finish()
+            guard tally.files > 0 else { return }
+            let summary = tally.summary
+            await AppModel.shared.flashcards.load()
+            let only = summary.arrived.count == 1 ? summary.arrived[0] : nil
+            let message = summary.importMessage(title: only.flatMap { store.record($0)?.title.orUntitled })
+            AccessibilityNotification.Announcement(message).post()
+            added = Added(notebook: only, message: message, firstPage: nil, symbol: "book.closed", stays: summary.unreadable > 0)
+        }
     }
 
     private func take() -> [URL] {
@@ -110,6 +156,8 @@ final class IncomingPDFDesk {
     @MainActor
     private final class Tally {
         var pages: [UUID] = []
+        var summary = LibraryBackup.Summary()
+        var files = 0
     }
 
     // MARK: What is offered
@@ -319,11 +367,12 @@ private struct IncomingPDFNews: View {
     var body: some View {
         VStack(spacing: 0) {
             if let run = desk.run { PDFImportStatus(run: run, edge: edge) { desk.endRun(run) }.id(ObjectIdentifier(run)) }
+            if let run = desk.notebookRun { PDFImportStatus(run: run, edge: edge) { desk.endRun(run) }.id(ObjectIdentifier(run)) }
             ZStack {
                 if let added = desk.added {
                     IncomingPDFSlip(added: added) {
                         desk.added = nil
-                        desk.open(added.notebook, added.firstPage)
+                        if let notebook = added.notebook { desk.open(notebook, added.firstPage) }
                     } dismiss: {
                         desk.added = nil
                     }
@@ -334,7 +383,7 @@ private struct IncomingPDFNews: View {
             .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: desk.added?.id)
         }
         .task(id: desk.added?.id) {
-            guard desk.added != nil, !voiceOver, !LaunchOptions.keepsUndoVisible else { return }
+            guard let added = desk.added, !added.stays, !voiceOver, !LaunchOptions.keepsUndoVisible else { return }
             try? await Task.sleep(for: .seconds(6))
             if !Task.isCancelled { desk.added = nil }
         }
@@ -353,7 +402,7 @@ private struct IncomingPDFSlip: View {
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.x2)) : AnyLayout(HStackLayout(spacing: Space.x3))
         layout {
             HStack(alignment: .firstTextBaseline, spacing: Space.x3) {
-                Image(systemName: "doc.richtext")
+                Image(systemName: added.symbol)
                     .foregroundStyle(Color.textSecondary)
                     .accessibilityHidden(true)
                 Text(added.message)
@@ -365,9 +414,11 @@ private struct IncomingPDFSlip: View {
             .frame(minHeight: 44)
             .accessibilityElement(children: .combine)
             HStack(spacing: Space.x1) {
-                Button("Open", action: open)
-                    .buttonStyle(.owlLuna(.primary, compact: true))
-                    .accessibilityIdentifier("incomingPDF.slip.open")
+                if added.notebook != nil {
+                    Button("Open", action: open)
+                        .buttonStyle(.owlLuna(.primary, compact: true))
+                        .accessibilityIdentifier("incomingPDF.slip.open")
+                }
                 Button(action: dismiss) {
                     Image(systemName: "xmark")
                         .font(.caption.weight(.bold))

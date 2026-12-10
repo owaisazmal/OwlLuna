@@ -1032,6 +1032,47 @@ extension LibraryStore {
         await settleJournal()
         return summary
     }
+
+    /// Saves those of `ids` that are open, then writes them whole into one file. Refused while one of them can't be saved.
+    func makeNotebookFile(of ids: [UUID], progress: @escaping LibraryBackup.Report = { _ in }) async throws -> URL {
+        var unsaved: [String] = []
+        for document in DocumentRegistry.shared.openDocuments where ids.contains(document.id) {
+            if !(await document.flush()) { unsaved.append(document.title) }
+        }
+        guard unsaved.isEmpty else { throw NotebookFile.Failure.unsaved(unsaved) }
+        await finishWritingNotebooks()
+        let root = root, name = NotebookFile.fileName(titles: ids.map { record($0)?.title ?? "" })
+        do {
+            return try await Task.detached(priority: .userInitiated) {
+                try LibraryBackup.create(root: root, only: Set(ids), named: name, progress: progress)
+            }.value
+        } catch {
+            throw NotebookFile.Failure.explaining(error)
+        }
+    }
+
+    /// Adds a file's notebooks to the library on `shelf`, then brings the index up to date. Nothing is replaced: a
+    /// notebook the library has in a different state comes in as a copy.
+    func importNotebooks(from url: URL, shelf: UUID?, progress: @escaping LibraryBackup.Report = { _ in }) async throws -> LibraryBackup.Summary {
+        guard !NotebookFile.isBackup(url) else { throw NotebookFile.Failure.isBackup }
+        await finishWritingShelves()
+        let root = root, indexed = folderEntries()
+        let summary: LibraryBackup.Summary
+        do {
+            summary = try await Task.detached(priority: .userInitiated) {
+                try await LibraryBackup.restore(from: url, into: root, keepsHistory: false, indexed: indexed, source: .library(shelf: shelf), progress: progress)
+            }.value
+        } catch {
+            // Notebooks that came in before it stopped are shown all the same.
+            await readAgain()
+            throw NotebookFile.Failure.explaining(error)
+        }
+        await readAgain()
+        await settleJournal()
+        // Saving the index is what sends the new notebooks to sync and to search.
+        saveIndex()
+        return summary
+    }
 }
 
 enum PDFImport {

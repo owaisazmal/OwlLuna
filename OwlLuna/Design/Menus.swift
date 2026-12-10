@@ -24,8 +24,8 @@ struct OwlLunaMenu<Label: View, Content: View>: View {
     private let content: Content
     private let label: Label
     @State private var isOpen = false
-    @State private var held = false
     @Environment(\.inPanelMenu) private var nested
+    @Environment(\.isEnabled) private var isEnabled
 
     /// The band is named after the label unless it is given a `title`. With a `primaryAction` a tap does that, and holding opens
     /// the menu; `split` cuts a chevron off the cloth button that opens it with a tap.
@@ -54,16 +54,10 @@ struct OwlLunaMenu<Label: View, Content: View>: View {
             Button { isOpen = true } label: { label }
                 .buttonStyle(MenuRowBody(opens: true))
         } else if let primaryAction, let split {
-            SplitCloth(split: split, label: label, primaryAction: primaryAction, held: $held) { isOpen = true }
-                .onChange(of: isOpen) { _, open in if !open { held = false } }
+            SplitCloth(split: split, label: label, primaryAction: primaryAction) { isOpen = true }
         } else if let primaryAction {
-            Button { if held { held = false } else { primaryAction() } } label: { label }
-                .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
-                    held = true
-                    isOpen = true
-                })
-                .onChange(of: isOpen) { _, open in if !open { held = false } }
-                .accessibilityAction(named: Text("Show Menu")) { isOpen = true }
+            Button(action: primaryAction) { label }
+                .opensWhenHeld(isEnabled) { isOpen = true }
         } else {
             Button { isOpen = true } label: { label }
         }
@@ -81,7 +75,6 @@ private struct SplitCloth<Label: View>: View {
     let split: MenuSplit
     let label: Label
     let primaryAction: () -> Void
-    @Binding var held: Bool
     let open: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
@@ -93,17 +86,13 @@ private struct SplitCloth<Label: View>: View {
         }
         let layout = beside ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         layout {
-            Button { if held { held = false } else { primaryAction() } } label: {
+            Button(action: primaryAction) {
                 label
                     .padding(.horizontal, Space.x3)
                     .frame(minWidth: 44, minHeight: BarMetrics.height)
                     .frame(maxWidth: beside ? nil : .infinity, maxHeight: beside ? .infinity : nil)
             }
-            .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
-                held = true
-                open()
-            })
-            .accessibilityAction(named: Text("Show Menu"), open)
+            .opensWhenHeld(isEnabled, open: open)
             Rectangle()
                 .fill(Color.onPrimaryCloth.opacity(0.4))
                 .frame(width: beside ? 1 : nil, height: beside ? nil : 1)
@@ -141,6 +130,14 @@ private struct ClothSegment: ButtonStyle {
             .background { if configuration.isPressed { Color.black.opacity(scheme == .dark ? 0.12 : 0.16) } }
             .hoverEffect(.highlight)
             .animation(Motion.quick, value: configuration.isPressed)
+    }
+}
+
+private extension View {
+    /// A button's menu opens when it is held. A bar's Large Content Viewer takes SwiftUI's long press at large text sizes; this hold is seen beside it.
+    func opensWhenHeld(_ enabled: Bool, open: @escaping () -> Void) -> some View {
+        background { if enabled { HoldProbe(draggable: false, held: open) } }
+            .accessibilityAction(named: Text("Show Menu"), open)
     }
 }
 

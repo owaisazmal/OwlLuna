@@ -6,6 +6,8 @@ import SwiftData
 final class ShelfRequests {
     var importPDF = false
     var scan = false
+    /// Files of notebooks are chosen and brought in by the window, whichever shelf is on show.
+    var importNotebooks = false
     /// PDFs shared from Files or dropped on the app's icon, for the shelf to import into the folder on show.
     var incomingPDFs: [URL] = []
 }
@@ -161,6 +163,8 @@ struct ThumbIndex: View {
             if DocumentScan.isAvailable {
                 Button { requests.scan = true } label: { Label("Scan Documents…", systemImage: "doc.viewfinder") }
             }
+            Button { requests.importNotebooks = true } label: { Label("Import Notebooks…", systemImage: "square.and.arrow.down") }
+                .accessibilityIdentifier("library.new.importNotebooks")
             if folder != nil {
                 MenuBreak()
                 Button { adding = true } label: { Label("Add Notebooks…", systemImage: "books.vertical") }

@@ -6,6 +6,7 @@ import os
 
 extension UTType {
     static let owlLunaBackup = UTType(exportedAs: "com.owais.owlluna.backup")
+    static let owlLunaNotebooks = UTType(exportedAs: "com.owais.owlluna.notebooks")
     static let legacyBackup = UTType(importedAs: "com.owais.swiftscribe.backup")
 }
 
@@ -18,6 +19,12 @@ enum LibraryBackup {
     static let importContentTypes: [UTType] = [.owlLunaBackup, .legacyBackup, .appleArchive, .data]
     static let infoFile = "backup.json"
     static let currentVersion = 1
+    /// What backup.json calls a file that holds chosen notebooks and nothing else of the library.
+    static let notebooksKind = "notebooks"
+
+    /// Where what comes in is from: Settings, which takes a backup or a file of notebooks as it is, or the library,
+    /// which takes only a file of notebooks and puts each on `shelf`.
+    enum Source: Sendable, Equatable { case settings, library(shelf: UUID?) }
 
     struct Summary: Sendable, Equatable {
         /// Notebooks the library didn't have.
@@ -37,6 +44,8 @@ enum LibraryBackup {
         var smartShelves = 0
         /// The notebook the backup's library used as its daily journal, if it was restored under its own ID.
         var journal: UUID?
+        /// The notebooks that came into the library, new or as copies, under the IDs they have now.
+        var arrived: [UUID] = []
 
         var isEmpty: Bool { added + copies + cardsMerged + folders + stickers + papers + smartShelves == 0 }
         /// Every notebook the backup held.
@@ -54,7 +63,7 @@ enum LibraryBackup {
     typealias Report = @Sendable (Progress) -> Void
 
     enum Failure: LocalizedError, Equatable {
-        case notABackup, newer, archive, needsPasscode, noRoom, unreadable, unverified
+        case notABackup, newer, archive, needsPasscode, noRoom, unreadable, unverified, wholeLibrary
         /// The titles of open notebooks whose latest changes couldn't be saved.
         case unsaved([String])
 
@@ -71,6 +80,7 @@ enum LibraryBackup {
                 : String(localized: "There isn't enough free space on this iPad. Free some up in Settings › General › iPad Storage, then try again."))
             case .unreadable: String(localized: "This backup couldn't be read. It may be damaged or not fully downloaded yet.")
             case .unverified: String(localized: "The finished backup didn't match your library when it was checked, so it wasn't kept. Try again.")
+            case .wholeLibrary: String(localized: "This file is a backup of a whole library. Restore it in Settings › Backup.")
             case .unsaved(let titles):
                 String(localized: "Your latest changes to \(Self.quoted(titles)) couldn't be saved, so the backup would be missing them. Try again once they're saved.")
             }
@@ -96,10 +106,11 @@ enum LibraryBackup {
     }
 
     /// Writes a backup to a temporary file, reads it back, and returns it. Open notebooks should be saved first.
-    static func create(root: StorageRoot, journal: UUID? = nil, now: Date = .now, progress: @escaping Report = { _ in },
-                       through disk: (ArchiveByteStream) -> ArchiveByteStream? = { $0 }) throws -> URL {
+    /// With `only`, the file holds those notebooks and nothing else of the library, under `name`.
+    static func create(root: StorageRoot, journal: UUID? = nil, only chosen: Set<UUID>? = nil, named name: String? = nil, now: Date = .now,
+                       progress: @escaping Report = { _ in }, through disk: (ArchiveByteStream) -> ArchiveByteStream? = { $0 }) throws -> URL {
         do {
-            return try write(root: root, journal: journal, now: now, progress: progress, through: disk)
+            return try write(root: root, journal: journal, only: chosen, named: name, now: now, progress: progress, through: disk)
         } catch is ArchiveError {
             throw Failure.archive
         } catch {
@@ -107,19 +118,22 @@ enum LibraryBackup {
         }
     }
 
-    private static func write(root: StorageRoot, journal: UUID?, now: Date, progress: @escaping Report,
-                              through disk: (ArchiveByteStream) -> ArchiveByteStream?) throws -> URL {
+    private static func write(root: StorageRoot, journal: UUID?, only chosen: Set<UUID>?, named name: String?, now: Date,
+                              progress: @escaping Report, through disk: (ArchiveByteStream) -> ArchiveByteStream?) throws -> URL {
         let fileManager = FileManager.default
-        return try ExportFolder.make(.backup) { directory in
+        return try ExportFolder.make(chosen == nil ? .backup : .export) { directory in
             let staging = directory.appending(path: "info", directoryHint: .isDirectory)
             try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
-            let ids = Set(root.packageIDs())
+            let ids = Set(root.packageIDs()).intersection(chosen ?? Set(root.packageIDs()))
+            // A chosen notebook that has gone since is not left out unsaid.
+            guard chosen.map({ !$0.isEmpty && ids == $0 }) ?? true else { throw Failure.archive }
             var info: [String: JSONValue] = ["version": .number(Double(currentVersion)), "createdAt": ManifestCodec.encodeDate(now),
                                              "notebooks": .number(Double(ids.count))]
             if let journal { info["journal"] = .string(journal.uuidString) }
+            if chosen != nil { info["kind"] = .string(notebooksKind) }
             try JSONValue.object(info).serialized().write(to: staging.appending(path: infoFile))
 
-            let destination = directory.appending(path: fileName(now: now))
+            let destination = directory.appending(path: name ?? fileName(now: now))
             // Encoder first, file last. Any still open are closed on the way out.
             var streams: [() throws -> Void] = []
             defer { for close in streams { try? close() } }
@@ -144,9 +158,22 @@ enum LibraryBackup {
                 return path.lastComponent?.string == "thumbs" ? .skip : .ok
             }
             try encode.writeDirectoryContents(archiveFrom: FilePath(staging.path(percentEncoded: false)), keySet: keys)
-            for folder in [root.library, root.stickers, root.papers] where fileManager.fileExists(atPath: folder.path(percentEncoded: false)) {
-                try encode.writeDirectoryContents(archiveFrom: FilePath(folder.deletingLastPathComponent().path(percentEncoded: false)),
-                                                  path: FilePath(folder.lastPathComponent), keySet: keys, selectUsing: filter)
+            if chosen != nil {
+                // The Library folder goes in by name first, as a backup has it, then each notebook under it.
+                let shell = directory.appending(path: "shell", directoryHint: .isDirectory)
+                try fileManager.createDirectory(at: shell.appending(path: root.library.lastPathComponent), withIntermediateDirectories: true)
+                try encode.writeDirectoryContents(archiveFrom: FilePath(shell.path(percentEncoded: false)), keySet: keys)
+                try fileManager.removeItem(at: shell)
+                for id in ids.sorted(by: { $0.uuidString < $1.uuidString }) {
+                    try encode.writeDirectoryContents(archiveFrom: FilePath(root.url.path(percentEncoded: false)),
+                                                      path: FilePath("\(root.library.lastPathComponent)/\(root.package(id).lastPathComponent)"),
+                                                      keySet: keys, selectUsing: filter)
+                }
+            } else {
+                for folder in [root.library, root.stickers, root.papers] where fileManager.fileExists(atPath: folder.path(percentEncoded: false)) {
+                    try encode.writeDirectoryContents(archiveFrom: FilePath(folder.deletingLastPathComponent().path(percentEncoded: false)),
+                                                      path: FilePath(folder.lastPathComponent), keySet: keys, selectUsing: filter)
+                }
             }
             // The last compressed block is written as the streams close.
             while !streams.isEmpty { try streams.removeFirst()() }
@@ -221,17 +248,17 @@ enum LibraryBackup {
     /// state comes back beside it as a copy. `indexed` are the folders the index has, which stand in for a folder list
     /// here that can't be read. The caller refreshes the index afterwards.
     static func restore(from archive: URL, into root: StorageRoot, keepsHistory: Bool = true, now: Date = .now, indexed: [FolderEntry] = [],
-                        progress: @escaping Report = { _ in },
+                        source: Source = .settings, progress: @escaping Report = { _ in },
                         beforeRewrite: @Sendable (NotebookPackage) async throws -> Void = { _ in }) async throws -> Summary {
         do {
-            return try await restoring(from: archive, into: root, keepsHistory: keepsHistory, now: now, indexed: indexed, progress: progress,
-                                       beforeRewrite: beforeRewrite)
+            return try await restoring(from: archive, into: root, keepsHistory: keepsHistory, now: now, indexed: indexed, source: source,
+                                       progress: progress, beforeRewrite: beforeRewrite)
         } catch {
             throw Failure.explaining(error)
         }
     }
 
-    private static func restoring(from archive: URL, into root: StorageRoot, keepsHistory: Bool, now: Date, indexed: [FolderEntry],
+    private static func restoring(from archive: URL, into root: StorageRoot, keepsHistory: Bool, now: Date, indexed: [FolderEntry], source: Source,
                                   progress: @escaping Report, beforeRewrite: @Sendable (NotebookPackage) async throws -> Void) async throws -> Summary {
         let fileManager = FileManager.default
         let directory = fileManager.temporaryDirectory.appending(path: "restore-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -242,6 +269,30 @@ enum LibraryBackup {
         let info = (try? Data(contentsOf: directory.appending(path: infoFile))).flatMap { try? JSONValue.parse($0) }
         guard let version = info?["version"]?.doubleValue else { throw Failure.notABackup }
         guard Int(version) <= currentVersion else { throw Failure.newer }
+        // A file of notebooks is someone's chosen notebooks, not their library: none arrives as the journal.
+        let isFile = info?["kind"]?.stringValue == notebooksKind
+        if case .library = source, !isFile { throw Failure.wholeLibrary }
+        // A list that can't be read is taken as the index's: the backup's folders alone would have sync delete the rest everywhere.
+        var folders: FolderFile
+        do { folders = try FolderFile.load(root) ?? FolderFile() } catch { folders = FolderFile(folders: indexed) }
+        let known = Set(folders.folders.map(\.id))
+        // Bringing a notebook in is stamped as taking it out of Recently Deleted, so a delete synced earlier can't take it back.
+        // The journal mark and a shelf this library lacks go unstamped, so a synced copy of the same notebook keeps its own.
+        let arrive: @Sendable (inout LibraryState) -> Void = { state in
+            state.isJournal = false
+            state.setChangedAt(nil, for: .journal)
+            state.deletedAt = nil
+            state.stampChange(.deleted, at: now)
+            if case .library(let shelf?) = source {
+                if state.folderID != shelf {
+                    state.folderID = shelf
+                    state.stampChange(.folder, at: now)
+                }
+            } else if let folder = state.folderID, !known.contains(folder) {
+                state.folderID = nil
+                state.setChangedAt(nil, for: .folder)
+            }
+        }
         let backup = StorageRoot(url: directory)
         backup.adoptLegacyPackages()
         var summary = Summary()
@@ -257,48 +308,75 @@ enum LibraryBackup {
             }
             let source = backup.package(id)
             let exists = fileManager.fileExists(atPath: root.package(id).path(percentEncoded: false))
-            if !exists {
-                if incoming.library.deletedAt != nil {
-                    // Its days start again. The old stamp stays, so a restore or delete made since on another device still wins.
-                    try await LibraryStore.assemble(id, in: root) { package in
-                        try FileManager.default.moveItem(at: source, to: package.url)
-                        try await beforeRewrite(package)
-                        return try await package.updateManifest { $0.library.deletedAt = now }
+            // One notebook of a file that can't be brought in is left out, and the rest still come.
+            do {
+                if !exists {
+                    if incoming.library.deletedAt != nil, !isFile {
+                        // Its days start again. The old stamp stays, so a restore or delete made since on another device still wins.
+                        try await LibraryStore.assemble(id, in: root) { package in
+                            try FileManager.default.moveItem(at: source, to: package.url)
+                            try await beforeRewrite(package)
+                            return try await package.updateManifest { $0.library.deletedAt = now }
+                        }
+                        summary.trashed += 1
+                    } else if isFile {
+                        try await LibraryStore.assemble(id, in: root) { package in
+                            try FileManager.default.moveItem(at: source, to: package.url)
+                            try await beforeRewrite(package)
+                            // Only its filing is rewritten, so a notebook saved by a newer version comes in too.
+                            return try await package.updateLibraryState(arrive)
+                        }
+                        summary.arrived.append(id)
+                    } else {
+                        try fileManager.moveItem(at: source, to: root.package(id))
+                        summary.arrived.append(id)
                     }
-                    summary.trashed += 1
-                } else {
-                    try fileManager.moveItem(at: source, to: root.package(id))
+                    summary.added += 1
+                    continue
                 }
-                summary.added += 1
-                continue
-            }
-            let current = try? await NotebookPackage(root: root, id: id).readManifest().manifest
-            if let current, current.modifiedAt == incoming.modifiedAt, current.pages.map(\.id) == incoming.pages.map(\.id) {
-                if try addCards(from: source, to: root.package(id)) { summary.cardsMerged += 1 } else { summary.unchanged += 1 }
-                continue
-            }
-            let copy = UUID()
-            let title = String(localized: "\(incoming.title) (from backup)")
-            try await LibraryStore.assemble(copy, in: root) { package in
-                try FileManager.default.moveItem(at: source, to: package.url)
-                try await beforeRewrite(package)
-                let manifest = try await package.updateManifest { manifest in
-                    manifest.id = copy
-                    manifest.title = title
-                    manifest.library.deletedAt = nil
-                    manifest.library.isJournal = false
+                let current = try? await NotebookPackage(root: root, id: id).readManifest().manifest
+                if let current, current.modifiedAt == incoming.modifiedAt, current.pages.map(\.id) == incoming.pages.map(\.id) {
+                    let merged = try addCards(from: source, to: root.package(id))
+                    if isFile, current.library.deletedAt != nil {
+                        // The file was opened to have the notebook, so it comes back out of Recently Deleted.
+                        _ = try await NotebookPackage(root: root, id: id).updateLibraryState { state in
+                            state.deletedAt = nil
+                            state.stampChange(.deleted, at: now)
+                        }
+                        summary.arrived.append(id)
+                        summary.added += 1
+                    } else if merged {
+                        summary.cardsMerged += 1
+                    } else {
+                        summary.unchanged += 1
+                    }
+                    continue
                 }
-                try CardFiles.renew(in: package.url)
-                return manifest
+                let copy = UUID()
+                let title = isFile ? String(localized: "\(incoming.title) (imported)") : String(localized: "\(incoming.title) (from backup)")
+                try await LibraryStore.assemble(copy, in: root) { package in
+                    try FileManager.default.moveItem(at: source, to: package.url)
+                    try await beforeRewrite(package)
+                    let manifest = try await package.updateManifest { manifest in
+                        manifest.id = copy
+                        manifest.title = title
+                        manifest.library.deletedAt = nil
+                        manifest.library.isJournal = false
+                        if isFile { arrive(&manifest.library) }
+                    }
+                    try CardFiles.renew(in: package.url)
+                    return manifest
+                }
+                renamed[id] = copy
+                summary.arrived.append(copy)
+                summary.copies += 1
+            } catch is PackageError where isFile {
+                summary.unreadable += 1
             }
-            renamed[id] = copy
-            summary.copies += 1
         }
+        // A file of notebooks brings notebooks and nothing else, whatever else it was made to hold.
+        guard !isFile else { return summary }
 
-        // A list that can't be read is taken as the index's: the backup's folders alone would have sync delete the rest everywhere.
-        var folders: FolderFile
-        do { folders = try FolderFile.load(root) ?? FolderFile() } catch { folders = FolderFile(folders: indexed) }
-        let known = Set(folders.folders.map(\.id))
         let incoming = FolderFile.read(backup).folders.filter { !known.contains($0.id) }
         if !incoming.isEmpty {
             let offset = (folders.folders.map(\.sortIndex).max() ?? -1) + 1

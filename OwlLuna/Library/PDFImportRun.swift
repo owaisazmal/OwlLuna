@@ -16,6 +16,7 @@ final class PDFImportRun {
 
         var reason: String {
             if error is AddPagesError || error as? PackageError == .readOnly { return String(localized: "The notebook can't take it") }
+            if let failure = error as? NotebookFile.Failure { return failure.reason }
             return switch error as? ImportError {
             case .locked: String(localized: "Skipped, it's locked")
             case .unreadable, .invalidPDF: String(localized: "Can't be read")
@@ -27,6 +28,10 @@ final class PDFImportRun {
 
     typealias Asking = PDFPasswordRequest.Asking
 
+    /// What is coming in, for the notice that counts what didn't.
+    enum Noun { case pdfs, files }
+
+    let noun: Noun
     private(set) var names: [String] = []
     /// How many have come in or been missed.
     private(set) var done = 0
@@ -43,6 +48,10 @@ final class PDFImportRun {
     var name: String? { names.indices.contains(done) ? names[done] : nil }
     /// Once it's over, whether something didn't come in other than what was skipped.
     var hasNews: Bool { isFinished && missed.contains { !$0.wasSkipped } }
+
+    init(noun: Noun = .pdfs) {
+        self.noun = noun
+    }
 
     /// Brings in each of `urls` with `bring`, after any still waiting.
     func add(_ urls: [URL], bring: @escaping Bring) {
@@ -134,7 +143,8 @@ struct PDFImportStatus: View {
 
     private var missedTitle: Text {
         if run.names.count == 1, let missed = run.missed.first { return Text("“\(missed.name)” wasn't imported") }
-        return Text("\(run.names.count - run.missed.count) of \(run.names.count) PDFs imported")
+        let came = run.names.count - run.missed.count
+        return run.noun == .files ? Text("\(came) of \(run.names.count) files imported") : Text("\(came) of \(run.names.count) PDFs imported")
     }
 
     private var missedMessage: Text {
@@ -161,7 +171,7 @@ struct PDFImportStatus: View {
                 .accessibilityElement(children: .combine)
             }
             if run.missed.count > Self.most {
-                Text("\(run.missed.count - Self.most) more PDFs")
+                (run.noun == .files ? Text("\(run.missed.count - Self.most) more files") : Text("\(run.missed.count - Self.most) more PDFs"))
                     .font(.footnote)
                     .foregroundStyle(Color.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

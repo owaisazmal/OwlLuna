@@ -35,6 +35,8 @@ struct LibraryRootView: View {
     @State private var heldAction: AppAction?
     /// PDFs the app was opened with, waiting for the app to be ready to ask where they go.
     @State private var heldPDFs: [URL] = []
+    /// Files of notebooks the app was opened with, waiting the same way to come in.
+    @State private var heldNotebooks: [URL] = []
     @State private var incoming = IncomingPDFDesk()
     /// What sync is waiting to be told, shown once the library is in front.
     @State private var syncQuestion: SyncCenter.Question?
@@ -202,6 +204,13 @@ struct LibraryRootView: View {
                 .appModels()
                 .presentationSizing(.page)
         }
+        .background {
+            // On a view of its own: two file choosers on one view don't both open.
+            Color.clear.fileImporter(isPresented: $shelfRequests.importNotebooks, allowedContentTypes: NotebookFile.importContentTypes,
+                                     allowsMultipleSelection: true) { result in
+                if case .success(let files) = result { incoming.bringIn(files, shelf: folder?.id, store: store) }
+            }
+        }
         .notice("The note couldn't be created", message: $quickNoteError)
         .onChange(of: app.sync.question, initial: true) { _, question in syncQuestion = question }
         .notice(Text(SyncQuestion.title(syncQuestion ?? .firstSync)),
@@ -284,8 +293,8 @@ struct LibraryRootView: View {
     /// A link is carried out at once, unless the app is still starting or the launch splash is up. A PDF, shared from
     /// Files or dropped on the app's icon, waits the same way to be asked where it goes.
     private func follow(_ url: URL) {
-        if IncomingPDFs.isPDF(url) {
-            heldPDFs.append(url)
+        if NotebookFile.isOne(url) || IncomingPDFs.isPDF(url) {
+            if NotebookFile.isOne(url) { heldNotebooks.append(url) } else { heldPDFs.append(url) }
             if !deliverPDFs() { curtain?.hurry() }
             return
         }
@@ -317,19 +326,26 @@ struct LibraryRootView: View {
     /// splash has gone, so the question shows.
     @discardableResult
     private func deliverPDFs() -> Bool {
-        // Only with PDFs waiting is the splash asked: asking sends it away.
-        guard !heldPDFs.isEmpty else { return true }
+        // Only with files waiting is the splash asked: asking sends it away.
+        guard !heldPDFs.isEmpty || !heldNotebooks.isEmpty else { return true }
         guard app.phase == .ready, curtain?.holds() != true else { return false }
         incoming.receive(heldPDFs, store: store)
+        incoming.bringIn(heldNotebooks, shelf: folder?.id, store: store)
         heldPDFs = []
+        heldNotebooks = []
         return true
     }
 
     /// `-sharePDF <name,name>` hands the app PDFs as a share from Files does, `-sharePDFAfter <seconds>` a while after launch.
+    /// `-shareNotebook <title>` hands it a file of one notebook the same way.
     private func shareLaunchPDFs() async {
         #if DEBUG
-        guard LaunchOptions.usesTestStorage, let names = LaunchOptions.value("-sharePDF") else { return }
+        guard LaunchOptions.usesTestStorage else { return }
+        let title = LaunchOptions.value("-shareNotebook"), names = LaunchOptions.value("-sharePDF")
+        guard title != nil || names != nil else { return }
         if let delay = LaunchOptions.value("-sharePDFAfter").flatMap(Double.init) { try? await Task.sleep(for: .seconds(delay)) }
+        if let title, let url = await SharedNotebookSeed.write(named: title) { follow(url) }
+        guard let names else { return }
         for name in names.split(separator: ",") {
             if let url = SharedPDFSeed.write(named: String(name)) { follow(url) }
         }

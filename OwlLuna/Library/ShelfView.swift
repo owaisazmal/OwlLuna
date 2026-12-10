@@ -732,8 +732,13 @@ struct ShelfView: View {
                     Button { lockSelection(chosen) } label: { Label("Lock", systemImage: "lock") }
                         .disabled(!chosen.contains { !$0.isLocked && !$0.isReadOnly })
                         .accessibilityIdentifier("library.selection.lock")
-                    Button { exportSelection(chosen) } label: { Label("Export as PDFs", systemImage: "square.and.arrow.up") }
-                        .accessibilityIdentifier("library.selection.export")
+                    OwlLunaMenu {
+                        Button { exportSelection(chosen) } label: { Label("As PDFs", systemImage: "doc.richtext") }
+                            .accessibilityIdentifier("library.selection.export.pdfs")
+                        Button { exportNotebooks(chosen) } label: { Label("As OwlLuna Notebooks", systemImage: "book.closed") }
+                            .accessibilityIdentifier("library.selection.export.notebooks")
+                    } label: { Label("Export", systemImage: "square.and.arrow.up") }
+                    .accessibilityIdentifier("library.selection.export")
                 }
                 .disabled(chosen.isEmpty)
                 Spacer()
@@ -878,6 +883,10 @@ struct ShelfView: View {
                             if DocumentScan.isAvailable {
                                 Button(action: startScan) { Label("Scan Documents…", systemImage: "doc.viewfinder") }
                             }
+                            if let requests {
+                                Button { requests.importNotebooks = true } label: { Label("Import Notebooks…", systemImage: "square.and.arrow.down") }
+                                    .accessibilityIdentifier("library.new.importNotebooks")
+                            }
                             if folder != nil {
                                 MenuBreak()
                                 Button { addingFromNew = true } label: { Label("Add Notebooks…", systemImage: "books.vertical") }
@@ -957,6 +966,8 @@ struct ShelfView: View {
         Button { startExport(record, as: .images) } label: { Label("Export as Images", systemImage: "photo.on.rectangle") }
         Button { startExport(record, as: .svg) } label: { Label("Export as SVG", systemImage: "scribble.variable") }
         Button { startExport(record, as: .text) } label: { Label("Export as Text", systemImage: "doc.plaintext") }
+        Button { exportNotebooks([record]) } label: { Label("Export as OwlLuna Notebook", systemImage: "book.closed") }
+            .accessibilityIdentifier("notebook.menu.exportNotebook")
     }
 
     private func deleteButton(for record: NotebookRecord) -> some View {
@@ -968,6 +979,16 @@ struct ShelfView: View {
         Task {
             if locked, !(await NotebookLock.shared.confirm(String(localized: "Export “\(title)”"))) { return }
             do { export = try await ExportJob.forNotebook(id, root: store.root, format: format, choosing: true) } catch { errorMessage = error.localizedDescription }
+        }
+    }
+
+    /// One file holding these notebooks whole. Locked ones nobody unlocks are left out, and with nothing left no sheet opens.
+    private func exportNotebooks(_ records: [NotebookRecord]) {
+        Task {
+            let job = await ExportJob.notebookFile(of: records, store: store)
+            guard job.notebookCount > 0 || records.count > 1 else { return }
+            export = job
+            if isSelecting { endSelection() }
         }
     }
 

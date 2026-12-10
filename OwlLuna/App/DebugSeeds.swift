@@ -316,4 +316,29 @@ enum SharedPDFSeed {
         }
     }
 }
+
+/// `-shareNotebook <title>`: a file of one notebook the library doesn't have, in the app's inbox, where Files leaves its copy.
+enum SharedNotebookSeed {
+    static func write(named name: String) async -> URL? {
+        guard let inbox = IncomingPDFs.inboxes.last else { return nil }
+        let fileManager = FileManager.default
+        let root = StorageRoot(url: URL.temporaryDirectory.appending(path: "shared-notebook-\(UUID().uuidString)", directoryHint: .isDirectory))
+        defer { try? fileManager.removeItem(at: root.url) }
+        let paper = PageDefaults(template: .wideRuled, paperColor: .white, pageSize: .letter)
+        let manifest = NotebookManifest(title: name, defaults: paper, pages: [paper.newPage(), paper.newPage()])
+        do {
+            try fileManager.createDirectory(at: root.library, withIntermediateDirectories: true)
+            try await NotebookPackage(root: root, id: manifest.id).create(manifest)
+            let made = try LibraryBackup.create(root: root, only: [manifest.id], named: NotebookFile.fileName(titles: [name]))
+            defer { try? fileManager.removeItem(at: made.deletingLastPathComponent()) }
+            let url = inbox.appending(path: made.lastPathComponent)
+            try fileManager.createDirectory(at: inbox, withIntermediateDirectories: true)
+            try? fileManager.removeItem(at: url)
+            try fileManager.moveItem(at: made, to: url)
+            return url
+        } catch {
+            return nil
+        }
+    }
+}
 #endif

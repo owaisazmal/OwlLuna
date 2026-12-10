@@ -109,6 +109,7 @@ The whole list, area by area:
 - Study tape that hides what is under it until you tap it.
 - Typed text boxes with fonts, styles, lists, checklists and LaTeX formulas, and today's calendar events.
 - Export as PDF (vector ink, searchable handwriting, working links), as images, as SVG with every stroke a shape of its own, as text or Markdown, or a page as a time-lapse video.
+- A notebook, or several, saved whole as an OwlLuna notebook file that opens in OwlLuna on another device.
 
 </details>
 

@@ -390,6 +390,20 @@ The files have only been opened in Chrome and Quick Look on a Mac, never in a dr
 
 Expect: backups are never greyed out solely because Files reports a generic type. With several notebooks, a row of ticks counts them during a backup and a restore. Repeat after updating an existing installation, and with an iCloud backup that Files has removed from local storage. Keep screenshots of the picker and each restore result, with the storage provider and file extension.
 
+## Notebook files
+
+1. Make a notebook with ink, a picture, a recording and a flashcard. Hold it in the library and choose Export as OwlLuna Notebook, then Share. Send it to the second iPad by AirDrop, and save it to Files as well.
+2. On the second iPad accept the AirDrop. OwlLuna opens and a slip reads Added “Title” with Open. Open it: the ink, the picture and the flashcard are there and the recording plays.
+3. On the first iPad, open the saved file in Files and choose Share › OwlLuna. The slip reads "1 notebook was already here."
+4. Select three notebooks and choose Export › As OwlLuna Notebooks. On the second iPad, with a shelf on show, choose New › Import Notebooks… and pick the file. All three stand on that shelf.
+5. Change one of them on the second iPad and import the same file again. The file's version comes in beside it, titled "(imported)".
+6. Delete a notebook, then import its file: it comes back out of Recently Deleted. With iCloud sync on, wait for both iPads to sync. It must stay on the shelf on both.
+7. Choose a whole-library backup in New › Import Notebooks…. It is refused, with a line pointing to Settings › Backup.
+8. Lock a notebook and export it as a notebook file. It asks to unlock first.
+9. Open a notebook file on an iPhone, and on a Mac by double-clicking it in Finder.
+
+Expect: nothing in the library is ever replaced, a file that arrives while a notebook is open leaves it open, and the copy AirDrop hands over is gone from the app's inbox afterwards. Keep a screenshot of each slip.
+
 ## Face ID
 
 1. Touch and hold a notebook › Lock…, allowing Face ID.

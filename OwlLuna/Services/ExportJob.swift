@@ -5,8 +5,9 @@ import os
 @Observable
 final class ExportJob: Identifiable {
     enum State: Equatable { case choosing, running, finished([URL]), failed(String), cancelled }
-    /// One PDF, a PNG or an SVG for every page, a film of one page being written, or the words as text.
-    enum Format: Sendable { case pdf, images, svg, timelapse, text }
+    /// One PDF, a PNG or an SVG for every page, a film of one page being written, the words as text, or the
+    /// notebooks whole in a file OwlLuna brings in.
+    enum Format: Sendable { case pdf, images, svg, timelapse, text, notebook }
     /// The PDF zipped with the notebook's recordings, once that has been asked for.
     enum Bundle: Equatable { case making, made(URL), failed(String) }
 
@@ -29,6 +30,9 @@ final class ExportJob: Identifiable {
     let recordingCount: Int
     private(set) var includesRecordings = false
     private(set) var bundle: Bundle?
+    /// How many notebooks a file of notebooks holds.
+    let notebookCount: Int
+    @ObservationIgnored private let file: (@MainActor (@escaping LibraryBackup.Report) async throws -> URL)?
     @ObservationIgnored private var inputs: [NotebookExporter.Input]
     @ObservationIgnored private let refresh: (@MainActor () async -> NotebookExporter.Input?)?
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -63,17 +67,43 @@ final class ExportJob: Identifiable {
     /// A PDF of each notebook. Locked ones go in once whoever is holding the iPad has shown it is theirs, asked once
     /// for all of them; otherwise they are left out, and the sheet says so.
     static func pdfs(of records: [NotebookRecord], root: StorageRoot, choosing: Bool = false) async throws -> ExportJob {
-        let locked = records.filter(\.isLocked)
-        var ids = records.map(\.id)
-        if !locked.isEmpty {
-            let lock = NotebookLock.shared
-            let reason = locked.count == 1 ? String(localized: "Export “\(locked[0].title)”") : String(localized: "Export \(locked.count) locked notebooks")
-            let unlocked = lock.isAvailable ? await lock.confirm(reason) : false
-            if !unlocked { ids = records.filter { !$0.isLocked }.map(\.id) }
-        }
+        let ids = await unlocked(records)
         var inputs: [NotebookExporter.Input] = []
         for id in ids { inputs.append(try await NotebookExporter.input(for: id, root: root)) }
         return ExportJob(inputs: inputs, skipped: records.count - ids.count, choosing: choosing)
+    }
+
+    /// The notebooks whole in one file, to bring into OwlLuna on another device. Locked ones are asked for as `pdfs` asks.
+    static func notebookFile(of records: [NotebookRecord], store: LibraryStore) async -> ExportJob {
+        let ids = await unlocked(records)
+        return ExportJob(notebooks: ids.count, skipped: records.count - ids.count) { try await store.makeNotebookFile(of: ids, progress: $0) }
+    }
+
+    /// The notebooks that can leave: all of them, or without the locked ones when nobody unlocked those.
+    private static func unlocked(_ records: [NotebookRecord]) async -> [UUID] {
+        let locked = records.filter(\.isLocked)
+        guard !locked.isEmpty else { return records.map(\.id) }
+        let lock = NotebookLock.shared
+        let reason = locked.count == 1 ? String(localized: "Export “\(locked[0].title)”") : String(localized: "Export \(locked.count) locked notebooks")
+        let unlocked = lock.isAvailable ? await lock.confirm(reason) : false
+        return unlocked ? records.map(\.id) : records.filter { !$0.isLocked }.map(\.id)
+    }
+
+    /// A file of `count` notebooks that `file` writes, started at once.
+    init(notebooks count: Int, skipped: Int = 0, file: @escaping @MainActor (@escaping LibraryBackup.Report) async throws -> URL) {
+        format = .notebook
+        self.skipped = skipped
+        inputs = []
+        refresh = nil
+        notebookCount = count
+        self.file = file
+        currentPage = nil
+        range = 0...0
+        state = count > 0 ? .running : .finished([])
+        asks = false
+        recordingCount = 0
+        shape = 0.77
+        if count > 0 { writeFile() }
     }
 
     convenience init(input: NotebookExporter.Input, format: Format = .pdf) {
@@ -87,6 +117,8 @@ final class ExportJob: Identifiable {
         self.skipped = skipped
         self.inputs = inputs
         self.refresh = refresh
+        notebookCount = 0
+        file = nil
         let count = inputs.count == 1 ? inputs[0].allPages.count : 0
         currentPage = current.map { min(max($0, 0), max(count - 1, 0)) }
         range = thisPage ? currentPage.map { $0...$0 } ?? 0...0 : 0...max(count - 1, 0)
@@ -97,7 +129,7 @@ final class ExportJob: Identifiable {
         if !choosing { run() }
     }
 
-    var isSeveral: Bool { inputs.count + skipped > 1 }
+    var isSeveral: Bool { max(inputs.count, notebookCount) + skipped > 1 }
 
     /// The notebook's pages, when one notebook is being exported.
     var pages: [NotebookPage] { inputs.count == 1 ? inputs[0].allPages : [] }
@@ -135,6 +167,7 @@ final class ExportJob: Identifiable {
                         case .svg: urls += try await NotebookExporter.exportSVG(input, options: options, progress: progress)
                         case .timelapse: urls.append(try await InkTimelapse.export(input, evenHighlights: options.evenHighlights, progress: progress))
                         case .text: urls.append(try await NotebookExporter.exportText(input, markdown: options.markdown, progress: progress))
+                        case .notebook: break
                         }
                     }
                 } catch {
@@ -151,6 +184,22 @@ final class ExportJob: Identifiable {
                 self?.state = .cancelled
             } catch {
                 self?.state = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    /// Writing can't be stopped part-way, so a file finished after its sheet closed is thrown away.
+    private func writeFile() {
+        guard let file else { return }
+        task = Task { [weak self] in
+            do {
+                let url = try await file { step in
+                    let value = step.step == .writing ? Double(step.done) / Double(max(step.total, 1)) * 0.9 : 0.95
+                    Task { @MainActor in self?.progress = max(self?.progress ?? 0, value) }
+                }
+                if let self, state == .running { state = .finished([url]) } else { ExportFolder.discard([url]) }
+            } catch {
+                if self?.state == .running { self?.state = .failed(error.localizedDescription) }
             }
         }
     }

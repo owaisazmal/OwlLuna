@@ -309,6 +309,28 @@
         }
       }
     },
+    "%@ (imported)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (importiert)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (importado)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (importé)"
+          }
+        }
+      }
+    },
     "%@ × %@" : {
       "localizations" : {
         "de" : {
@@ -2972,6 +2994,82 @@
         }
       }
     },
+    "%lld more files" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld weitere Datei"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld weitere Dateien"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more file"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more files"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld archivo más"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld archivos más"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld autre fichier"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld autres fichiers"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld more matches" : {
       "localizations" : {
         "de" : {
@@ -3276,6 +3374,28 @@
         }
       }
     },
+    "%lld Notebooks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Notizbücher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cuadernos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld carnets"
+          }
+        }
+      }
+    },
     "%lld notebooks didn't sync" : {
       "localizations" : {
         "de" : {
@@ -3428,6 +3548,82 @@
         }
       }
     },
+    "%lld notebooks differ from the ones in your library, so they came in as copies." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Notizbuch weicht von dem in deiner Bibliothek ab und wurde deshalb als Kopie hinzugefügt."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Notizbücher weichen von denen in deiner Bibliothek ab und wurden deshalb als Kopien hinzugefügt."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notebook differs from the one in your library, so it came in as a copy."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notebooks differ from the ones in your library, so they came in as copies."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cuaderno es distinto del de tu biblioteca, así que se añadió como una copia."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cuadernos son distintos de los de tu biblioteca, así que se añadieron como copias."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld carnet diffère de celui de votre bibliothèque : il a été ajouté sous forme de copie."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld carnets diffèrent de ceux de votre bibliothèque : ils ont été ajoutés sous forme de copies."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld notebooks in the backup couldn't be read and were left out." : {
       "localizations" : {
         "de" : {
@@ -3497,6 +3693,82 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld carnets de la sauvegarde n’ont pas pu être lus et ont été ignorés."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld notebooks in the file couldn't be read and were left out." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Notizbuch in der Datei konnte nicht gelesen werden und wurde ausgelassen."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Notizbücher in der Datei konnten nicht gelesen werden und wurden ausgelassen."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notebook in the file couldn't be read and was left out."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notebooks in the file couldn't be read and were left out."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se pudo leer %lld cuaderno del archivo y se omitió."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se pudieron leer %lld cuadernos del archivo y se omitieron."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld carnet du fichier n’a pas pu être lu et a été ignoré."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld carnets du fichier n’ont pas pu être lus et ont été ignorés."
                 }
               }
             }
@@ -4112,6 +4384,82 @@
         }
       }
     },
+    "%lld notebooks were already here, and took in flashcards and reviews from the file." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Notizbuch war bereits vorhanden und hat Karteikarten und Wiederholungen aus der Datei übernommen."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Notizbücher waren bereits vorhanden und haben Karteikarten und Wiederholungen aus der Datei übernommen."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notebook was already here, and took in flashcards and reviews from the file."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notebooks were already here, and took in flashcards and reviews from the file."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cuaderno ya estaba aquí y recibió tarjetas y repasos del archivo."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cuadernos ya estaban aquí y recibieron tarjetas y repasos del archivo."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld carnet était déjà présent et a repris des cartes et des révisions du fichier."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld carnets étaient déjà présents et ont repris des cartes et des révisions du fichier."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld notebooks were already here." : {
       "localizations" : {
         "de" : {
@@ -4560,6 +4908,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld sur %2$lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld files imported" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Dateien importiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld files imported"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld archivos importados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld fichiers importés sur %2$lld"
           }
         }
       }
@@ -7706,6 +8082,28 @@
         }
       }
     },
+    "Added “%@”" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ hinzugefügt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se añadió “%@”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » ajouté"
+          }
+        }
+      }
+    },
     "Added “%@” to Favourites" : {
       "localizations" : {
         "de" : {
@@ -7819,6 +8217,82 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld carnets ajoutés aux favoris"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Added %lld notebooks." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Notizbuch hinzugefügt."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Notizbücher hinzugefügt."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added %lld notebook."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added %lld notebooks."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se añadió %lld cuaderno."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se añadieron %lld cuadernos."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld carnet ajouté."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld carnets ajoutés."
                 }
               }
             }
@@ -9064,6 +9538,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Flèche"
+          }
+        }
+      }
+    },
+    "As OwlLuna Notebooks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als OwlLuna-Notizbücher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como cuadernos de OwlLuna"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En carnets OwlLuna"
+          }
+        }
+      }
+    },
+    "As PDFs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als PDFs"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como PDF"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En PDF"
           }
         }
       }
@@ -14883,6 +15401,28 @@
         }
       }
     },
+    "Export as OwlLuna Notebook" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als OwlLuna-Notizbuch exportieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar como cuaderno de OwlLuna"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter en carnet OwlLuna"
+          }
+        }
+      }
+    },
     "Export as PDF" : {
       "localizations" : {
         "de" : {
@@ -15011,6 +15551,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exporter les images"
+          }
+        }
+      }
+    },
+    "Export Notebook" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notizbuch exportieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar cuaderno"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter le carnet"
+          }
+        }
+      }
+    },
+    "Export Notebooks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notizbücher exportieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar cuadernos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter les carnets"
           }
         }
       }
@@ -17489,6 +18073,28 @@
         }
       }
     },
+    "Import Notebooks…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notizbücher importieren …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar cuadernos…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer des carnets…"
+          }
+        }
+      }
+    },
     "Import PDF" : {
       "localizations" : {
         "de" : {
@@ -18144,6 +18750,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "intégrale"
+          }
+        }
+      }
+    },
+    "Is a backup" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ist ein Backup"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es una copia de seguridad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Est une sauvegarde"
+          }
+        }
+      }
+    },
+    "Isn't a notebook file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Notizbuchdatei"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es un archivo de cuadernos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "N’est pas un fichier de carnets"
           }
         }
       }
@@ -22201,6 +22851,28 @@
         }
       }
     },
+    "Needs a newer OwlLuna" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braucht ein neueres OwlLuna"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita un OwlLuna más reciente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessite un OwlLuna plus récent"
+          }
+        }
+      }
+    },
     "New" : {
       "localizations" : {
         "de" : {
@@ -23489,6 +24161,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carnet en PDF…"
+          }
+        }
+      }
+    },
+    "Notebook as an OwlLuna File…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notizbuch als OwlLuna-Datei …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuaderno como archivo de OwlLuna…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnet en fichier OwlLuna…"
           }
         }
       }
@@ -25967,6 +26661,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OwlLuna conserve la liste des jours où vous avez écrit et des pages concernées, ainsi que des jours où vous avez étudié des cartes et leur nombre. Elle n’est pas synchronisée, mais elle fait partie de chaque sauvegarde que vous créez."
+          }
+        }
+      }
+    },
+    "OwlLuna Notebook…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna-Notizbuch …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuaderno de OwlLuna…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnet OwlLuna…"
           }
         }
       }
@@ -36145,6 +36861,28 @@
         }
       }
     },
+    "The file couldn't be written." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei konnte nicht geschrieben werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar el archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier n’a pas pu être écrit."
+          }
+        }
+      }
+    },
     "The file doesn't contain any pages." : {
       "localizations" : {
         "de" : {
@@ -36167,6 +36905,50 @@
         }
       }
     },
+    "The file had no notebooks in it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei enthielt keine Notizbücher."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo no contenía ningún cuaderno."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier ne contenait aucun carnet."
+          }
+        }
+      }
+    },
+    "The file holds every page, recording and flashcard. Open it on a device with OwlLuna, or choose Import Notebooks… in the library's New menu." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei enthält alle Seiten, Aufnahmen und Karteikarten. Öffne sie auf einem Gerät mit OwlLuna oder wähle in der Bibliothek im Menü „Neu“ die Option „Notizbücher importieren …“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo contiene todas las páginas, grabaciones y tarjetas. Ábrelo en un dispositivo con OwlLuna o elige Importar cuadernos… en el menú Nuevo de la biblioteca."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier contient toutes les pages, tous les enregistrements et toutes les cartes. Ouvrez-le sur un appareil doté de OwlLuna, ou choisissez Importer des carnets… dans le menu Nouveau de la bibliothèque."
+          }
+        }
+      }
+    },
     "The finished backup didn't match your library when it was checked, so it wasn't kept. Try again." : {
       "localizations" : {
         "de" : {
@@ -36185,6 +36967,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une fois vérifiée, la sauvegarde ne correspondait pas à votre bibliothèque : elle n’a donc pas été conservée. Réessayez."
+          }
+        }
+      }
+    },
+    "The finished file didn't match your notebooks when it was checked, so it wasn't kept. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die fertige Datei stimmte bei der Prüfung nicht mit deinen Notizbüchern überein und wurde deshalb nicht behalten. Versuche es noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al comprobarlo, el archivo no coincidía con tus cuadernos, así que no se ha conservado. Vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois vérifié, le fichier ne correspondait pas à vos carnets : il n’a donc pas été conservé. Réessayez."
           }
         }
       }
@@ -38177,6 +38981,50 @@
         }
       }
     },
+    "This file couldn't be read. It may be damaged or not fully downloaded yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei konnte nicht gelesen werden. Vielleicht ist sie beschädigt oder noch nicht vollständig geladen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer este archivo. Puede que esté dañado o que aún no se haya descargado del todo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier n’a pas pu être lu. Il est peut-être endommagé ou pas encore entièrement téléchargé."
+          }
+        }
+      }
+    },
+    "This file is a backup of a whole library. Restore it in Settings › Backup." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei ist ein Backup einer ganzen Bibliothek. Stelle es unter Einstellungen › Backup wieder her."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo es una copia de seguridad de toda una biblioteca. Restáurala en Ajustes › Copia de seguridad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier est la sauvegarde de toute une bibliothèque. Restaurez-la dans Réglages › Sauvegarde."
+          }
+        }
+      }
+    },
     "This file isn't an OwlLuna backup." : {
       "localizations" : {
         "de" : {
@@ -38195,6 +39043,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce fichier n’est pas une sauvegarde OwlLuna."
+          }
+        }
+      }
+    },
+    "This file isn't an OwlLuna notebook file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei ist keine OwlLuna-Notizbuchdatei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo no es un archivo de cuadernos de OwlLuna."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier n’est pas un fichier de carnets OwlLuna."
+          }
+        }
+      }
+    },
+    "This file was made by a newer version of OwlLuna. Update the app, then import it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei wurde mit einer neueren Version von OwlLuna erstellt. Aktualisiere die App und importiere sie dann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo se creó con una versión más reciente de OwlLuna. Actualiza la app y luego impórtalo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier a été créé avec une version plus récente de OwlLuna. Mettez l’app à jour, puis importez-le."
           }
         }
       }
@@ -43466,6 +44358,28 @@
         }
       }
     },
+    "Your file of %lld notebooks is ready." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Datei mit %lld Notizbüchern ist fertig."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu archivo con %lld cuadernos está listo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre fichier de %lld carnets est prêt."
+          }
+        }
+      }
+    },
     "Your iCloud storage is full, so changes made on this iPad can't be uploaded. Free up space, or choose a bigger plan in Settings › your name › iCloud." : {
       "localizations" : {
         "de" : {
@@ -43698,6 +44612,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vos dernières modifications de %@ n’ont pas pu être enregistrées, elles manqueraient donc dans la sauvegarde. Réessayez une fois qu’elles le seront."
+          }
+        }
+      }
+    },
+    "Your latest changes to %@ couldn't be saved, so the file would be missing them. Try again once they're saved." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine letzten Änderungen an %@ konnten nicht gespeichert werden und würden deshalb in der Datei fehlen. Versuche es noch einmal, sobald sie gespeichert sind."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron guardar tus últimos cambios en %@, así que faltarían en el archivo. Vuelve a intentarlo cuando se hayan guardado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos dernières modifications de %@ n’ont pas pu être enregistrées, elles manqueraient donc dans le fichier. Réessayez une fois qu’elles le seront."
+          }
+        }
+      }
+    },
+    "Your notebook file is ready." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Notizbuchdatei ist fertig."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu archivo de cuaderno está listo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre fichier de carnet est prêt."
           }
         }
       }

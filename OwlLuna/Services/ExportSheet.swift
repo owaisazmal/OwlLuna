@@ -11,6 +11,12 @@ struct ExportSheet: View {
             Group {
                 if job.state == .choosing {
                     ExportChoices(job: job) { dismiss() }
+                } else if job.format == .notebook {
+                    // A small screen at the largest text can't hold the note, and there the sheet scrolls.
+                    ViewThatFits(in: .vertical) {
+                        progressAndResult
+                        ScrollView { progressAndResult.frame(maxWidth: .infinity) }
+                    }
                 } else {
                     progressAndResult
                 }
@@ -41,6 +47,7 @@ struct ExportSheet: View {
         case .svg: Text("Export SVG")
         case .timelapse: Text("Export Video")
         case .text: Text("Export Text")
+        case .notebook: job.isSeveral ? Text("Export Notebooks") : Text("Export Notebook")
         }
     }
 
@@ -81,6 +88,15 @@ struct ExportSheet: View {
                         }
                     }
                     .sheet(isPresented: $sharing) { ShareSheet(items: job.shared).presentationCornerRadius(Radius.sheet).appModels() }
+                    if job.format == .notebook {
+                        Text("The file holds every page, recording and flashcard. Open it on a device with OwlLuna, or choose Import Notebooks… in the library's New menu.")
+                            .font(.footnote)
+                            .foregroundStyle(Color.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: 380)
+                            .accessibilityIdentifier("export.notebook.note")
+                    }
                 }
                 if job.skipped > 0 {
                     Label(String(localized: "\(job.skipped) locked notebooks were left out. Unlock them to export them."), systemImage: "lock")
@@ -130,6 +146,7 @@ struct ExportSheet: View {
         case .svg: count == 1 ? String(localized: "Your SVG is ready.") : String(localized: "Your \(count) SVGs are ready.")
         case .timelapse: String(localized: "Your video is ready.")
         case .text: String(localized: "Your text is ready.")
+        case .notebook: job.notebookCount == 1 ? String(localized: "Your notebook file is ready.") : String(localized: "Your file of \(job.notebookCount) notebooks is ready.")
         }
     }
 

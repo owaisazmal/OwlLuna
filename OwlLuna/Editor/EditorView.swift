@@ -894,6 +894,11 @@ fileprivate struct EditorContent: View {
             exportRow("Text…", "doc.plaintext", spoken: "Notebook as Text…") {
                 export = ExportJob(document: document, format: .text, choosing: true, current: here)
             }
+            exportRow("OwlLuna Notebook…", "book.closed", spoken: "Notebook as an OwlLuna File…") {
+                let id = document.id, store = store
+                export = ExportJob(notebooks: 1) { try await store.makeNotebookFile(of: [id], progress: $0) }
+            }
+            .accessibilityIdentifier("editor.export.notebook")
         } header: {
             Text("Whole Notebook")
         }
