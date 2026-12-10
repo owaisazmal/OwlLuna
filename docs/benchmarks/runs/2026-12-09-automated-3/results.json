@@ -1,0 +1,732 @@
+{
+  "schema": 1,
+  "id": "2026-12-09-automated-3",
+  "date": "2026-12-09",
+  "kind": "automated",
+  "app": {
+    "version": "1.0",
+    "build": "10",
+    "commit": "33a35c9",
+    "dirty": true,
+    "configuration": "Debug"
+  },
+  "device": {
+    "model": "iPad Pro 11-inch (M5)",
+    "os": "iPadOS 27.2"
+  },
+  "host": {
+    "model": "MacBook Pro (M1 Pro)",
+    "os": "macOS 27.0.1",
+    "xcode": "27.2",
+    "loadAverage": 5.0,
+    "loadAverageStart": 3.0,
+    "loadAverageEnd": 5.0
+  },
+  "suiteRuns": 3,
+  "notes": [
+    "backup-restore/backup-memory: conditions differed between repeats; the first are kept",
+    "backup-restore/restore-memory: conditions differed between repeats; the first are kept"
+  ],
+  "areas": [
+    {
+      "id": "pencil-latency",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "start-writing",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "battery",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "handwriting-search",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "memory-canvas",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "whiteboard",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "pdf",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "persistence",
+      "status": "pending",
+      "reason": "Not run this time."
+    },
+    {
+      "id": "icloud-sync",
+      "status": "pending",
+      "reason": "Pending. This will be measured in a later run."
+    },
+    {
+      "id": "backup-restore",
+      "status": "measured",
+      "results": [
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "backup-size",
+          "kind": "value",
+          "name": "Backup file size",
+          "unit": "MB",
+          "n": 15,
+          "samples": [19.525, 19.525, 19.525, 19.525, 19.525, 19.525, 19.525, 19.525, 19.525, 19.525, 19.524, 19.524, 19.524, 19.524, 19.524],
+          "median": 19.525,
+          "min": 19.524,
+          "max": 19.525
+        },
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "library-size",
+          "kind": "value",
+          "name": "Library on disk, thumbnails left out",
+          "unit": "MB",
+          "n": 3,
+          "samples": [26.816, 26.816, 26.816],
+          "median": 26.816,
+          "min": 26.816,
+          "max": 26.816
+        },
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "backup",
+          "kind": "timing",
+          "name": "Back up the library (save open notebooks, archive, read back)",
+          "unit": "ms",
+          "n": 15,
+          "samples": [35.992, 35.464, 33.991, 29.963, 34.128, 41.61, 33.796, 30.448, 30.907, 34.667, 39.872, 34.777, 32.279, 32.77, 31.886],
+          "median": 33.991,
+          "min": 29.963,
+          "max": 41.61
+        },
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "restore",
+          "kind": "timing",
+          "name": "Restore into an empty library (unpack, move in, index)",
+          "unit": "ms",
+          "n": 15,
+          "samples": [94.948, 115.555, 92.293, 92.996, 81.069, 81.626, 102.113, 80.102, 79.934, 77.73, 87.074, 104.337, 84.021, 83.987, 81.233],
+          "median": 84.021,
+          "min": 77.73,
+          "max": 115.555
+        },
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "footprintAtStartMB": "46 to 49",
+            "librarySizeMB": "26.82",
+            "measure": "phys_footprint of the test process, sampled every 20 ms, highest above where the call started",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "backup-memory",
+          "kind": "value",
+          "name": "Memory added while backing up",
+          "unit": "MB",
+          "n": 15,
+          "samples": [13.563, 0.203, 0.344, 0.203, 0.344, 13.344, 0.563, 0.172, 0.188, 0.313, 12.828, 2.359, 0.438, 0.172, 0.172],
+          "median": 0.344,
+          "min": 0.172,
+          "max": 13.563
+        },
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "footprintAtStartMB": "46 to 49",
+            "librarySizeMB": "26.82",
+            "measure": "phys_footprint of the test process, sampled every 20 ms, highest above where the call started",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "restore-memory",
+          "kind": "value",
+          "name": "Memory added while restoring",
+          "unit": "MB",
+          "n": 15,
+          "samples": [6.531, 0.875, 0.531, 0.438, 0.531, 5.672, 1.047, 0.516, 0.344, 0.344, 7.234, 1.516, 0.563, 0.516, 0.516],
+          "median": 0.531,
+          "min": 0.344,
+          "max": 7.234
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 15,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "counts",
+          "kind": "check",
+          "name": "Notebook, page and folder counts match",
+          "successes": 15
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 15,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "page-order",
+          "kind": "check",
+          "name": "Page order matches",
+          "successes": 15
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 15,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "ink",
+          "kind": "check",
+          "name": "Ink files byte for byte and stroke data equal",
+          "successes": 15
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 15,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "pictures",
+          "kind": "check",
+          "name": "Pictures byte for byte, still decode at their size",
+          "successes": 15
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 15,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "pdfs",
+          "kind": "check",
+          "name": "PDF byte for byte, same page count and text",
+          "successes": 15
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 15,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "audio",
+          "kind": "check",
+          "name": "Audio byte for byte, same duration, still plays",
+          "successes": 15
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 15,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "transcripts",
+          "kind": "check",
+          "name": "Transcripts equal and searchable",
+          "successes": 15
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 15,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "search-text",
+          "kind": "check",
+          "name": "Recognised text kept",
+          "successes": 15
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 15,
+          "conditions": {
+            "librarySizeMB": "26.82",
+            "notebooks": "3",
+            "pages": "164",
+            "pdfPages": "40",
+            "pictures": "2",
+            "recordings": "1 (60 s, with transcript)",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "opens",
+          "kind": "check",
+          "name": "Every restored notebook opens with no notice and every page reads",
+          "successes": 15
+        },
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "folders": "6, one a course",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "backup-size-semester",
+          "kind": "value",
+          "name": "Backup file size, semester library",
+          "unit": "MB",
+          "n": 9,
+          "samples": [1071.213, 1071.213, 1071.213, 1071.267, 1071.267, 1071.267, 1070.824, 1070.824, 1070.824],
+          "median": 1071.213,
+          "min": 1070.824,
+          "max": 1071.267
+        },
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "folders": "6, one a course",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "library-size-semester",
+          "kind": "value",
+          "name": "Library on disk, thumbnails left out, semester library",
+          "unit": "MB",
+          "n": 3,
+          "samples": [1094.527, 1094.747, 1094.565],
+          "median": 1094.565,
+          "min": 1094.527,
+          "max": 1094.747
+        },
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "folders": "6, one a course",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "backup-semester",
+          "kind": "timing",
+          "name": "Back up the library (save open notebooks, archive, read back), semester library",
+          "unit": "ms",
+          "n": 9,
+          "samples": [1215.385, 471.948, 467.104, 657.221, 464.921, 472.607, 660.615, 475.885, 489.86],
+          "median": 475.885,
+          "min": 464.921,
+          "max": 1215.385
+        },
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "folders": "6, one a course",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "restore-semester",
+          "kind": "timing",
+          "name": "Restore into an empty library (unpack, move in, index), semester library",
+          "unit": "ms",
+          "n": 9,
+          "samples": [1782.318, 1472.087, 1455.727, 1544.65, 1468.656, 1474.416, 1545.882, 1475.988, 1488.087],
+          "median": 1475.988,
+          "min": 1455.727,
+          "max": 1782.318
+        },
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "folders": "6, one a course",
+            "footprintAtStartMB": "54 to 60",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "measure": "phys_footprint of the test process, sampled every 20 ms, highest above where the call started",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "backup-memory-semester",
+          "kind": "value",
+          "name": "Memory added while backing up, semester library",
+          "unit": "MB",
+          "n": 9,
+          "samples": [0.125, 0.328, 0.328, 0.094, 0.328, 0.328, 0.172, 0.328, 0.328],
+          "median": 0.328,
+          "min": 0.094,
+          "max": 0.328
+        },
+        {
+          "area": "backup-restore",
+          "conditions": {
+            "folders": "6, one a course",
+            "footprintAtStartMB": "54 to 60",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "measure": "phys_footprint of the test process, sampled every 20 ms, highest above where the call started",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "id": "restore-memory-semester",
+          "kind": "value",
+          "name": "Memory added while restoring, semester library",
+          "unit": "MB",
+          "n": 9,
+          "samples": [16.125, 3.016, 3.031, 15.859, 3.016, 3.047, 16.5, 3.031, 3.047],
+          "median": 3.047,
+          "min": 3.016,
+          "max": 16.5
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 9,
+          "conditions": {
+            "folders": "6, one a course",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "counts-semester",
+          "kind": "check",
+          "name": "Notebook, page and folder counts match, semester library",
+          "successes": 9
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 9,
+          "conditions": {
+            "folders": "6, one a course",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "page-order-semester",
+          "kind": "check",
+          "name": "Page order matches, semester library",
+          "successes": 9
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 9,
+          "conditions": {
+            "folders": "6, one a course",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "ink-semester",
+          "kind": "check",
+          "name": "Ink files byte for byte and stroke data equal, semester library",
+          "successes": 9
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 9,
+          "conditions": {
+            "folders": "6, one a course",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "pictures-semester",
+          "kind": "check",
+          "name": "Pictures byte for byte, still decode at their size, semester library",
+          "successes": 9
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 9,
+          "conditions": {
+            "folders": "6, one a course",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "pdfs-semester",
+          "kind": "check",
+          "name": "PDF byte for byte, same page count and text, semester library",
+          "successes": 9
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 9,
+          "conditions": {
+            "folders": "6, one a course",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "audio-semester",
+          "kind": "check",
+          "name": "Audio byte for byte, same duration, still plays, semester library",
+          "successes": 9
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 9,
+          "conditions": {
+            "folders": "6, one a course",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "transcripts-semester",
+          "kind": "check",
+          "name": "Transcripts equal and searchable, semester library",
+          "successes": 9
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 9,
+          "conditions": {
+            "folders": "6, one a course",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "search-text-semester",
+          "kind": "check",
+          "name": "Recognised text kept, semester library",
+          "successes": 9
+        },
+        {
+          "area": "backup-restore",
+          "attempts": 9,
+          "conditions": {
+            "folders": "6, one a course",
+            "handwritingPages": "480 (60 to 100 a notebook, 120 to 250 strokes a page)",
+            "librarySizeMB": "1095",
+            "notebooks": "10: 6 lecture notebooks and 4 PDF textbooks with notes",
+            "pages": "1380",
+            "pdfPages": "900 (4 PDFs of 150 to 300 pages, a figure on each page, ink on 13 pages of each)",
+            "pictures": "24, about 3 MB each",
+            "recordings": "11, 10.7 h in all, each with a transcript",
+            "restoreInto": "empty storage root, same process",
+            "thumbnails": "left out by design, made again when needed"
+          },
+          "failures": [],
+          "id": "opens-semester",
+          "kind": "check",
+          "name": "Every restored notebook opens with no notice and every page reads, semester library",
+          "successes": 9
+        }
+      ]
+    },
+    {
+      "id": "write-together",
+      "status": "pending",
+      "reason": "Pending. Write Together isn't built yet, so it will be measured once it is."
+    }
+  ]
+}

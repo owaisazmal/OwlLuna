@@ -18,6 +18,13 @@ final class EditorModesUITests: XCTestCase {
         Int(((canvas.value as? String) ?? "").split(separator: " ").first ?? "") ?? 0
     }
 
+    // A page just opened can be on screen a moment before its ink is.
+    private func strokeCount(_ canvas: XCUIElement, reaching count: Int) -> Int {
+        let ink = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@", "\(count) "), object: canvas)
+        _ = XCTWaiter.wait(for: [ink], timeout: 10)
+        return strokeCount(canvas)
+    }
+
     private func drag(on canvas: XCUIElement, y: Double) {
         canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: y))
             .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: y + 0.05)), withVelocity: 300, thenHoldForDuration: 0.2)
@@ -585,7 +592,7 @@ final class EditorModesUITests: XCTestCase {
         notebook.tap()
         let canvas = app.descendants(matching: .any)["page.canvas.1"]
         XCTAssertTrue(canvas.waitForExistence(timeout: 20))
-        XCTAssertEqual(strokeCount(canvas), 4)
+        XCTAssertEqual(strokeCount(canvas, reaching: 4), 4)
 
         app.buttons["Recordings"].firstMatch.tap()
         let replay = app.buttons["recording.replay.1"]
@@ -632,7 +639,7 @@ final class EditorModesUITests: XCTestCase {
         notebook.tap()
         let first = app.descendants(matching: .any)["page.canvas.1"], second = app.descendants(matching: .any)["page.canvas.2"]
         XCTAssertTrue(first.waitForExistence(timeout: 20))
-        XCTAssertEqual(strokeCount(first), 4)
+        XCTAssertEqual(strokeCount(first, reaching: 4), 4)
 
         app.buttons["More"].firstMatch.tap()
         app.buttons["Select Ink Across Pages"].firstMatch.tap()
