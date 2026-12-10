@@ -1,6 +1,4 @@
-<img src="docs/readme/icon.png" width="80" align="left" alt="OwlLuna's icon: an owl holding a notepad and a pencil, sitting on a crescent moon">
-
-# OwlLuna
+# <img src="docs/readme/icon.png" width="48" align="absmiddle" alt=""> OwlLuna
 
 **Handwritten notes for iPad. Free, for good.**
 
