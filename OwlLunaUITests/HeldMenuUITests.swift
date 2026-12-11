@@ -63,11 +63,8 @@ final class HeldMenuUITests: XCTestCase {
         app.launchArguments = ["-storageRoot", "heldmenu", "-resetStorage", "-seedLibrary", "2"]
             + (textSize.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
         app.launch()
-        let new = app.buttons["New"].firstMatch, overflow = app.buttons["TopOverflowBarButtonItem"]
-        let deadline = Date().addingTimeInterval(30)
-        while !new.exists, !overflow.exists, Date() < deadline { usleep(500_000) }
-        try XCTSkipIf(phone && !new.exists && overflow.exists, "an iPhone's bar has no room for New at this text size")
-        XCTAssertTrue(new.exists, "New is in the bar")
+        let new = app.buttons["New"].firstMatch
+        XCTAssertTrue(new.waitForExistence(timeout: 30), "New is in the bar")
         let importPDF = app.buttons["Import PDF…"].firstMatch, title = app.textFields["Title"], cancel = app.buttons["Cancel"].firstMatch
         new.press(forDuration: 1)
         XCTAssertTrue(importPDF.waitForExistence(timeout: 5), "holding New opens its card")

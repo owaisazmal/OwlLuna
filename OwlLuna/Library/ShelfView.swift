@@ -31,6 +31,7 @@ struct ShelfView: View {
     @Environment(AppModel.self) private var app: AppModel?
     @Environment(ShelfRequests.self) private var requests: ShelfRequests?
     @Environment(\.libraryInStrip) private var inStrip
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Query private var records: [NotebookRecord]
     @Query(sort: \FolderRecord.sortIndex) private var folders: [FolderRecord]
     @AppStorage(SettingsKey.librarySort) private var sort: LibrarySortOrder = .opened
@@ -68,6 +69,8 @@ struct ShelfView: View {
     @State private var showsBarTitle = false
     @FocusState private var searchFocused: Bool
     @State private var barRoom = CGFloat.infinity
+    @State private var barWidth = CGFloat.infinity
+    @State private var barCut = BarCut.tight
     @State private var actionsWidth: CGFloat = 0
 
     private var folder: FolderRecord? { scope.folder(in: folders) }
@@ -218,10 +221,13 @@ struct ShelfView: View {
             }
         }
         .overlay(alignment: .top) { if let sync = app?.sync, sync.isEnabled { SyncThread(sync: sync) } }
-        .onGeometryChange(for: CGFloat.self) { proxy in
+        .onGeometryChange(for: [CGFloat].self) { proxy in
             let frame = proxy.frame(in: .global)
-            return frame.width - (frame.minX > 1 ? 0 : 130)
-        } action: { barRoom = $0 }
+            return [frame.width - (frame.minX > 1 ? 0 : 130), frame.width]
+        } action: {
+            barRoom = $0[0]
+            barWidth = $0[1]
+        }
     }
 
     /// The bar over the shelf, and the two ways of bringing pages in that it starts.
@@ -790,11 +796,26 @@ struct ShelfView: View {
     /// In a narrow bar, as beside the sidebar on an 11-inch iPad held upright, Sort and New show just their symbols so the title has room.
     private var compactActions: Bool { barRoom < 600 }
 
+    /// The width the bar leaves its actions; iOS swaps wider ones for a button that opens nothing. A phone's bar allows its width less 88.
+    private var actionsRoom: CGFloat {
+        if Device.isPhone, sizeClass == .compact { return barWidth - 92 }
+        return searchInBar ? barRoom - 292 : barRoom
+    }
+
+    /// `tight` shows Select All as a symbol, for a bar with no room for the words.
     @ViewBuilder
-    private func selectingButtons(_ visible: [NotebookRecord]) -> some View {
+    private func selectingButtons(_ visible: [NotebookRecord], tight: Bool = false) -> some View {
         let count = selected(visible).count, everything = !visible.isEmpty && count == visible.count
-        Button(everything ? String(localized: "Deselect All") : String(localized: "Select All")) {
-            selection = everything ? [] : filter.selectingAll(records)
+        let name = everything ? String(localized: "Deselect All") : String(localized: "Select All")
+        let toggle = { selection = everything ? [] : filter.selectingAll(records) }
+        Group {
+            if tight {
+                Button(action: toggle) {
+                    Label(name, systemImage: everything ? "checklist.unchecked" : "checklist.checked").labelStyle(.iconOnly)
+                }
+            } else {
+                Button(name, action: toggle)
+            }
         }
         .buttonStyle(.owlLuna(.secondary, inBar: true))
         .disabled(visible.isEmpty)
@@ -802,6 +823,7 @@ struct ShelfView: View {
         Button("Done") { endSelection() }
             .buttonStyle(.owlLuna(.primary, inBar: true))
             .accessibilityLabel(count == 0 ? String(localized: "Done") : String(localized: "\(count) selected, done"))
+            .accessibilityIdentifier("library.done")
     }
 
     /// Sort, and with `withLayout` Shelf or List as well, for a bar with no room for the layout's own control.
@@ -836,12 +858,84 @@ struct ShelfView: View {
                 } else {
                     sortMenu(withLayout: true).symbolOnly(true)
                 }
-                Button("Select") { isSelecting = true }.disabled(visible.isEmpty)
+                Button("Select") { isSelecting = true }.disabled(visible.isEmpty).accessibilityIdentifier("library.select")
             }
         }
         .buttonStyle(.owlLuna(.secondary, inBar: true))
         .labelStyle(.titleAndIcon)
         .fixedSize()
+    }
+
+    /// Unseen copies of the actions at each cut: the first that fits names the cut, so the bar keeps its own buttons and New its open card.
+    private func cutChooser(_ visible: [NotebookRecord]) -> some View {
+        OfferedWidth(width: actionsRoom) {
+            ViewThatFits(in: .horizontal) {
+                if !compactActions { actions(visible, .worded, live: false).preference(key: BarCutKey.self, value: .worded) }
+                actions(visible, .symbols, live: false).preference(key: BarCutKey.self, value: .symbols)
+                actions(visible, .folded, live: false).preference(key: BarCutKey.self, value: .folded)
+                actions(visible, .tight, live: false).preference(key: BarCutKey.self, value: .tight)
+            }
+        }
+        .hidden()
+        .disabled(true)
+        .accessibilityHidden(true)
+    }
+
+    /// The bar's actions, spelled out as far as `cut` allows. Only the `live` ones do anything.
+    private func actions(_ visible: [NotebookRecord], _ cut: BarCut, live: Bool) -> some View {
+        HStack(spacing: Space.x2) {
+            if let sync = app?.sync, !sync.news.isEmpty { SyncNoticeButton(sync: sync, onOpen: onOpen) }
+            if cut < .folded {
+                OwlLunaSegmentedPicker("Layout", selection: $layout, options: LibraryLayout.allCases, inBar: true,
+                                       identifier: { "library.layout.\($0.rawValue)" }) { option in
+                    Label(option.displayName, systemImage: option.symbol).labelStyle(.iconOnly)
+                }
+            }
+            if scope == .trash {
+                Button("Empty") { confirmingEmptyTrash = true }.disabled(visible.isEmpty)
+            } else {
+                sortMenu(withLayout: cut >= .folded).symbolOnly(cut != .worded)
+            }
+            Group {
+                if cut == .tight {
+                    Button { isSelecting = true } label: { Label("Select", systemImage: "checkmark.circle").labelStyle(.iconOnly) }
+                } else {
+                    Button("Select") { isSelecting = true }
+                }
+            }
+            .disabled(visible.isEmpty)
+            .accessibilityIdentifier("library.select")
+            if scope != .trash {
+                OwlLunaMenu(split: cut == .worded ? .beside(Text("New Menu")) : nil) {
+                    Button { onCreate() } label: { Label("New Notebook", systemImage: "book.closed") }
+                    Button { onQuickNote() } label: { Label("Quick Note", systemImage: "square.and.pencil") }
+                    Button { onWhiteboard() } label: { Label("Whiteboard", systemImage: "scribble.variable") }
+                        .accessibilityIdentifier("library.new.board")
+                    Button { importingPDF = true } label: { Label("Import PDF…", systemImage: "doc.richtext") }
+                    if DocumentScan.isAvailable {
+                        Button(action: startScan) { Label("Scan Documents…", systemImage: "doc.viewfinder") }
+                    }
+                    if let requests {
+                        Button { requests.importNotebooks = true } label: { Label("Import Notebooks…", systemImage: "square.and.arrow.down") }
+                            .accessibilityIdentifier("library.new.importNotebooks")
+                    }
+                    if folder != nil {
+                        MenuBreak()
+                        Button { addingFromNew = true } label: { Label("Add Notebooks…", systemImage: "books.vertical") }
+                            .accessibilityIdentifier("library.new.addNotebooks")
+                    }
+                } label: {
+                    Label("New", systemImage: "plus").symbolOnly(cut != .worded)
+                } primaryAction: {
+                    onCreate()
+                }
+                .buttonStyle(.owlLuna(.primary, inBar: true))
+                .addToShelf(folder, isPresented: live ? $addingFromNew : .constant(false)) { if let folder { move($0, to: folder) } }
+            }
+        }
+        .buttonStyle(.owlLuna(.secondary, inBar: true))
+        .labelStyle(.titleAndIcon)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if live { actionsWidth = $0 } }
     }
 
     @ToolbarContentBuilder
@@ -858,53 +952,20 @@ struct ShelfView: View {
                 .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: showsBarTitle)
         }
         ToolbarItem(placement: .primaryAction) {
-            if isSelecting {
-                HStack(spacing: Space.x2) { selectingButtons(visible) }
-            } else {
-                HStack(spacing: Space.x2) {
-                    if let sync = app?.sync, !sync.news.isEmpty { SyncNoticeButton(sync: sync, onOpen: onOpen) }
-                    OwlLunaSegmentedPicker("Layout", selection: $layout, options: LibraryLayout.allCases, inBar: true,
-                                           identifier: { "library.layout.\($0.rawValue)" }) { option in
-                        Label(option.displayName, systemImage: option.symbol).labelStyle(.iconOnly)
-                    }
-                    if scope == .trash {
-                        Button("Empty") { confirmingEmptyTrash = true }.disabled(visible.isEmpty)
-                    } else {
-                        sortMenu(withLayout: false).symbolOnly(compactActions)
-                    }
-                    Button("Select") { isSelecting = true }.disabled(visible.isEmpty)
-                    if scope != .trash {
-                        OwlLunaMenu(split: compactActions ? nil : .beside(Text("New Menu"))) {
-                            Button { onCreate() } label: { Label("New Notebook", systemImage: "book.closed") }
-                            Button { onQuickNote() } label: { Label("Quick Note", systemImage: "square.and.pencil") }
-                            Button { onWhiteboard() } label: { Label("Whiteboard", systemImage: "scribble.variable") }
-                                .accessibilityIdentifier("library.new.board")
-                            Button { importingPDF = true } label: { Label("Import PDF…", systemImage: "doc.richtext") }
-                            if DocumentScan.isAvailable {
-                                Button(action: startScan) { Label("Scan Documents…", systemImage: "doc.viewfinder") }
-                            }
-                            if let requests {
-                                Button { requests.importNotebooks = true } label: { Label("Import Notebooks…", systemImage: "square.and.arrow.down") }
-                                    .accessibilityIdentifier("library.new.importNotebooks")
-                            }
-                            if folder != nil {
-                                MenuBreak()
-                                Button { addingFromNew = true } label: { Label("Add Notebooks…", systemImage: "books.vertical") }
-                                    .accessibilityIdentifier("library.new.addNotebooks")
-                            }
-                        } label: {
-                            Label("New", systemImage: "plus").symbolOnly(compactActions)
-                        } primaryAction: {
-                            onCreate()
+            Group {
+                if isSelecting {
+                    OfferedWidth(width: actionsRoom) {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: Space.x2) { selectingButtons(visible) }
+                            HStack(spacing: Space.x2) { selectingButtons(visible, tight: true) }
                         }
-                        .buttonStyle(.owlLuna(.primary, inBar: true))
-                        .addToShelf(folder, isPresented: $addingFromNew) { if let folder { move($0, to: folder) } }
                     }
+                } else {
+                    actions(visible, barCut, live: true)
                 }
-                .buttonStyle(.owlLuna(.secondary, inBar: true))
-                .labelStyle(.titleAndIcon)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { actionsWidth = $0 }
             }
+            .background { cutChooser(visible) }
+            .onPreferenceChange(BarCutKey.self) { barCut = $0 }
         }
         .boardBackground()
         if searchInBar {
@@ -1134,6 +1195,32 @@ extension Array where Element == NotebookRecord {
         default:
             return map { ($0, order.date(of: $0)) }.sorted { reversed ? $0.1 < $1.1 : $0.1 > $1.1 }.map(\.0)
         }
+    }
+}
+
+/// How far the library bar's actions are cut down to fit: Sort and New as symbols, then Shelf or List inside Sort, then Select as a symbol.
+private enum BarCut: Int, Comparable {
+    case worded, symbols, folded, tight
+
+    static func < (a: BarCut, b: BarCut) -> Bool { a.rawValue < b.rawValue }
+}
+
+private struct BarCutKey: PreferenceKey {
+    static let defaultValue = BarCut.tight
+
+    static func reduce(value: inout BarCut, nextValue: () -> BarCut) { value = min(value, nextValue()) }
+}
+
+/// Offers what it holds a set width and takes the size that comes back. A bar offers its items none, so `ViewThatFits` couldn't choose.
+private struct OfferedWidth: Layout {
+    let width: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: width, height: bounds.height))
     }
 }
 

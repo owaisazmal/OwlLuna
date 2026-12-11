@@ -32,6 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - With Even Colour on, highlights no longer lose the grouping that keeps highlights drawn one after another from darkening where they cross once Even Colour is off.
 - After the app was stopped while in use, a window could come back without the notebook it had open. A window now always keeps its own note of what is open.
 - With large accessibility text sizes, holding New in the library opens its menu again. Beside the sidebar on an upright iPad, where New has no chevron, the hold showed only the enlarged "New" label, so Quick Note, Whiteboard, Import PDF and Scan Documents could not be reached there.
+- On an iPhone the library's bar could show one button that opened nothing in place of the layout switch, Sort, Select and New. It happened whenever the four didn't fit: on many iPhones at the default text size, and on every iPhone with larger text or in French, German or Spanish. The bar now shortens itself to fit. Shelf or List moves into Sort's menu as View As, and where the words still don't fit, Select and Select All show as symbols.
 
 ## [1.0.0-build.9] - 2026-12-03
 
