@@ -71,7 +71,7 @@ struct ShelfView: View {
     @State private var barRoom = CGFloat.infinity
     @State private var barWidth = CGFloat.infinity
     @State private var barCut = BarCut.tight
-    @State private var actionsWidth: CGFloat = 0
+    @State private var fullActionsWidth: CGFloat?
 
     private var folder: FolderRecord? { scope.folder(in: folders) }
 
@@ -791,13 +791,17 @@ struct ShelfView: View {
     }
 
     /// A bar without room for the search field would drop it into the overflow menu, so there it sits under the bar.
-    private var searchInBar: Bool { barRoom >= actionsWidth + 308 && !dynamicTypeSize.isAccessibilitySize }
+    private var searchInBar: Bool {
+        guard let fullActionsWidth else { return false }
+        return barRoom >= fullActionsWidth + 308 && !dynamicTypeSize.isAccessibilitySize
+    }
 
     /// In a narrow bar, as beside the sidebar on an 11-inch iPad held upright, Sort and New show just their symbols so the title has room.
     private var compactActions: Bool { barRoom < 600 }
 
     /// The width the bar leaves its actions; iOS swaps wider ones for a button that opens nothing. A phone's bar allows its width less 88.
     private var actionsRoom: CGFloat {
+        guard barWidth.isFinite else { return 0 }
         if Device.isPhone, sizeClass == .compact { return barWidth - 92 }
         return searchInBar ? barRoom - 292 : barRoom
     }
@@ -868,17 +872,28 @@ struct ShelfView: View {
 
     /// Unseen copies of the actions at each cut: the first that fits names the cut, so the bar keeps its own buttons and New its open card.
     private func cutChooser(_ visible: [NotebookRecord]) -> some View {
-        OfferedWidth(width: actionsRoom) {
-            ViewThatFits(in: .horizontal) {
-                if !compactActions { actions(visible, .worded, live: false).preference(key: BarCutKey.self, value: .worded) }
-                actions(visible, .symbols, live: false).preference(key: BarCutKey.self, value: .symbols)
-                actions(visible, .folded, live: false).preference(key: BarCutKey.self, value: .folded)
-                actions(visible, .tight, live: false).preference(key: BarCutKey.self, value: .tight)
+        ZStack {
+            OfferedWidth(width: actionsRoom) {
+                ViewThatFits(in: .horizontal) {
+                    if !compactActions { cutCopy(visible, .worded).preference(key: BarCutKey.self, value: .worded) }
+                    cutCopy(visible, .symbols).preference(key: BarCutKey.self, value: .symbols)
+                    cutCopy(visible, .folded).preference(key: BarCutKey.self, value: .folded)
+                    cutCopy(visible, .tight).preference(key: BarCutKey.self, value: .tight)
+                }
             }
+            // The search field joins the bar by the width the actions would like, not the width they were cut to.
+            cutCopy(visible, compactActions ? .symbols : .worded)
+                .fixedSize()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { fullActionsWidth = $0 }
         }
         .hidden()
         .disabled(true)
         .accessibilityHidden(true)
+    }
+
+    /// One unseen copy with its type erased. Five whole copies in the bar's own type more than doubled the stack the library needs to open.
+    private func cutCopy(_ visible: [NotebookRecord], _ cut: BarCut) -> AnyView {
+        AnyView(actions(visible, cut, live: false))
     }
 
     /// The bar's actions, spelled out as far as `cut` allows. Only the `live` ones do anything.
@@ -935,7 +950,6 @@ struct ShelfView: View {
         }
         .buttonStyle(.owlLuna(.secondary, inBar: true))
         .labelStyle(.titleAndIcon)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if live { actionsWidth = $0 } }
     }
 
     @ToolbarContentBuilder

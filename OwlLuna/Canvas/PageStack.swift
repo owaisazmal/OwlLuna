@@ -1329,7 +1329,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             }
             return true
         }
-        guard PencilGestures.scribbleErases, let erased = PencilGestures.erasing(drawn, from: before) else { return false }
+        guard PencilGestures.scribbleErases, let erased = PencilGestures.erasing(drawn, from: before, ScribbleSensitivity.current.thresholds) else { return false }
         document.canvasDidChangeInk(pageID, to: erased.drawing)
         document.undoManager.setActionName(String(localized: "Scribble Erase"))
         applyingDrawing { canvas.ink = erased.drawing }

@@ -84,6 +84,130 @@ final class PencilGestureTests: XCTestCase {
         XCTAssertFalse(ScribbleRecognizer.isZigzag([]))
     }
 
+    private func setScribbleSensitivity(_ level: String?) {
+        let saved = UserDefaults.standard.object(forKey: SettingsKey.scribbleSensitivity)
+        addTeardownBlock { UserDefaults.standard.set(saved, forKey: SettingsKey.scribbleSensitivity) }
+        UserDefaults.standard.set(level, forKey: SettingsKey.scribbleSensitivity)
+    }
+
+    /// One-stroke capitals turn back three times along their height, however narrow: M with its V reaching down, and W.
+    private var capitals: [(name: String, points: [CGPoint])] {
+        [("M 30×60", along([CGPoint(x: 100, y: 160), CGPoint(x: 100, y: 100), CGPoint(x: 115, y: 124), CGPoint(x: 130, y: 100), CGPoint(x: 130, y: 160)])),
+         ("M 20×60", along([CGPoint(x: 100, y: 160), CGPoint(x: 100, y: 100), CGPoint(x: 110, y: 140), CGPoint(x: 120, y: 100), CGPoint(x: 120, y: 160)])),
+         ("M 12×30", along([CGPoint(x: 100, y: 130), CGPoint(x: 100, y: 100), CGPoint(x: 106, y: 120), CGPoint(x: 112, y: 100), CGPoint(x: 112, y: 130)])),
+         ("W 30×60", along([CGPoint(x: 100, y: 100), CGPoint(x: 108, y: 160), CGPoint(x: 115, y: 124), CGPoint(x: 122, y: 160), CGPoint(x: 130, y: 100)])),
+         ("W 20×60", along([CGPoint(x: 100, y: 100), CGPoint(x: 105, y: 160), CGPoint(x: 110, y: 120), CGPoint(x: 115, y: 160), CGPoint(x: 120, y: 100)]))]
+    }
+
+    /// A line gone over again, there and back twice.
+    private var retraced: [CGPoint] {
+        along([CGPoint(x: 100, y: 100), CGPoint(x: 200, y: 100), CGPoint(x: 100, y: 100), CGPoint(x: 200, y: 100), CGPoint(x: 100, y: 100)])
+    }
+
+    func testEachSensitivityHasItsOwnThresholdsAndStandardIsAsBefore() {
+        XCTAssertEqual(ScribbleSensitivity.allCases, [.stricter, .standard, .easier])
+        XCTAssertEqual(ScribbleSensitivity.standard.thresholds, ScribbleRecognizer.Thresholds(reversals: 5, density: 4, cover: 0.5))
+        XCTAssertEqual(ScribbleSensitivity.standard.thresholds, .standard)
+        XCTAssertEqual(ScribbleSensitivity.stricter.thresholds, ScribbleRecognizer.Thresholds(reversals: 7, density: 4, cover: 2.0 / 3))
+        XCTAssertEqual(ScribbleSensitivity.easier.thresholds, ScribbleRecognizer.Thresholds(reversals: 4, density: 3.5, cover: 1.0 / 3))
+        for (strict, easy) in zip(ScribbleSensitivity.allCases, ScribbleSensitivity.allCases.dropFirst()) {
+            let a = strict.thresholds, b = easy.thresholds
+            XCTAssertTrue(a.reversals > b.reversals && a.density >= b.density && a.cover > b.cover, "\(easy) asks less than \(strict)")
+        }
+        XCTAssertEqual(ScribbleSensitivity.allCases.map(\.displayName), ["Stricter", "Standard", "Easier"])
+
+        setScribbleSensitivity(nil)
+        XCTAssertEqual(ScribbleSensitivity.current, .standard, "nobody's scribble changes on update")
+        UserDefaults.standard.set("easier", forKey: SettingsKey.scribbleSensitivity)
+        XCTAssertEqual(ScribbleSensitivity.current, .easier)
+        UserDefaults.standard.set("stricter", forKey: SettingsKey.scribbleSensitivity)
+        XCTAssertEqual(ScribbleSensitivity.current, .stricter)
+        UserDefaults.standard.set("loosest", forKey: SettingsKey.scribbleSensitivity)
+        XCTAssertEqual(ScribbleSensitivity.current, .standard, "a value it doesn't know is Standard")
+    }
+
+    func testEasierTakesAShortLooseScribbleAndStillNotWriting() {
+        let easier = ScribbleSensitivity.easier.thresholds, stricter = ScribbleSensitivity.stricter.thresholds
+        let short = scratch(drift: 120, sweeps: 5)
+        XCTAssertEqual(ScribbleRecognizer.reversals(short), 4)
+        XCTAssertTrue(ScribbleRecognizer.isZigzag(short, easier), "five sweeps as tall as they are wide")
+        XCTAssertFalse(ScribbleRecognizer.isZigzag(short), "four turns are not enough for Standard")
+        XCTAssertTrue(ScribbleRecognizer.isZigzag(scratch(sweeps: 5), easier))
+        for level in ScribbleSensitivity.allCases {
+            XCTAssertFalse(ScribbleRecognizer.isZigzag(scratch(sweeps: 4), level.thresholds), "three turns are never a scribble")
+        }
+        XCTAssertFalse(ScribbleRecognizer.isZigzag(scratch(drift: 200, sweeps: 5), easier), "nor five sweeps spread down the page")
+
+        for capital in capitals {
+            XCTAssertEqual(ScribbleRecognizer.reversals(capital.points), 3, "\(capital.name) turns back three times")
+        }
+        XCTAssertEqual(ScribbleRecognizer.reversals(retraced), 3)
+        let wavy = curve { CGPoint(x: 100 + 200 * $0, y: 150 + 5 * sin($0 * 14 * .pi)) }
+        for writing in [mmm, www, spring, retraced, wavy] + capitals.map(\.points) {
+            XCTAssertFalse(ScribbleRecognizer.isZigzag(writing, easier), "writing is still writing")
+            let under = [along([CGPoint(x: 110, y: 112), CGPoint(x: 180, y: 114)])]
+            XCTAssertEqual(ScribbleRecognizer.erased(by: writing, from: under, easier), [])
+        }
+        let dot = along([CGPoint(x: 109, y: 128), CGPoint(x: 111, y: 129), CGPoint(x: 110, y: 131)])
+        XCTAssertEqual(ScribbleRecognizer.erased(by: capitals[1].points, from: [dot], easier), [], "an M written by an i's dot leaves it")
+
+        let partly = along([CGPoint(x: 180, y: 112), CGPoint(x: 300, y: 114)])
+        XCTAssertEqual(ScribbleRecognizer.erased(by: scratch(), from: [partly], easier), [0], "a stroke a third under the scribble goes")
+        XCTAssertEqual(ScribbleRecognizer.erased(by: scratch(), from: [partly]), [], "Standard wants half of it")
+
+        let margin = along([CGPoint(x: 160, y: 20), CGPoint(x: 160, y: 700)])
+        let beside = along([CGPoint(x: 226, y: 100), CGPoint(x: 232, y: 124)])
+        let box = along([CGPoint(x: 96, y: 96), CGPoint(x: 224, y: 96), CGPoint(x: 224, y: 128), CGPoint(x: 96, y: 128), CGPoint(x: 96, y: 97)])
+        XCTAssertEqual(ScribbleRecognizer.erased(by: scratch(), from: [margin, beside], easier), [], "a line only crossed and a stroke beside it stay")
+        XCTAssertEqual(ScribbleRecognizer.erased(by: scratch(left: 90, right: 230, top: 99), from: [box], easier), [], "an outline being filled in stays")
+        XCTAssertEqual(ScribbleRecognizer.erased(by: scratch(top: 104), from: [scratch()], easier), [], "going over shading again keeps it")
+
+        XCTAssertFalse(ScribbleRecognizer.isZigzag(short, stricter))
+    }
+
+    func testStricterWantsSevenTurnsOverTwoThirdsOfAStroke() {
+        let stricter = ScribbleSensitivity.stricter.thresholds
+        XCTAssertTrue(ScribbleRecognizer.isZigzag(scratch(), stricter), "seven turns")
+        XCTAssertFalse(ScribbleRecognizer.isZigzag(scratch(sweeps: 7), stricter), "six are not enough")
+        XCTAssertTrue(ScribbleRecognizer.isZigzag(scratch(sweeps: 7)), "though Standard takes them")
+
+        let word = [along([CGPoint(x: 110, y: 104), CGPoint(x: 118, y: 120)]), along([CGPoint(x: 130, y: 104), CGPoint(x: 150, y: 118)])]
+        let halfUnder = along([CGPoint(x: 140, y: 112), CGPoint(x: 300, y: 114)])
+        XCTAssertEqual(ScribbleRecognizer.erased(by: scratch(), from: word + [halfUnder]), [0, 1, 2])
+        XCTAssertEqual(ScribbleRecognizer.erased(by: scratch(), from: word + [halfUnder], stricter), [0, 1], "a stroke half under it stays")
+        for writing in [mmm, www, spring, retraced] + capitals.map(\.points) {
+            XCTAssertFalse(ScribbleRecognizer.isZigzag(writing, stricter))
+        }
+    }
+
+    func testTheCanvasErasesAtTheSensitivitySettingsChose() async throws {
+        setScribbleErasing(true)
+        setScribbleSensitivity(nil)
+        let open = try await OpenPage.open(self, ink: written)
+        let short = pen(scratch(drift: 60, sweeps: 5))
+        await open.draw(short)
+        XCTAssertEqual(open.ink.count, 4, "at Standard a short loose scribble is ink")
+        open.document.undoManager.undo()
+        await pause(0.2)
+        XCTAssertEqual(open.ink.count, 3)
+
+        UserDefaults.standard.set(ScribbleSensitivity.easier.rawValue, forKey: SettingsKey.scribbleSensitivity)
+        await open.draw(short)
+        XCTAssertEqual(open.ink.count, 1, "at Easier it erases the writing under it")
+        XCTAssertEqual(open.document.undoManager.undoActionName, "Scribble Erase")
+        open.document.undoManager.undo()
+        await pause(0.2)
+        XCTAssertEqual(open.ink.count, 3)
+
+        UserDefaults.standard.set(ScribbleSensitivity.stricter.rawValue, forKey: SettingsKey.scribbleSensitivity)
+        await open.draw(pen(scratch(sweeps: 7)))
+        XCTAssertEqual(open.ink.count, 4, "at Stricter six turns are ink")
+        open.document.undoManager.undo()
+        await pause(0.2)
+        await open.draw(pen(scratch()))
+        XCTAssertEqual(open.ink.count, 1, "and seven erase")
+    }
+
     func testAScribbleErasesOnlyTheInkUnderIt() {
         let word = [along([CGPoint(x: 110, y: 104), CGPoint(x: 118, y: 120)]), along([CGPoint(x: 130, y: 104), CGPoint(x: 150, y: 118)]),
                     along([CGPoint(x: 170, y: 106), CGPoint(x: 205, y: 116)])]

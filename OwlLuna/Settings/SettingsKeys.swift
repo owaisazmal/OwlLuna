@@ -113,6 +113,7 @@ enum SettingsKey {
     static let snapsShapes = "snapsShapes"
     static let lineSmoothness = "lineSmoothness"
     static let scribbleErases = "scribbleErases"
+    static let scribbleSensitivity = "scribbleSensitivity"
     static let circleSelects = "circleSelects"
     static let pencilDoubleTap = "pencilDoubleTap"
     static let pencilSqueeze = "pencilSqueeze"

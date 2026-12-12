@@ -45,11 +45,26 @@ private final class BarWidths {
 /// Holds the title to the room the bar's buttons leave it.
 private struct TitleRoom<Title: View>: View {
     let bar: BarWidths
-    let room: (BarWidths) -> CGFloat
+    let room: (BarWidths, CGFloat) -> CGFloat?
     @ViewBuilder let title: Title
+    @Environment(\.trafficLightsRoom) private var lights
 
     var body: some View {
-        title.frame(maxWidth: room(bar)).fixedSize(horizontal: true, vertical: false)
+        if let room = room(bar, lights) {
+            title.frame(maxWidth: room).fixedSize(horizontal: true, vertical: false)
+        } else {
+            title.frame(width: 0).clipped().hidden()
+        }
+    }
+}
+
+enum BarRoom {
+    /// What a title between the bar's ends may take: the pane less the trailing buttons, the back button and its gaps,
+    /// any other leading button, and the traffic lights' gap. Under the lights, nil when not even the chip fits.
+    static func title(pane: CGFloat, trailing: CGFloat, leading: CGFloat = 0, lights: CGFloat = 0) -> CGFloat? {
+        let room = pane - trailing - 90 - leading - (lights > 0 ? lights + Space.x2 : 0)
+        guard room < 44 else { return room }
+        return lights > 0 ? nil : 44
     }
 }
 
@@ -132,7 +147,6 @@ fileprivate struct EditorContent: View {
     @State private var renaming = false
     @State private var titleText = ""
     @State fileprivate var errorMessage: String?
-    @State private var ribbonWidth: CGFloat = 44
     @State private var paperMode: PaperDrawer.Mode?
     @State private var editingCover: NotebookRecord?
     @State private var knownPages: Set<UUID> = []
@@ -801,13 +815,13 @@ fileprivate struct EditorContent: View {
 
     /// The bar lets a long title run under the buttons, so the title is given what they leave. Only the title reads
     /// the buttons' widths, so measuring them doesn't redraw the editor.
-    private var titleRoom: (BarWidths) -> CGFloat {
+    private var titleRoom: (BarWidths, CGFloat) -> CGFloat? {
         let paneWidth = paneWidth, inStrip = inStrip, column = showsPagesColumn ? PagesColumn.width : 0
         let isNarrow = isNarrow, boardMenu = showsBoardMenu, leaveBoard = showsLeaveBoard
-        return { bar in
+        return { bar, lights in
             if inStrip { return max(paneWidth - column - 150, 44) }
             let buttons = isNarrow ? bar.buttons : bar.undo + bar.buttons + Space.x4 + (boardMenu ? 52 + Space.x4 : 0)
-            return max(paneWidth - buttons - 90 - (leaveBoard ? bar.leaveBoard + Space.x2 : 0), 44)
+            return BarRoom.title(pane: paneWidth, trailing: buttons, leading: leaveBoard ? bar.leaveBoard + Space.x2 : 0, lights: lights)
         }
     }
 
@@ -986,23 +1000,21 @@ fileprivate struct EditorContent: View {
     private var ribbon: some View {
         let page = min(session.currentPage + 1, document.pages.count), count = document.pages.count
         return Button { showingPages = true } label: {
-            VStack(spacing: 0) {
-                // Formatted here: a Text given a format style resolves it through an attributed string, slow on the first open.
-                Text(page.formatted(.number.locale(locale)))
-                    .font(.subheadline.weight(.bold).monospacedDigit())
-                    .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(page)))
-                Text("of \(count)")
-                    .font(.caption.weight(.medium).monospacedDigit())
-                    .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(count)))
+            RibbonLayout {
+                VStack(spacing: 0) {
+                    // Formatted here: a Text given a format style resolves it through an attributed string, slow on the first open.
+                    Text(page.formatted(.number.locale(locale)))
+                        .font(.subheadline.weight(.bold).monospacedDigit())
+                        .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(page)))
+                    Text("of \(count)")
+                        .font(.caption.weight(.medium).monospacedDigit())
+                        .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(count)))
+                }
+                .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: page)
+                .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: count)
+                .foregroundStyle(cloth.onCloth)
+                .padding(.horizontal, Space.x2)
             }
-            .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: page)
-            .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: count)
-            .foregroundStyle(cloth.onCloth)
-            .padding(.horizontal, Space.x2)
-            .padding(.top, Space.x2)
-            .frame(minWidth: 44)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { ribbonWidth = $0 }
-            .padding(.bottom, Space.x2 + ribbonWidth * RibbonShape.notch)
             .background { cloth.color }
             .clipShape(RibbonShape())
             .shadow(color: .black.opacity(0.15), radius: 1, y: 1)

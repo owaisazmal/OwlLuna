@@ -4,20 +4,25 @@ import PencilKit
 /// Reads a scratching-out from the points of one stroke, and which earlier strokes it scratches out. Pure geometry,
 /// so it can be tested without a canvas.
 enum ScribbleRecognizer {
-    static let minimumReversals = 5
-    /// How many times its own diagonal a scribble has to travel.
-    static let density: CGFloat = 4
-    /// How much of an earlier stroke has to lie under the scribble.
-    static let cover = 0.5
+    /// How many turns a scribble needs, how many times its own diagonal it has to travel, and how much of an earlier
+    /// stroke has to lie under it.
+    struct Thresholds: Equatable {
+        var reversals: Int
+        var density: CGFloat
+        var cover: Double
+
+        static let standard = Thresholds(reversals: 5, density: 4, cover: 0.5)
+    }
+
     static let reach: CGFloat = 6
 
     /// A stroke that goes back and forth along its own length, again and again.
-    static func isZigzag(_ points: [CGPoint]) -> Bool {
+    static func isZigzag(_ points: [CGPoint], _ thresholds: Thresholds = .standard) -> Bool {
         guard points.count >= 8 else { return false }
         let box = ShapeRecognizer.bounds(of: points)
         let diagonal = hypot(box.width, box.height)
-        guard diagonal >= 20, ShapeRecognizer.length(of: points) >= density * diagonal else { return false }
-        return reversals(points) >= minimumReversals
+        guard diagonal >= 20, ShapeRecognizer.length(of: points) >= thresholds.density * diagonal else { return false }
+        return reversals(points) >= thresholds.reversals
     }
 
     /// Turns back along the stroke's longer direction. A turn counts once the stroke has come back by a good part
@@ -46,12 +51,13 @@ enum ScribbleRecognizer {
 
     /// The places in `strokes` of the ones the scribble scratches out; none if it is not a scribble or lies on bare paper.
     /// Shading is left alone: an earlier zigzag under this one, or an outline this one is filling in.
-    static func erased(by scribble: [CGPoint], from strokes: [[CGPoint]]) -> [Int] {
-        guard isZigzag(scribble) else { return [] }
-        return covered(by: scribble, in: strokes)
+    static func erased(by scribble: [CGPoint], from strokes: [[CGPoint]], _ thresholds: Thresholds = .standard) -> [Int] {
+        guard isZigzag(scribble, thresholds) else { return [] }
+        return covered(by: scribble, in: strokes, thresholds)
     }
 
-    static func covered(by scribble: [CGPoint], in strokes: [[CGPoint]]) -> [Int] {
+    /// Whether an earlier stroke is shading is read the standard way whatever the setting.
+    static func covered(by scribble: [CGPoint], in strokes: [[CGPoint]], _ thresholds: Thresholds = .standard) -> [Int] {
         let hull = InkVectors.convexHull(scribble)
         let box = ShapeRecognizer.bounds(of: scribble).insetBy(dx: -reach, dy: -reach)
         func isUnder(_ point: CGPoint) -> Bool {
@@ -61,7 +67,7 @@ enum ScribbleRecognizer {
         }
         return strokes.indices.filter { index in
             let points = strokes[index]
-            guard !points.isEmpty, Double(points.count(where: isUnder)) >= cover * Double(points.count), !isZigzag(points) else { return false }
+            guard !points.isEmpty, Double(points.count(where: isUnder)) >= thresholds.cover * Double(points.count), !isZigzag(points) else { return false }
             guard LoopRecognizer.outline(points) != nil else { return true }
             return Double(scribble.count(where: { InkLasso.contains(points, $0) })) < 0.7 * Double(scribble.count)
         }
@@ -123,12 +129,13 @@ enum PencilGestures {
     }
 
     /// The drawing without the strokes `scribble` scratches out, or nil if it is ordinary writing.
-    static func erasing(_ scribble: PKStroke, from drawing: PKDrawing) -> (drawing: PKDrawing, count: Int)? {
+    static func erasing(_ scribble: PKStroke, from drawing: PKDrawing,
+                        _ thresholds: ScribbleRecognizer.Thresholds = .standard) -> (drawing: PKDrawing, count: Int)? {
         let path = points(of: scribble)
-        guard isScripted || ScribbleRecognizer.isZigzag(path) else { return nil }
+        guard isScripted || ScribbleRecognizer.isZigzag(path, thresholds) else { return nil }
         let box = ShapeRecognizer.bounds(of: path).insetBy(dx: -ScribbleRecognizer.reach, dy: -ScribbleRecognizer.reach)
         let near = drawing.strokes.indices.filter { drawing.strokes[$0].renderBounds.intersects(box) }
-        let hit = Set(ScribbleRecognizer.covered(by: path, in: near.map { points(of: drawing.strokes[$0]) }).map { near[$0] })
+        let hit = Set(ScribbleRecognizer.covered(by: path, in: near.map { points(of: drawing.strokes[$0]) }, thresholds).map { near[$0] })
         guard !hit.isEmpty else { return nil }
         return (drawing.removingStrokes(at: hit), hit.count)
     }

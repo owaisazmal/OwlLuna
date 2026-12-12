@@ -18,6 +18,7 @@ struct OwlLunaSettingsView: View {
     @AppStorage(SettingsKey.snapsShapes) private var snapsShapes = true
     @AppStorage(SettingsKey.snapsHighlighter) private var snapsHighlighter = true
     @AppStorage(SettingsKey.scribbleErases) private var scribbleErases = false
+    @AppStorage(SettingsKey.scribbleSensitivity) private var scribbleSensitivity: ScribbleSensitivity = .standard
     @AppStorage(SettingsKey.circleSelects) private var circleSelects = true
     @AppStorage(SettingsKey.pencilDoubleTap) private var pencilDoubleTap: GestureAction = .system
     @AppStorage(SettingsKey.pencilSqueeze) private var pencilSqueeze: GestureAction = .system
@@ -201,6 +202,7 @@ struct OwlLunaSettingsView: View {
             Toggle("Scribble to Erase", isOn: $scribbleErases)
                 .accessibilityIdentifier("settings.pencil.scribble")
                 .settingsRow()
+            if scribbleErases { ScribbleSensitivitySetting(level: $scribbleSensitivity) }
             if hasPencil {
                 SettingsChoiceRow(title: "Double-Tap", value: pencilDoubleTap.displayName, selection: $pencilDoubleTap) {
                     ForEach(GestureAction.pencilChoices) { Text($0.displayName).tag($0) }

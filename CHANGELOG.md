@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Settings › Apple Pencil has Scribble Sensitivity under Scribble to Erase, shown while that switch is on: Stricter, Standard or Easier. Easier erases with a shorter, looser scribble that turns back four times and covers a third of a stroke; Stricter wants seven turns over two thirds of it. Standard is as before. (Issue 71)
+
+### Fixed
+
+- On a small Mac window the editor's title ran under Undo. It now ends in an ellipsis clear of the buttons, and steps aside when not even its chip fits.
+- The page number is back in the middle of the page's ribbon. After Focus Mode, Find or another mode that hides the ribbons, the ribbon could come back shorter, with "of 3" sitting on its notch.
+- On an iPad held upright with the sidebar showing, build 10 opened the library without its search field and put a button in the bar that opened nothing. Hiding the sidebar and showing it again brought the field back and moved Shelf or List into Sort's menu. An iPad's bar is as it was in build 9; an iPhone's keeps build 10's shortening.
+
 ## [1.0.0-build.10] - 2026-12-09
 
 ### Added

@@ -54,4 +54,13 @@ final class EditorBarTests: XCTestCase {
         XCTAssertEqual(item.navigationBarMinimization.minimizationBehavior, .never,
                        "the pages answer a shrinking bar by scrolling back, which brings it back: on an iPhone Duo the two took turns until the app froze")
     }
+
+    func testTheTitleGivesWayToTheTrafficLights() {
+        let pane: CGFloat = 555, trailing: CGFloat = 200
+        XCTAssertEqual(BarRoom.title(pane: pane, trailing: trailing), 265, "with no traffic lights, as on an iPad, the room is as before")
+        XCTAssertEqual(BarRoom.title(pane: pane, trailing: trailing, lights: 79), 178,
+                       "on a small Mac window the title ran under Undo: the traffic lights' gap and the space after it come off")
+        XCTAssertNil(BarRoom.title(pane: pane, trailing: trailing, leading: 158, lights: 79), "with no room for even the chip, the title goes rather than run under the buttons")
+        XCTAssertEqual(BarRoom.title(pane: 640, trailing: 440, leading: 138), 44, "on an iPad with a board open the chip keeps its 44 pt, as before")
+    }
 }
