@@ -31,6 +31,7 @@ struct ShelfView: View {
     @Environment(AppModel.self) private var app: AppModel?
     @Environment(ShelfRequests.self) private var requests: ShelfRequests?
     @Environment(\.libraryInStrip) private var inStrip
+    @Environment(\.verticalBar) private var rail
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Query private var records: [NotebookRecord]
     @Query(sort: \FolderRecord.sortIndex) private var folders: [FolderRecord]
@@ -211,13 +212,15 @@ struct ShelfView: View {
                     railActions(visible)
                 }
                 .padding(.horizontal, Space.x4)
-                .padding(.vertical, Space.x2)
-                .background(Color.paper)
+                // Beside the vertical bar iOS keeps the screen's top 16 points for its tap that scrolls to the top, whatever control is under it.
+                .padding(.top, rail == nil ? Space.x2 : Space.x4)
+                .padding(.bottom, Space.x2)
+                .stripGround()
             } else if !searchInBar {
                 searchField
                     .padding(.horizontal, Space.x8)
                     .padding(.bottom, Space.x2)
-                    .background(Color.paper)
+                    .stripGround()
             }
         }
         .overlay(alignment: .top) { if let sync = app?.sync, sync.isEnabled { SyncThread(sync: sync) } }
@@ -239,8 +242,8 @@ struct ShelfView: View {
         .barGround(.paper)
         .background(SearchActivator(isSearching: searchFocused, isCovered: isCovered) { searchFocused = true })
         .toolbar { toolbar(visible) }
-        .toolbar { if isSelecting { selectionBar(visible) } }
-        .toolbar(inStrip ? .hidden : .automatic, for: .navigationBar)
+        .toolbar { if isSelecting, !footInStrip { selectionBar(visible) } }
+        .modifier(HiddenBar(hidden: inStrip))
         .fileImporter(isPresented: $importingPDF, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { result in
             importPDFs(result)
         }
@@ -314,6 +317,7 @@ struct ShelfView: View {
             Button("Delete Permanently", role: .destructive) { confirmPermanentDelete() }
         }
         .overlay(alignment: .bottom) { slip }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if isSelecting, footInStrip { selectionFoot(visible) } }
         .task(id: changes.current?.id) {
             guard changes.current != nil, !voiceOver, !LaunchOptions.keepsUndoVisible else { return }
             try? await Task.sleep(for: .seconds(6))
@@ -706,58 +710,81 @@ struct ShelfView: View {
 
     private func selected(_ visible: [NotebookRecord]) -> [NotebookRecord] { visible.filter { selection.contains($0.id) } }
 
+    /// A narrow bar drops the actions that don't fit, so there they stand on a strip of the app's own at the foot of the screen.
+    private var footInStrip: Bool { sizeClass == .compact }
+
+    /// Favourite, Tags, Move, Lock and Export for the chosen notebooks.
+    @ViewBuilder
+    private func selectionActions(_ chosen: [NotebookRecord]) -> some View {
+        Button { changes.setFavorite(true, for: chosen, in: store, undoManager: undoManager); endSelection() } label: {
+            Label("Favourite", systemImage: "star")
+        }
+        .accessibilityIdentifier("library.selection.favourite")
+        Button { tagSelection(chosen) } label: { Label("Tags…", systemImage: "tag") }
+            .disabled(!chosen.contains { !$0.isReadOnly })
+            .accessibilityIdentifier("library.selection.tags")
+        OwlLunaMenu {
+            Button("Not on a shelf") { move(chosen, to: nil); endSelection() }
+            ForEach(folders) { folder in Button(tree.path(of: folder.id)) { move(chosen, to: folder); endSelection() } }
+        } label: { Label("Move", systemImage: "folder") }
+        .accessibilityIdentifier("library.selection.move")
+        Button { lockSelection(chosen) } label: { Label("Lock", systemImage: "lock") }
+            .disabled(!chosen.contains { !$0.isLocked && !$0.isReadOnly })
+            .accessibilityIdentifier("library.selection.lock")
+        OwlLunaMenu {
+            Button { exportSelection(chosen) } label: { Label("As PDFs", systemImage: "doc.richtext") }
+                .accessibilityIdentifier("library.selection.export.pdfs")
+            Button { exportNotebooks(chosen) } label: { Label("As OwlLuna Notebooks", systemImage: "book.closed") }
+                .accessibilityIdentifier("library.selection.export.notebooks")
+        } label: { Label("Export", systemImage: "square.and.arrow.up") }
+        .accessibilityIdentifier("library.selection.export")
+    }
+
+    /// Delete for the chosen notebooks: to Recently Deleted, or for good from there, which asks first.
+    private func selectionDelete(_ chosen: [NotebookRecord]) -> some View {
+        Button(role: .destructive) {
+            if scope == .trash {
+                changes.requestPermanentDelete(chosen.map(\.id))
+            } else {
+                changes.moveToTrash(chosen, in: store, undoManager: undoManager)
+                endSelection()
+            }
+        } label: {
+            Label("Delete", systemImage: "trash")
+        }
+        .accessibilityIdentifier("library.selection.delete")
+    }
+
+    private func selectionRestore(_ chosen: [NotebookRecord]) -> some View {
+        Button("Restore") { changes.restore(chosen, in: store, undoManager: undoManager); endSelection() }
+            .accessibilityIdentifier("library.selection.restore")
+    }
+
     @ToolbarContentBuilder
     private func selectionBar(_ visible: [NotebookRecord]) -> some ToolbarContent {
         ToolbarItemGroup(placement: .bottomBar) {
+            let chosen = selected(visible)
             if scope == .trash {
-                Button("Restore") { changes.restore(selected(visible), in: store, undoManager: undoManager); endSelection() }
+                selectionRestore(chosen)
                     .buttonStyle(.owlLuna(.secondary, inBar: true))
-                    .disabled(selection.isEmpty)
-                Spacer()
-                BarGroup {
-                    Button(role: .destructive) { changes.requestPermanentDelete(selected(visible).map(\.id)) } label: {
-                        Label("Delete", systemImage: "trash")
-                    }
-                }
-                .disabled(selection.isEmpty)
+                    .disabled(chosen.isEmpty)
             } else {
-                let chosen = selected(visible)
-                BarGroup {
-                    Button { changes.setFavorite(true, for: chosen, in: store, undoManager: undoManager); endSelection() } label: {
-                        Label("Favourite", systemImage: "star")
-                    }
-                    .accessibilityIdentifier("library.selection.favourite")
-                    Button { tagSelection(chosen) } label: { Label("Tags…", systemImage: "tag") }
-                        .disabled(!chosen.contains { !$0.isReadOnly })
-                        .accessibilityIdentifier("library.selection.tags")
-                    OwlLunaMenu {
-                        Button("Not on a shelf") { move(chosen, to: nil); endSelection() }
-                        ForEach(folders) { folder in Button(tree.path(of: folder.id)) { move(chosen, to: folder); endSelection() } }
-                    } label: { Label("Move", systemImage: "folder") }
-                    .accessibilityIdentifier("library.selection.move")
-                    Button { lockSelection(chosen) } label: { Label("Lock", systemImage: "lock") }
-                        .disabled(!chosen.contains { !$0.isLocked && !$0.isReadOnly })
-                        .accessibilityIdentifier("library.selection.lock")
-                    OwlLunaMenu {
-                        Button { exportSelection(chosen) } label: { Label("As PDFs", systemImage: "doc.richtext") }
-                            .accessibilityIdentifier("library.selection.export.pdfs")
-                        Button { exportNotebooks(chosen) } label: { Label("As OwlLuna Notebooks", systemImage: "book.closed") }
-                            .accessibilityIdentifier("library.selection.export.notebooks")
-                    } label: { Label("Export", systemImage: "square.and.arrow.up") }
-                    .accessibilityIdentifier("library.selection.export")
-                }
-                .disabled(chosen.isEmpty)
-                Spacer()
-                BarGroup {
-                    Button(role: .destructive) { changes.moveToTrash(chosen, in: store, undoManager: undoManager); endSelection() } label: {
-                        Label("Delete", systemImage: "trash")
-                    }
-                    .accessibilityIdentifier("library.selection.delete")
-                }
-                .disabled(chosen.isEmpty)
+                BarGroup { selectionActions(chosen) }.disabled(chosen.isEmpty)
             }
+            Spacer()
+            BarGroup { selectionDelete(chosen) }.disabled(chosen.isEmpty)
         }
         .boardBackground()
+    }
+
+    /// The same actions on the strip, behind one type so the shelf's own stays small.
+    private func selectionFoot(_ visible: [NotebookRecord]) -> AnyView {
+        let chosen = selected(visible)
+        return AnyView(SelectionFoot(count: chosen.count, worded: scope == .trash) {
+            if scope == .trash { selectionRestore(chosen) } else { selectionActions(chosen) }
+        } last: {
+            selectionDelete(chosen)
+        })
     }
 
     /// The tags every chosen notebook has are on, the ones only some have are shown as mixed.
@@ -805,6 +832,9 @@ struct ShelfView: View {
         if Device.isPhone, sizeClass == .compact { return barWidth - 92 }
         return searchInBar ? barRoom - 292 : barRoom
     }
+
+    /// What the Duo's strip can give Select All and Done and still leave the search field 120 points.
+    private var stripRoom: CGFloat { barWidth.isFinite ? barWidth - 2 * Space.x4 - Space.x2 - 120 : 0 }
 
     /// `tight` shows Select All as a symbol, for a bar with no room for the words.
     @ViewBuilder
@@ -854,7 +884,12 @@ struct ShelfView: View {
     private func railActions(_ visible: [NotebookRecord]) -> some View {
         HStack(spacing: Space.x2) {
             if isSelecting {
-                selectingButtons(visible)
+                OfferedWidth(width: stripRoom) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Space.x2) { selectingButtons(visible) }
+                        HStack(spacing: Space.x2) { selectingButtons(visible, tight: true) }
+                    }
+                }
             } else {
                 if let sync = app?.sync, !sync.news.isEmpty { SyncNoticeButton(sync: sync, onOpen: onOpen) }
                 if scope == .trash {
@@ -986,7 +1021,7 @@ struct ShelfView: View {
             ToolbarItem(placement: .primaryAction) { searchField.frame(width: 260) }
                 .boardBackground()
         }
-        if isSelecting {
+        if isSelecting, !footInStrip {
             ToolbarItem(placement: .status) {
                 Text("\(selected(visible).count) selected")
                     .font(.subheadline.weight(.semibold).monospacedDigit())
@@ -1303,6 +1338,20 @@ private extension NSItemProvider {
     @MainActor func notebookReference() async -> NotebookReference? {
         await withCheckedContinuation { done in
             _ = loadTransferable(type: NotebookReference.self) { done.resume(returning: try? $0.get()) }
+        }
+    }
+}
+
+/// iOS 27 counts a hidden bar as one that shrank with the scroll, and its tap that scrolls to the top then goes 58 points too far to make room for it.
+private struct HiddenBar: ViewModifier {
+    let hidden: Bool
+
+    func body(content: Content) -> some View {
+        let bar = content.toolbar(hidden ? .hidden : .automatic, for: .navigationBar)
+        if #available(iOS 27.0, *) {
+            bar.toolbarMinimizationBehavior(hidden ? .never : .automatic, for: .navigationBar)
+        } else {
+            bar
         }
     }
 }

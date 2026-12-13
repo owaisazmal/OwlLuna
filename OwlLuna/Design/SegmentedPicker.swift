@@ -8,6 +8,7 @@ struct OwlLunaSegmentedPicker<Value: Hashable, Label: View>: View {
     var inBar: Bool
     var identifier: ((Value) -> String)?
     var padding: CGFloat
+    var stacked: Bool
     @ViewBuilder var label: (Value) -> Label
     @Namespace private var thumb
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -16,18 +17,20 @@ struct OwlLunaSegmentedPicker<Value: Hashable, Label: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(_ title: LocalizedStringKey, selection: Binding<Value>, options: [Value], inBar: Bool = false,
-         identifier: ((Value) -> String)? = nil, padding: CGFloat = Space.x4, @ViewBuilder label: @escaping (Value) -> Label) {
+         identifier: ((Value) -> String)? = nil, padding: CGFloat = Space.x4, stacked: Bool = false,
+         @ViewBuilder label: @escaping (Value) -> Label) {
         self.title = title
         self._selection = selection
         self.options = options
         self.inBar = inBar
         self.identifier = identifier
         self.padding = padding
+        self.stacked = stacked
         self.label = label
     }
 
     var body: some View {
-        let wraps = !inBar && dynamicTypeSize.isAccessibilitySize
+        let wraps = !inBar && (stacked || dynamicTypeSize.isAccessibilitySize)
         let layout = wraps ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(EqualWidthHStack())
         layout {
             ForEach(options, id: \.self) { option in

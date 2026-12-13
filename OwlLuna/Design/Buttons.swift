@@ -134,12 +134,16 @@ private extension View {
 
 /// An icon or a short word inside a bar: at least 44 points, ink, pressed into a small well.
 struct BarIconButtonStyle: ButtonStyle {
+    /// Fills the width it is given, for a group that shares out a strip.
+    var spread = false
+
     func makeBody(configuration: Configuration) -> some View {
-        BarIcon(configuration: configuration)
+        BarIcon(configuration: configuration, spread: spread)
     }
 
     private struct BarIcon: View {
         let configuration: Configuration
+        let spread: Bool
         @Environment(\.isEnabled) private var isEnabled
         @Environment(\.accessibilityShowBorders) private var showBorders
 
@@ -150,7 +154,7 @@ struct BarIconButtonStyle: ButtonStyle {
                 .foregroundStyle(configuration.role == .destructive ? Color.tomato : Color.ink)
                 .opacity(isEnabled ? 1 : 0.35)
                 .padding(.horizontal, 10)
-                .frame(minWidth: 44, minHeight: 44)
+                .frame(minWidth: 44, maxWidth: spread ? .infinity : nil, minHeight: 44)
                 .background {
                     if (configuration.isPressed && isEnabled) || showBorders {
                         RoundedRectangle.thumb.fill(Color.well)
@@ -168,8 +172,9 @@ extension ButtonStyle where Self == BarIconButtonStyle {
     static var barIcon: BarIconButtonStyle { BarIconButtonStyle() }
 }
 
-/// A run of icons on one plate with a rule between each, the way toolbar groups are drawn.
+/// A run of icons on one plate with a rule between each, the way toolbar groups are drawn. Spread, they share the width it is given.
 struct BarGroup<Content: View>: View {
+    var spread = false
     @ViewBuilder var content: Content
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -184,9 +189,9 @@ struct BarGroup<Content: View>: View {
                 }
             }
         }
-        .buttonStyle(.barIcon)
+        .buttonStyle(BarIconButtonStyle(spread: spread))
         .background { Color.clear.plate(in: RoundedRectangle.plate).padding(.vertical, BarMetrics.inset) }
-        .fixedSize()
+        .fixedSize(horizontal: !spread, vertical: true)
         .dynamicTypeSize(...barTextLimit)
     }
 }
@@ -256,5 +261,10 @@ extension View {
         } else {
             toolbarBackground(ground, for: .navigationBar, .bottomBar)
         }
+    }
+
+    /// Paper under a strip the page scrolls beneath. It takes the taps that miss, so none goes to the nearest button or to what lies underneath.
+    func stripGround() -> some View {
+        background { Color.paper.onTapGesture {}.ignoresSafeArea() }
     }
 }

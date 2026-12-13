@@ -61,9 +61,13 @@ struct ShelfListSort: View {
                 picker(padding: Space.x2)
                 order(worded: true)
             }
-            // Narrower still, the tabs take the whole width and their names wrap.
             VStack(alignment: .leading, spacing: Space.x2) {
-                picker()
+                picker(padding: Space.x1)
+                order(worded: true)
+            }
+            // Narrower still, the tabs stand in a column as they do at the largest text sizes, so no name breaks.
+            VStack(alignment: .leading, spacing: Space.x2) {
+                picker(stacked: true)
                 order(worded: true)
             }
         }
@@ -71,9 +75,9 @@ struct ShelfListSort: View {
 
     private var tabs: some View { picker().fixedSize() }
 
-    private func picker(padding: CGFloat = Space.x4) -> some View {
+    private func picker(padding: CGFloat = Space.x4, stacked: Bool = false) -> some View {
         OwlLunaSegmentedPicker("Sort By", selection: $sort, options: LibrarySortOrder.allCases,
-                               identifier: { "library.list.sort.\($0.rawValue)" }, padding: padding) { Text($0.shortName) }
+                               identifier: { "library.list.sort.\($0.rawValue)" }, padding: padding, stacked: stacked) { Text($0.shortName) }
     }
 
     private func order(worded: Bool) -> some View {

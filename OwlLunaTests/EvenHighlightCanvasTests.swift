@@ -4,7 +4,7 @@ import PencilKit
 
 /// What the screen shows, read a point at a time.
 @MainActor
-private struct Screen {
+struct Screen {
     private let width: Int, height: Int, scale: CGFloat
     private let bytes: [UInt8]
 
@@ -305,6 +305,42 @@ final class EvenHighlightCanvasTests: XCTestCase {
         XCTAssertFalse(open.document.hasUnsavedInk(open.page))
     }
 
+    /// With an eraser at all the ink, the switch lays the ink the other way for it: kept even, all of it under the
+    /// page's canvas, and with PencilKit's own highlights on the page's canvas, the highlighter's unseen there.
+    func testTheSwitchWithAnEraserInHandLaysTheInkForIt() async throws {
+        UserDefaults.standard.set(false, forKey: SettingsKey.evenHighlights)
+        let open = try await OpenPage.open(self, ink: [line(y: 100, stamp: 1), mark(y: 100, stamp: 2), line(y: 200, stamp: 3)])
+        let canvas = open.canvas, ground = try XCTUnwrap(canvas.ground), written = open.ink, middle = CGPoint(x: canvas.bounds.midX, y: canvas.bounds.midY)
+        canvas.take(PKEraserTool(.vector), ruler: false, highlighterOnly: false)
+        await pause()
+        XCTAssertEqual(stamps(canvas.drawing), [1, 2, 3])
+        XCTAssertEqual(stamps(ground.drawing), [2])
+        XCTAssertNotNil(canvas.hitTest(middle, with: nil))
+
+        UserDefaults.standard.set(true, forKey: SettingsKey.evenHighlights)
+        await pause()
+        XCTAssertEqual(stamps(ground.drawing), [1, 2, 3], "kept even, all the ink is under")
+        XCTAssertEqual(ground.drawing.strokes.map(UnseenInk.isUnseen), [false, true, false])
+        XCTAssertEqual(stamps(canvas.drawing), [])
+        XCTAssertNil(canvas.hitTest(middle, with: nil), "and the eraser rubs there")
+        XCTAssertEqual(canvas.wash?.marks.count, 1)
+        XCTAssertNil(ground.layer.mask, "the pens' ink is seen on the ground")
+        assertSame(canvas.ink, written, "switched on")
+
+        UserDefaults.standard.set(false, forKey: SettingsKey.evenHighlights)
+        await pause(1)
+        XCTAssertEqual(stamps(canvas.drawing), [1, 2, 3], "PencilKit's own again, the eraser rubs on the page's canvas")
+        XCTAssertEqual(canvas.drawing.strokes.map(UnseenInk.isUnseen), [false, true, false])
+        XCTAssertEqual(stamps(ground.drawing), [2])
+        XCTAssertFalse(ground.drawing.strokes.contains(where: UnseenInk.isUnseen))
+        XCTAssertNotNil(canvas.hitTest(middle, with: nil))
+        XCTAssertNil(ground.layer.mask)
+        XCTAssertEqual(canvas.wash?.isHidden, true)
+        assertSame(canvas.ink, written, "switched off")
+        XCTAssertFalse(open.document.undoManager.canUndo, "the switch is no change to the page")
+        XCTAssertFalse(open.document.hasUnsavedInk(open.page))
+    }
+
     func testACrossingIsTheLinesColourAndPrintUnderItStaysBlack() async throws {
         let level = mark(CGPoint(x: 100, y: 200), CGPoint(x: 300, y: 200), stamp: 1), upright = mark(CGPoint(x: 200, y: 120), CGPoint(x: 200, y: 280), stamp: 2)
         let open = try await OpenPage.open(self, ink: [level, upright])
@@ -332,6 +368,86 @@ final class EvenHighlightCanvasTests: XCTestCase {
         screen = Screen(window)
         XCTAssertLessThan(screen.color(at: onScreen(200, 200))[2], screen.color(at: onScreen(260, 200))[2] - 20)
         XCTAssertEqual(screen.color(at: onScreen(135, 200)), [0, 0, 0])
+    }
+
+    /// PencilKit rubs its own ink out from where a touch lands, while its recogniser begins seconds into a finger's
+    /// rub. The wash follows the touch itself.
+    func testTheWashFollowsAnErasersTouchFromWhereItLands() async throws {
+        let open = try await OpenPage.open(self, ink: [line(y: 100, stamp: 1), mark(y: 100, stamp: 2), mark(y: 200, stamp: 3)])
+        let canvas = open.canvas, ground = try XCTUnwrap(canvas.ground), wash = try XCTUnwrap(canvas.wash), scale = ground.zoomScale
+        let hands = [NSObject(), NSObject()], finger = ObjectIdentifier(hands[0]), other = ObjectIdentifier(hands[1])
+        func touch(_ id: ObjectIdentifier, _ phase: UITouch.Phase, pencil: Bool = false, alone: Bool = true, way: [CGPoint] = []) {
+            canvas.follow(id, isPencil: pencil, phase: phase, alone: alone, way: way.map { CGPoint(x: $0.x * scale, y: $0.y * scale) }, on: ground)
+        }
+        func whole(_ index: Int) -> Bool { wash.marks[index].outline.contains(CGPoint(x: 200, y: index == 0 ? 100 : 200)) }
+        let across = [CGPoint(x: 200, y: 170), CGPoint(x: 200, y: 230)]
+        canvas.drawingPolicy = .anyInput
+        // The eraser is 20 points wide on the screen, so it reaches `half` each side of its way on the page.
+        let half = 10 / scale
+        canvas.take(PKEraserTool(.fixedWidthBitmap, width: 20), ruler: false, highlighterOnly: false)
+        await pause()
+        XCTAssertTrue(whole(0) && whole(1))
+
+        // A finger's rub is cut out of the wash as it goes, though PencilKit's recogniser has not begun.
+        touch(finger, .began)
+        touch(finger, .moved, way: across)
+        XCTAssertEqual(ground.drawingGestureRecognizer.state, .possible)
+        XCTAssertFalse(whole(1))
+        XCTAssertFalse(wash.marks[1].outline.contains(CGPoint(x: 200 + half - 1, y: 200)))
+        XCTAssertTrue(wash.marks[1].outline.contains(CGPoint(x: 200 + half + 1, y: 200)), "as wide as the eraser")
+        XCTAssertTrue(whole(0))
+        touch(finger, .ended)
+        XCTAssertFalse(whole(1), "PencilKit says what it took in a moment")
+        await pause()
+        XCTAssertTrue(whole(1), "it took nothing, so the wash is as the page")
+
+        // A second finger makes it a scroll or a pinch: the highlight is whole at once.
+        touch(finger, .began)
+        touch(finger, .moved, way: across)
+        XCTAssertFalse(whole(1))
+        touch(other, .began, alone: false)
+        XCTAssertTrue(whole(1))
+        touch(finger, .moved, way: across)
+        XCTAssertTrue(whole(1), "and the first finger is followed no more")
+        touch(other, .ended)
+        touch(finger, .ended)
+
+        // A cancelled touch rubbed nothing out.
+        touch(finger, .began)
+        touch(finger, .moved, way: across)
+        XCTAssertFalse(whole(1))
+        touch(finger, .cancelled)
+        XCTAssertTrue(whole(1))
+
+        // Where only the Pencil draws, a finger rubs nothing, and the Pencil is followed with a hand on the page.
+        canvas.drawingPolicy = .pencilOnly
+        touch(finger, .began)
+        touch(finger, .moved, way: across)
+        XCTAssertTrue(whole(1))
+        touch(other, .began, pencil: true, alone: false)
+        touch(other, .moved, pencil: true, alone: false, way: across)
+        XCTAssertFalse(whole(1))
+        touch(other, .cancelled, pencil: true, alone: false)
+        XCTAssertTrue(whole(1))
+        touch(finger, .ended)
+        canvas.drawingPolicy = .anyInput
+
+        // The object eraser takes the highlight it passes over whole.
+        canvas.take(PKEraserTool(.vector), ruler: false, highlighterOnly: false)
+        touch(finger, .began)
+        touch(finger, .moved, way: [CGPoint(x: 150, y: 60), CGPoint(x: 150, y: 100)])
+        XCTAssertTrue(wash.marks[0].outline.isEmpty)
+        XCTAssertTrue(whole(1))
+        touch(finger, .cancelled)
+        XCTAssertTrue(whole(0))
+
+        // The highlighter's own touch cuts nothing.
+        canvas.take(PKInkingTool(.marker, color: yellow, width: 20), ruler: false, highlighterOnly: false)
+        touch(finger, .began)
+        touch(finger, .moved, way: across)
+        XCTAssertTrue(whole(1))
+        touch(finger, .ended)
+        assertSame(canvas.ink, open.ink)
     }
 
     func testTheWashMirrorsAnEraserUntilPencilKitSaysWhatItTook() throws {
@@ -513,12 +629,12 @@ final class EvenHighlightCanvasTests: XCTestCase {
                    // Two pens of two strengths, each crossing the other's line drawn before it.
                    mark(CGPoint(x: 100, y: 340), CGPoint(x: 300, y: 340), stamp: 4), mark(CGPoint(x: 150, y: 300), CGPoint(x: 150, y: 440), stamp: 5, color: pink, width: 40),
                    mark(CGPoint(x: 100, y: 410), CGPoint(x: 300, y: 410), stamp: 6)]
-        for night in [false, true] {
+        // Chalkboard, Charcoal, whose ink is shown as on light paper, and white paper that Dark Mode shows dark.
+        for (paper, night) in [(PaperColor.chalkboard, false), (.charcoal, false), (.white, true)] {
             UserDefaults.standard.set(false, forKey: SettingsKey.evenHighlights)
-            let opened = try await open(paper: night ? .white : .chalkboard, ink: ink)
+            let opened = try await open(paper: paper, ink: ink)
             let controller = opened.controller, window = opened.window
             if night {
-                // White paper that Dark Mode shows dark.
                 UserDefaults.standard.set(AppAppearance.dark.rawValue, forKey: SettingsKey.appearance)
                 window.overrideUserInterfaceStyle = .dark
                 window.updateTraitsIfNeeded()
@@ -526,7 +642,7 @@ final class EvenHighlightCanvasTests: XCTestCase {
                 for _ in 0..<200 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
             }
             let canvas = try XCTUnwrap(controller.canvas(forPage: 0)), ground = try XCTUnwrap(canvas.ground), slot = try XCTUnwrap(canvas.superview)
-            XCTAssertEqual(canvas.overrideUserInterfaceStyle, .dark, "ink is drawn for dark paper")
+            XCTAssertEqual(canvas.overrideUserInterfaceStyle, paper == .charcoal ? .light : .dark, "ink is drawn as PencilKit shows it on the paper")
             let scale = ground.zoomScale
             func onScreen(_ x: CGFloat, _ y: CGFloat) -> CGPoint { ground.convert(CGPoint(x: x * scale, y: y * scale), to: window) }
             let print = UIView(frame: CGRect(x: 120 * scale, y: 180 * scale, width: 30 * scale, height: 40 * scale))
@@ -535,8 +651,9 @@ final class EvenHighlightCanvasTests: XCTestCase {
             await pause(1)
             var screen = Screen(window)
             let places = [("the yellow line", onScreen(260, 200)), ("the pink line", onScreen(260, 260)), ("print under a highlight", onScreen(135, 200))]
-            let pencilKits = places.map { screen.color(at: $0.1) }, paper = screen.color(at: onScreen(60, 60))
-            XCTAssertLessThan(paper[0], 80, "the paper is dark")
+            let pencilKits = places.map { screen.color(at: $0.1) }, bare = screen.color(at: onScreen(60, 60))
+            XCTAssertLessThan(bare[0], 80, "the paper is dark")
+            XCTAssertGreaterThan(pencilKits[0][0], bare[0] + 80, "a highlight is laid over it, not lost in it: \(pencilKits[0]) on \(paper)")
 
             UserDefaults.standard.set(true, forKey: SettingsKey.evenHighlights)
             await pause(1)
@@ -546,26 +663,26 @@ final class EvenHighlightCanvasTests: XCTestCase {
             screen = Screen(window)
             for (place, was) in zip(places, pencilKits) {
                 let now = screen.color(at: place.1)
-                for channel in 0..<3 { XCTAssertEqual(now[channel], was[channel], accuracy: 3, "\(place.0) reads as it does with the switch off, \(now) and \(was), night \(night)") }
+                for channel in 0..<3 { XCTAssertEqual(now[channel], was[channel], accuracy: 3, "\(place.0) reads as it does with the switch off, \(now) and \(was), \(paper), night \(night)") }
             }
             let line = screen.color(at: onScreen(260, 200))
             for channel in 0..<3 {
                 XCTAssertEqual(screen.color(at: onScreen(200, 200))[channel], line[channel], accuracy: 1, "a crossing of one pen reads as the line")
                 XCTAssertEqual(screen.color(at: onScreen(200, 150))[channel], line[channel], accuracy: 1)
             }
-            XCTAssertEqual(screen.color(at: onScreen(60, 60)), paper)
+            XCTAssertEqual(screen.color(at: onScreen(60, 60)), bare)
             // Two strengths: the later line is laid over the earlier at its own strength, so a little of the earlier shows through it.
             let broad = screen.color(at: onScreen(150, 375)), thin = screen.color(at: onScreen(260, 410)), first = screen.color(at: onScreen(260, 340))
             let strengths = [EvenHighlights.strength(of: ink[4]), EvenHighlights.strength(of: ink[5])]
             XCTAssertGreaterThan(strengths[0], strengths[1] + 0.05, "a broad pen lays more")
             func over(_ top: [Int], _ under: [Int], strength: CGFloat) -> [CGFloat] {
-                (0..<3).map { CGFloat(top[$0]) + CGFloat(under[$0] - paper[$0]) * (1 - strength) }
+                (0..<3).map { CGFloat(top[$0]) + CGFloat(under[$0] - bare[$0]) * (1 - strength) }
             }
             let crossings = [(onScreen(150, 340), over(broad, first, strength: strengths[0]), over(first, broad, strength: strengths[1]), "the broad pen's line over the one before it"),
                              (onScreen(150, 410), over(thin, broad, strength: strengths[1]), over(broad, thin, strength: strengths[0]), "the line drawn after the broad one over it")]
             for (point, laid, other, name) in crossings {
                 let now = screen.color(at: point)
-                for channel in 0..<3 { XCTAssertEqual(CGFloat(now[channel]), laid[channel], accuracy: 3, "\(name): \(now), night \(night)") }
+                for channel in 0..<3 { XCTAssertEqual(CGFloat(now[channel]), laid[channel], accuracy: 3, "\(name): \(now), \(paper), night \(night)") }
                 XCTAssertGreaterThan(abs(CGFloat(now[0]) - other[0]) + abs(CGFloat(now[1]) - other[1]), 12, "\(name), and not the other way up")
             }
 

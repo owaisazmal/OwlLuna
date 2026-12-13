@@ -302,14 +302,14 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         await pause()
         XCTAssertNotNil(canvas.drawing.strokes.last?.mask, "and the whole stroke is not put back on the canvas")
 
-        // With an eraser taken up all the ink moves to the canvas under: what waited goes with it, reshaped.
+        // With an eraser taken up the ink is laid for it: what waited is laid reshaped.
         let next = zigzag(at: CGPoint(x: 200, y: 100), stamp: 2), wanted = try reshaped(next, on: canvas)
         land(next, on: open)
         XCTAssertTrue(canvas.isHolding)
         canvas.take(PKEraserTool(.vector), ruler: false, highlighterOnly: false)
         XCTAssertFalse(canvas.isHolding)
         XCTAssertFalse(canvas.canvasRest.isWaiting)
-        assertSame(canvas.ground?.drawing.strokes.last, wanted, "the ink is laid as the page holds it")
+        assertSame(canvas.drawing.strokes.last, wanted, "the ink is laid as the page holds it")
         assertSame(canvas.ink.strokes.last, wanted, "and read back the same")
         await pause(0.6)
         assertSame(open.ink.last, wanted, "nothing changed on the page")

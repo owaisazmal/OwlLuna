@@ -15,6 +15,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - On a small Mac window the editor's title ran under Undo. It now ends in an ellipsis clear of the buttons, and steps aside when not even its chip fits.
 - The page number is back in the middle of the page's ribbon. After Focus Mode, Find or another mode that hides the ribbons, the ribbon could come back shorter, with "of 3" sitting on its notch.
 - On an iPad held upright with the sidebar showing, build 10 opened the library without its search field and put a button in the bar that opened nothing. Hiding the sidebar and showing it again brought the field back and moved Shelf or List into Sort's menu. An iPad's bar is as it was in build 9; an iPhone's keeps build 10's shortening.
+- On an iPhone the actions for selected notebooks could be out of reach. A small iPhone kept Delete behind a "…" button, and at larger text sizes Favourite, Tags, Move, Lock and Export were gone from the bar altogether. An iPhone now shows them on a strip of the app's own at the foot of the screen, with the count above, at every text size and in every language. An iPad's bar is as it was.
+- On the folded iPhone Duo, Select All and Done could push the library off the left edge while selecting, in French at large text for one. Select All is its symbol there when the words don't fit beside the search field.
+- On the folded iPhone Duo, a tap high on the search field, Sort or Select scrolled the library to its top instead of pressing. iOS keeps the top of that screen for its tap that scrolls to the top, so the row now starts just under it. A tap above the row still scrolls the library up, and now stops at the top; it used to go past it and leave a gap.
+- In the library on an iPhone, a tap on the paper just under the search field pressed whatever had scrolled underneath, a notebook or a card. The row of Search, Sort and Select on the folded iPhone Duo did the same. The paper round them now stops a tap.
+- On an iPhone the list's sort tabs broke their names in the middle, "Open-ed" for one, at larger text sizes and in German at the default size. They keep one row while whole names fit, and stand in a column when they don't.
+- With the eraser in hand, white ink on Charcoal vanished and every other colour went almost black, until a pen was picked again. On Kraft and the other coloured papers, and over a PDF or a photo, light ink darkened the same way. Ink now keeps its colour with the eraser in hand, on a page with highlights too.
+- With Even Colour on, a highlight could stay on the page after a finger's eraser had already rubbed out the writing on it. It now goes as the eraser passes.
+- A highlighter's line on Charcoal shows on the page as it does in the page's thumbnail and in an export. It was all but lost in the dark paper.
 
 ## [1.0.0-build.10] - 2026-12-09
 

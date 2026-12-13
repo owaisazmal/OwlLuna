@@ -23,9 +23,20 @@ final class PageCanvasView: PKCanvasView {
     private(set) var ground: PageCanvasView?
     /// On the highlighter's canvas, the page's canvas it lies under.
     private(set) weak var sheet: PageCanvasView?
+    /// The page's paper is dark. Charcoal is, though PencilKit shows its ink as on light paper.
+    var paperIsDark = false {
+        didSet { if paperIsDark != oldValue, let ground { tint(ground) } }
+    }
+    /// Whether ink is laid over the paper as it is, with none of it multiplied in.
+    private var onDark: Bool { paperIsDark || overrideUserInterfaceStyle == .dark }
     /// PencilKit's own lasso is used on this canvas, so with it in hand all the ink is here.
     var lassoesItself = false
-    private var lay = InkLay.apart
+    private var lay = InkLay.apart {
+        didSet {
+            pageTrail.isEnabled = lay == .doubled
+            followed = nil
+        }
+    }
     private var drawsUnder = false
     /// Which of the page's strokes are the highlighter's, in the order the page keeps them.
     private var marks: [Bool] = []
@@ -52,6 +63,17 @@ final class PageCanvasView: PKCanvasView {
     /// The veil's shape for those patches at the ground's scale, kept from one stroke to the next.
     private var seen: (scale: CGFloat, path: CGMutablePath)?
     private let trail = TouchTrail()
+    private let pageTrail = TouchTrail()
+    /// The touch whose way an eraser's mirror follows, and where it was last mirrored.
+    private var followed: (touch: ObjectIdentifier, isPencil: Bool, at: CGPoint?)?
+    /// The highlights the ground showed when an eraser came down on this canvas, where each lies, the outlines asked
+    /// for so far, and those the object eraser has passed over.
+    private var rubbing: (strokes: [PKStroke], boxes: [CGRect], outlines: [Int: CGPath], taken: Set<Int>)?
+    /// What a pixel eraser has swept of the ground's highlights, until the ground has drawn what is left: its way in
+    /// the page's points, a run for each width, and the layer that strokes the run out of the ground's mask.
+    private var swept: [(way: CGMutablePath, cut: CAShapeLayer)] = []
+    /// Drawings the ground was given for an eraser and has yet to draw, and how many it has been given in all.
+    private var owed = 0, echoes = 0
     /// Strokes the page already holds reshaped while the canvas goes on showing them as drawn: by when each was drawn, with how many points.
     private var held: [Date: (points: Int, reshaped: PKStroke)] = [:]
     private var atRest: CanvasRest?
@@ -59,7 +81,8 @@ final class PageCanvasView: PKCanvasView {
     private var heldWaits = 0
 
     /// Where a page's ink lies: the highlighter's under and the rest over, or all of it on one of the two canvases.
-    private enum InkLay { case apart, under, over }
+    /// Doubled, all of it is over, the highlighter's unseen there, and the highlighter's is under as well, in sight.
+    private enum InkLay { case apart, under, over, doubled }
     private enum Turning { case on, off }
 
     override var undoManager: UndoManager? { undoProxy ?? super.undoManager }
@@ -97,6 +120,16 @@ final class PageCanvasView: PKCanvasView {
         under.accessibilityElementsHidden = true
         under.drawingGestureRecognizer.addTarget(self, action: #selector(groundTouched))
         under.addGestureRecognizer(trail)
+        pageTrail.isEnabled = false
+        addGestureRecognizer(pageTrail)
+        for (trail, canvas) in [(trail, under), (pageTrail, self)] {
+            trail.onTouch = { [weak self, weak trail, weak canvas] touch in
+                guard let self, let trail, let canvas else { return }
+                let id = ObjectIdentifier(touch), moved = touch.phase == .moved && followed?.touch == id
+                follow(id, isPencil: touch.type == .pencil, phase: touch.phase, alone: trail.touchesDown == 1,
+                       way: moved ? trail.take(near: touch.location(in: canvas)) : [], on: canvas)
+            }
+        }
         ground = under
         _ = canvasRest
         tint(under)
@@ -105,17 +138,31 @@ final class PageCanvasView: PKCanvasView {
 
     private func tint(_ under: PageCanvasView) {
         under.overrideUserInterfaceStyle = overrideUserInterfaceStyle
-        under.layer.compositingFilter = overrideUserInterfaceStyle == .dark ? nil : "multiplyBlendMode"
-        guard let wash, wash.onDark != (overrideUserInterfaceStyle == .dark) else { return }
-        wash.onDark = overrideUserInterfaceStyle == .dark
+        blend()
+        guard let wash, wash.onDark != onDark || wash.appearance != overrideUserInterfaceStyle else { return }
+        wash.onDark = onDark
+        wash.appearance = overrideUserInterfaceStyle
         if hides { wash.show(ink.strokes) }
+    }
+
+    /// The ground multiplies its ink into light paper, as highlights are. While it holds the pens' ink for an eraser
+    /// and shows no highlight of its own, it lays that ink over the page as the pens' canvas does.
+    private func blend() {
+        guard let ground else { return }
+        var over = onDark
+        if !over, lay == .under || awaited != nil {
+            let strokes = ground.drawing.strokes
+            over = strokes.contains { $0.ink.inkType != .marker } && !strokes.contains(where: draws)
+        }
+        let filter = EvenHighlights.filter(onDark: over)
+        if ground.layer.compositingFilter as? String != filter { ground.layer.compositingFilter = filter }
     }
 
     /// The lowest of the views that show this page's ink. What lies under the ink goes below it.
     var lowest: UIView { wash ?? ground ?? self }
 
     override var overrideUserInterfaceStyle: UIUserInterfaceStyle {
-        didSet { if let ground { tint(ground) } }
+        didSet { if overrideUserInterfaceStyle != oldValue, let ground { tint(ground) } }
     }
 
     override var drawingPolicy: PKCanvasViewDrawingPolicy {
@@ -190,12 +237,13 @@ final class PageCanvasView: PKCanvasView {
         return (CGRect(origin: CGPoint(x: frame.minX + x, y: frame.minY + y), size: size), CGPoint(x: offset.x + x, y: offset.y + y))
     }
 
-    /// Takes the tool in hand. The highlighter draws on the canvas under this one and the eraser rubs there: at the
-    /// highlighter's ink alone, or at all the ink, which is put there for it.
+    /// Takes the tool in hand. The highlighter draws on the canvas under this one, and an eraser kept to its ink rubs
+    /// there. An eraser at all the ink rubs here, where the highlighter's strokes are laid unseen for it while the
+    /// ground goes on showing them. With highlights kept even the wash shows them, and all the ink is put under.
     func take(_ tool: PKTool, ruler: Bool, highlighterOnly: Bool) {
         let erases = tool is PKEraserTool
-        let lay: InkLay = lassoesItself && tool is PKLassoTool ? .over : erases && !highlighterOnly ? .under : .apart
-        drawsUnder = ground != nil && lay != .over && (erases || (tool as? PKInkingTool)?.inkType == .marker)
+        let lay: InkLay = lassoesItself && tool is PKLassoTool ? .over : erases && !highlighterOnly ? (evens ? .under : .doubled) : .apart
+        drawsUnder = ground != nil && lay != .over && lay != .doubled && (erases || (tool as? PKInkingTool)?.inkType == .marker)
         for canvas in both { canvas.tool = tool }
         isRulerActive = ruler && !drawsUnder
         ground?.isRulerActive = ruler && drawsUnder
@@ -216,7 +264,7 @@ final class PageCanvasView: PKCanvasView {
         get {
             guard let ground else { return withHeld(drawing) }
             if let whole { return whole }
-            var merged = lay == .under ? UnseenInk.shown(ground.drawing) : drawing
+            var merged = lay == .under ? UnseenInk.shown(ground.drawing) : lay == .doubled ? UnseenInk.shown(drawing) : drawing
             let under = lay == .apart ? UnseenInk.shown(ground.drawing).strokes : []
             if !under.isEmpty {
                 let over = drawing.strokes
@@ -314,6 +362,16 @@ final class PageCanvasView: PKCanvasView {
         return PKStroke(ink: stroke.ink, path: stroke.path, transform: stroke.transform, mask: stroke.mask, randomSeed: stroke.randomSeed)
     }
 
+    /// The stroke as one PencilKit has not met, in the render group it was drawn in.
+    private static func anew(_ stroke: PKStroke) -> PKStroke {
+        var copy = PKStroke(ink: stroke.ink, path: stroke.path, transform: stroke.transform, mask: stroke.mask, randomSeed: stroke.randomSeed)
+        if #available(iOS 27.0, *) {
+            copy.renderGroupID = stroke.renderGroupID
+            copy.renderState = stroke.renderState
+        }
+        return copy
+    }
+
     /// Ink a tool change moves from one canvas to the other is taken off the first only once the second has drawn
     /// it, so it never blinks.
     private func put(_ ink: PKDrawing, handingOver: Bool) {
@@ -331,11 +389,14 @@ final class PageCanvasView: PKCanvasView {
         switch lay {
         case .under: under = ink
         case .over: over = ink
-        case .apart where !marks.contains(true): over = ink
+        case .apart where !marks.contains(true), .doubled where !marks.contains(true): over = ink
         case .apart where !marks.contains(false): under = ink
         case .apart:
             under = PKDrawing(strokes: zip(strokes, marks).filter { $0.1 }.map(\.0))
             over = PKDrawing(strokes: zip(strokes, marks).filter { !$0.1 }.map(\.0))
+        case .doubled:
+            under = PKDrawing(strokes: zip(strokes, marks).filter { $0.1 }.map(\.0))
+            over = PKDrawing(strokes: strokes.map(UnseenInk.hidden))
         }
         if hides, marks.contains(true) { under = PKDrawing(strokes: under.strokes.map(UnseenInk.hidden)) }
         // PencilKit keeps the picture of a stroke it knows, so a ground that still draws a highlight itself is emptied first.
@@ -343,15 +404,30 @@ final class PageCanvasView: PKCanvasView {
         covered = hides ? (count: under.strokes.count, patches: []) : nil
         seen = nil
         awaited = nil
+        rubbing = nil
+        swept = []
+        owed = 0
+        // PencilKit keeps the picture of a stroke it knows, so a highlight this canvas holds unseen is given in its
+        // own ink as a new stroke, and the other way about.
+        let known = Dictionary(drawing.strokes.filter { $0.ink.inkType == .marker }.map { ($0.path.creationDate, UnseenInk.isUnseen($0)) }) { $1 }
+        if !known.isEmpty {
+            over = PKDrawing(strokes: over.strokes.map { stroke in
+                guard let unseen = known[stroke.path.creationDate], unseen != UnseenInk.isUnseen(stroke) else { return stroke }
+                return Self.anew(stroke)
+            })
+        }
         isLaying = true
         for (canvas, laid) in [(ground, under), (self, over)] where canvas.drawing != laid {
-            if handingOver, laid.strokes.count < canvas.drawing.strokes.count { continue }
+            // Ink that goes to the other canvas stays until that one has drawn it. Unseen ink on this one has nothing to wait for.
+            let unseen = canvas === self ? canvas.drawing.strokes.filter(UnseenInk.isUnseen).count : 0
+            if handingOver, laid.strokes.count < canvas.drawing.strokes.count - unseen { continue }
             if afresh, canvas === ground { canvas.drawing = PKDrawing() }
             canvas.drawing = laid
             if handingOver { awaited = canvas }
         }
         isLaying = false
         whole = ink
+        blend()
         if !handingOver || awaited == nil {
             CATransaction.withoutActions {
                 layWash(strokes)
@@ -368,23 +444,39 @@ final class PageCanvasView: PKCanvasView {
     /// Takes off each canvas the ink that has been handed to the other.
     private func settle() {
         awaited = nil
-        guard let ground else { return }
+        guard ground != nil else { return }
         isLaying = true
         for canvas in both {
             let strokes = canvas.drawing.strokes
-            let kept = strokes.filter { lay == .apart ? ($0.ink.inkType == .marker) == (canvas === ground) : (lay == .under) == (canvas === ground) }
+            let kept = strokes.filter { stays($0, on: canvas) }
             if kept.count != strokes.count { canvas.drawing = PKDrawing(strokes: kept) }
         }
         isLaying = false
+        blend()
         CATransaction.withoutActions {
             layWash(ink.strokes)
             veilAtRest()
         }
     }
 
+    /// Whether a stroke belongs on one of the two canvases as the ink now lies.
+    private func stays(_ stroke: PKStroke, on canvas: PageCanvasView) -> Bool {
+        let isMark = stroke.ink.inkType == .marker
+        switch lay {
+        case .apart: return isMark == (canvas === ground)
+        case .under: return canvas === ground
+        case .over: return canvas === self
+        case .doubled: return isMark || canvas === self
+        }
+    }
+
     func didFinishRendering(_ canvas: PageCanvasView) {
         if awaited === canvas { settle() }
         if turning == .off, canvas === ground { finishTurningOff() }
+        if canvas === ground, owed > 0 {
+            owed -= 1
+            uncut()
+        }
     }
 
     /// The ink on one of the two canvases changed. Returns whether PencilKit changed it, and not this canvas laying it.
@@ -393,6 +485,8 @@ final class PageCanvasView: PKCanvasView {
         if awaited != nil { settle() }
         whole = nil
         if hides { land() }
+        if lay == .doubled { echo() }
+        blend()
         return true
     }
 
@@ -414,7 +508,8 @@ final class PageCanvasView: PKCanvasView {
     private func makeWash() -> HighlightWashView? {
         guard let ground else { return nil }
         let made = HighlightWashView(frame: ground.frame)
-        made.onDark = overrideUserInterfaceStyle == .dark
+        made.onDark = onDark
+        made.appearance = overrideUserInterfaceStyle
         made.place(frame: ground.frame, offset: ground.contentOffset, scale: ground.zoomScale)
         ground.superview?.insertSubview(made, belowSubview: ground)
         wash = made
@@ -437,7 +532,7 @@ final class PageCanvasView: PKCanvasView {
         guard let ground else { return }
         let veiled = turning == .off || (hides && (lay == .apart ? awaited == nil : awaited === ground))
         if !veiled {
-            ground.layer.mask = nil
+            showSwept()
         } else if ground.layer.mask == nil || ground.layer.mask is CAShapeLayer {
             ground.layer.mask = CALayer()
         }
@@ -531,9 +626,19 @@ final class PageCanvasView: PKCanvasView {
         guard let ground else { return }
         turning = nil
         let ink = ink
+        // An eraser at all the ink has it laid the other way.
+        let relaid = lay == .under || lay == .doubled
+        if relaid {
+            let ruler = rulerIsOut
+            lay = evens ? .under : .doubled
+            drawsUnder = evens
+            isRulerActive = ruler && !drawsUnder
+            ground.isRulerActive = ruler && drawsUnder
+        }
         guard ground.drawing.strokes.contains(where: { $0.ink.inkType == .marker }) else { return put(ink, handingOver: false) }
         if evens {
             turning = .on
+            if relaid { put(ink, handingOver: false) }
             guard let wash = wash ?? makeWash() else { return finishTurningOn() }
             wash.isHidden = true
             wash.show(ink.strokes) { [weak self] in self?.finishTurningOn() }
@@ -561,25 +666,12 @@ final class PageCanvasView: PKCanvasView {
         }
     }
 
-    /// The highlighter draws on the ground in sight, and an eraser's way over it is mirrored on the wash.
+    /// The highlighter draws on the ground in sight.
     @objc private func groundTouched(_ recognizer: UIGestureRecognizer) {
         guard let ground, hides else { return }
-        let at = recognizer.location(in: ground), scale = max(ground.zoomScale, 0.01)
-        let point = CGPoint(x: at.x / scale, y: at.y / scale)
-        let eraser = ground.tool as? PKEraserTool
         switch recognizer.state {
         case .began, .changed:
-            if eraser == nil { unveil() }
-            guard let eraser else { break }
-            // The touch's way since it landed: this recogniser begins some way into a rub.
-            var way = trail.take(near: at).map { CGPoint(x: $0.x / scale, y: $0.y / scale) }
-            if way.isEmpty { way = [point] }
-            var from = rubbed ?? way[0]
-            for next in way {
-                wash?.rub(from: from, to: next, width: eraser.eraserType == .vector ? nil : eraser.width / scale)
-                from = next
-            }
-            rubbed = from
+            if !(ground.tool is PKEraserTool) { unveil() }
         case .ended:
             // PencilKit says what changed in a moment. If nothing did, the wash goes back to what is on the page.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.rest() }
@@ -590,12 +682,166 @@ final class PageCanvasView: PKCanvasView {
 
     /// Nothing is being drawn or rubbed out: the wash shows what the page holds, and the ground nothing.
     private func rest() {
-        guard let ground, ground.drawingGestureRecognizer.state == .possible else { return }
+        guard let ground, ground.drawingGestureRecognizer.state == .possible, followed == nil else { return }
+        restWash()
+    }
+
+    private func restWash() {
         CATransaction.withoutActions {
             if rubbed != nil, hides { layWash(ink.strokes) }
             veilAtRest()
         }
         rubbed = nil
+    }
+
+    // MARK: An eraser's touch, mirrored where the highlights are shown
+
+    /// An eraser's touch on the canvas it rubs, as that canvas's trail tells of it, with the `way` it has gone since
+    /// in the canvas's points. PencilKit rubs its own ink out under the touch from where it lands, says what it took
+    /// only when it lifts, and its recogniser begins seconds into a finger's rub. So the touch itself is mirrored
+    /// where the highlights are shown: on the ground when the rub is on this canvas, and on the wash when it is on
+    /// the ground. A Pencil is followed whatever else is down, and a finger while it is `alone`.
+    func follow(_ id: ObjectIdentifier, isPencil: Bool, phase: UITouch.Phase, alone: Bool, way: [CGPoint], on canvas: PageCanvasView) {
+        let onPage = canvas === self
+        guard onPage ? lay == .doubled : hides, let eraser = canvas.tool as? PKEraserTool, canvas.drawingGestureRecognizer.isEnabled,
+              drawingPolicy != .pencilOnly || isPencil else {
+            guard followed?.touch == id else { return }
+            followed = nil
+            return onPage ? echo() : restWash()
+        }
+        switch phase {
+        case .began:
+            if isPencil || alone {
+                followed = (id, isPencil, nil)
+            } else if followed?.isPencil == false {
+                // A second finger makes it a scroll or a pinch, and PencilKit gives the rub up.
+                followed = nil
+                onPage ? echo() : restWash()
+            }
+        case .moved:
+            guard followed?.touch == id else { return }
+            guard ![.cancelled, .failed].contains(canvas.drawingGestureRecognizer.state) else {
+                followed = nil
+                return onPage ? echo() : restWash()
+            }
+            let scale = max(canvas.zoomScale, 0.01), width = eraser.eraserType == .vector ? nil : eraser.width / scale
+            var from = followed?.at
+            for next in way.map({ CGPoint(x: $0.x / scale, y: $0.y / scale) }) {
+                if onPage { rubGround(from: from ?? next, to: next, width: width) } else { wash?.rub(from: from ?? next, to: next, width: width) }
+                from = next
+            }
+            followed?.at = from
+            if !onPage, let from { rubbed = from }
+        case .ended, .cancelled:
+            guard followed?.touch == id else { return }
+            followed = nil
+            guard phase == .ended else { return onPage ? echo() : restWash() }
+            // PencilKit says what changed in a moment. If nothing did, the mirror goes back to what is on the page.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                guard let self, followed == nil else { return }
+                if !onPage { rest() } else if rubbing != nil || !swept.isEmpty { echo() }
+            }
+        default:
+            break
+        }
+    }
+
+    /// An eraser going from one point of the page to the next, mirrored on the ground: with a `width` what it sweeps
+    /// is cut out of the ground's layer, and without one the highlights it passes over are taken off the ground.
+    func rubGround(from: CGPoint, to: CGPoint, width: CGFloat?) {
+        guard lay == .doubled, let ground else { return }
+        if rubbing == nil {
+            let strokes = ground.drawing.strokes
+            rubbing = (strokes, strokes.map(\.renderBounds), [:], [])
+        }
+        guard var held = rubbing else { return }
+        let reach = max(width ?? 2 / max(ground.zoomScale, 0.01), 0.1)
+        let box = CGRect(x: min(from.x, to.x), y: min(from.y, to.y), width: abs(to.x - from.x), height: abs(to.y - from.y))
+            .insetBy(dx: -reach / 2, dy: -reach / 2)
+        let near = held.strokes.indices.filter { !held.taken.contains($0) && held.boxes[$0].intersects(box) }
+        guard !near.isEmpty else { return }
+        guard width == nil else { return cut(from: from, to: to, reach: reach) }
+        let way = HighlightWashView.swept(from: from, to: to, reach: reach)
+        for index in near where held.outlines[index] == nil {
+            held.outlines[index] = EvenHighlights.marks(of: [held.strokes[index]], onDark: false).first?.outline ?? CGMutablePath()
+        }
+        let passed = near.filter { held.outlines[$0]?.intersects(way) == true }
+        held.taken.formUnion(passed)
+        rubbing = held
+        guard !passed.isEmpty else { return }
+        giveGround(held.strokes.indices.filter { !held.taken.contains($0) }.map { held.strokes[$0] })
+    }
+
+    /// Adds a step of a pixel eraser's way to what is stroked out of the ground's mask. Joining the steps into one
+    /// outline instead costs more with every step.
+    private func cut(from: CGPoint, to: CGPoint, reach: CGFloat) {
+        if swept.last?.cut.lineWidth != reach {
+            let cut = CAShapeLayer()
+            cut.lineWidth = reach
+            cut.lineCap = .round
+            cut.lineJoin = .round
+            cut.fillColor = nil
+            cut.strokeColor = UIColor.black.cgColor
+            cut.compositingFilter = "destOut"
+            swept.append((CGMutablePath(), cut))
+        }
+        guard let run = swept.last else { return }
+        if run.way.isEmpty || run.way.currentPoint != from { run.way.move(to: from) }
+        run.way.addLine(to: to)
+        run.cut.path = run.way.copy()
+        showSwept()
+    }
+
+    /// PencilKit changed this canvas under an eraser, or the eraser is gone and nothing changed. The ground is given
+    /// the highlights as they are now, unless it shows just those.
+    private func echo() {
+        guard lay == .doubled, let ground else { return }
+        rubbing = nil
+        let left = drawing.strokes.filter { $0.ink.inkType == .marker }.map(UnseenInk.shown), shown = ground.drawing.strokes
+        let alike = left.count == shown.count && zip(left, shown).allSatisfy {
+            $0.path.creationDate == $1.path.creationDate && $0.path.count == $1.path.count && $0.transform == $1.transform && $0.mask?.cgPath == $1.mask?.cgPath
+        }
+        if alike { uncut() } else { giveGround(left) }
+    }
+
+    /// What an eraser cut out of the ground's layer stays cut until the ground has drawn these.
+    private func giveGround(_ strokes: [PKStroke]) {
+        guard let ground else { return }
+        if ground.drawsLandedInkLive { ground.mayShowGoneInk = true }
+        isLaying = true
+        ground.drawing = PKDrawing(strokes: strokes)
+        isLaying = false
+        owed += 1
+        echoes += 1
+        let asked = echoes
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard let self, echoes == asked else { return }
+            owed = 0
+            uncut()
+        }
+    }
+
+    /// The ground has drawn what an eraser left and none is rubbing: nothing is cut out of its layer any more.
+    private func uncut() {
+        guard owed == 0, followed == nil, !swept.isEmpty else { return }
+        swept = []
+        showSwept()
+    }
+
+    /// Shows the ground all but where a pixel eraser has swept it.
+    private func showSwept() {
+        guard let ground else { return }
+        guard let first = swept.first else { return ground.layer.mask = nil }
+        let scale = ground.zoomScale
+        CATransaction.withoutActions {
+            let mask = first.cut.superlayer as? CAShapeLayer ?? CAShapeLayer()
+            mask.path = CGPath(rect: CGRect(origin: .zero, size: ground.contentSize).insetBy(dx: -4096, dy: -4096), transform: nil)
+            for run in swept {
+                run.cut.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
+                if run.cut.superlayer !== mask { mask.addSublayer(run.cut) }
+            }
+            if ground.layer.mask !== mask { ground.layer.mask = mask }
+        }
     }
 
     /// PencilKit draws its tiles again only when the strokes change, so the canvas is emptied and given them back.

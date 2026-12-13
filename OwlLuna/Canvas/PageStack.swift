@@ -1079,6 +1079,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         canvas.evens = EvenHighlights.isOn
         syncTool(canvas)
         canvas.pageID = page.id
+        canvas.paperIsDark = page.isDark(night: night)
         canvas.overrideUserInterfaceStyle = page.inkAppearance(night: night)
         nameCanvas(canvas, for: page, at: index(of: page.id) ?? 0)
         place(canvas, in: slot)
@@ -1139,6 +1140,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         slots[id]?.canvas = nil
         canvas.pageActions = nil
         applyingDrawing { canvas.ink = PKDrawing() }
+        canvas.paperIsDark = false
         if pool.count < 3 { pool.append(canvas) }
     }
 
@@ -3750,6 +3752,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         let scale = area.width / window.rect.width
         let size = CGSize(width: page.size.width * scale, height: page.size.height * scale)
         canvas.place(frame: area, content: size, offset: CGPoint(x: window.rect.minX * scale, y: window.rect.minY * scale), scale: scale)
+        canvas.paperIsDark = page.isDark(night: night)
         canvas.overrideUserInterfaceStyle = page.inkAppearance(night: night)
         canvas.accessibilityLabel = String(localized: "Zoom window, page \(index + 1)")
         if canvas.pageID != page.id { loadZoomInk(page.id, into: canvas) }

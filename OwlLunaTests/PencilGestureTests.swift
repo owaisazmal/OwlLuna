@@ -525,7 +525,7 @@ func roughLoop(centre: CGPoint, width: CGFloat, height: CGFloat, lumps: (CGFloat
     }
 }
 
-/// A notebook of one blank page holding `ink`, open in a page stack in a window, with a pen in hand.
+/// A notebook of one blank page of `paper` holding `ink`, open in a page stack in a window, with a pen in hand.
 @MainActor
 struct OpenPage {
     let document: NotebookDocument
@@ -536,9 +536,9 @@ struct OpenPage {
 
     var ink: [PKStroke] { document.loadedInk(page)?.strokes ?? [] }
 
-    static func open(_ test: XCTestCase, ink: [PKStroke]) async throws -> OpenPage {
+    static func open(_ test: XCTestCase, ink: [PKStroke], paper color: PaperColor = .white) async throws -> OpenPage {
         let root = temporaryRoot(test)
-        let paper = PageDefaults(template: .blank, paperColor: .white, pageSize: .letter)
+        let paper = PageDefaults(template: .blank, paperColor: color, pageSize: .letter)
         let manifest = NotebookManifest(title: "Gestures", defaults: paper, pages: [paper.newPage()])
         let package = NotebookPackage(root: root, id: manifest.id)
         try await package.create(manifest)

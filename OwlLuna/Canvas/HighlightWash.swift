@@ -44,11 +44,14 @@ enum UnseenInk {
     }
 }
 
-/// Keeps the way each touch on a canvas has gone since it landed, without ever recognising. PencilKit's own recogniser
-/// begins a little way into a rub, so what an eraser passed before that is found here.
+/// Keeps the way each touch on a canvas has gone since it landed, without ever recognising, and tells of each touch
+/// as it goes. PencilKit's own recogniser begins seconds into a finger's rub, so an eraser is followed from here.
 final class TouchTrail: UIGestureRecognizer {
     private var ways: [ObjectIdentifier: (points: [CGPoint], taken: Int)] = [:]
     private var down: Set<ObjectIdentifier> = []
+    /// Told of a touch when it lands, each time it has moved, and when it lifts or is cancelled.
+    var onTouch: ((UITouch) -> Void)?
+    var touchesDown: Int { down.count }
 
     init() {
         super.init(target: nil, action: nil)
@@ -71,12 +74,14 @@ final class TouchTrail: UIGestureRecognizer {
         for touch in touches {
             down.insert(ObjectIdentifier(touch))
             ways[ObjectIdentifier(touch)] = ([touch.location(in: view)], 0)
+            onTouch?(touch)
         }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
         for touch in touches {
             for part in event.coalescedTouches(for: touch) ?? [touch] { ways[ObjectIdentifier(touch)]?.points.append(part.location(in: view)) }
+            onTouch?(touch)
         }
     }
 
@@ -84,12 +89,16 @@ final class TouchTrail: UIGestureRecognizer {
         for touch in touches {
             ways[ObjectIdentifier(touch)]?.points.append(touch.location(in: view))
             down.remove(ObjectIdentifier(touch))
+            onTouch?(touch)
         }
         if down.isEmpty { state = .failed }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-        for touch in touches { down.remove(ObjectIdentifier(touch)) }
+        for touch in touches {
+            down.remove(ObjectIdentifier(touch))
+            onTouch?(touch)
+        }
         if down.isEmpty { state = .failed }
     }
 
@@ -183,6 +192,11 @@ final class HighlightWashView: UIView {
         }
     }
 
+    /// How PencilKit shows ink on the paper: on Charcoal, dark as it is, as on light paper.
+    var appearance = UIUserInterfaceStyle.light {
+        didSet { if appearance != oldValue { made = [:] } }
+    }
+
     /// The marks as they are shown, in the order written.
     var marks: [EvenHighlights.Mark] { laid.map(\.mark) }
 
@@ -214,17 +228,17 @@ final class HighlightWashView: UIView {
         var fresh: [Key: PKStroke] = [:]
         for (stroke, key) in zip(wanted, keys) where made[key] == nil { fresh[key] = stroke }
         guard fresh.count > Self.atOnce else {
-            for (key, stroke) in fresh { made[key] = .some(EvenHighlights.marks(of: [stroke], onDark: onDark).first) }
+            for (key, stroke) in fresh { made[key] = .some(EvenHighlights.marks(of: [stroke], onDark: onDark, appearance: appearance).first) }
             lay(keys, last: true)
             done?()
             return
         }
         lay(keys, last: false)
         awaited = (strokes, done)
-        let asking = asked, dark = onDark, order = Array(fresh.keys), ink = PKDrawing(strokes: order.compactMap { fresh[$0] })
+        let asking = asked, dark = onDark, style = appearance, order = Array(fresh.keys), ink = PKDrawing(strokes: order.compactMap { fresh[$0] })
         Task.detached(priority: .userInitiated) { [weak self] in
-            let made = Made(marks: ink.strokes.map { EvenHighlights.marks(of: [$0], onDark: dark).first })
-            await self?.take(made, for: order, asking: asking, dark: dark)
+            let made = Made(marks: ink.strokes.map { EvenHighlights.marks(of: [$0], onDark: dark, appearance: style).first })
+            await self?.take(made, for: order, asking: asking, dark: dark, style: style)
         }
     }
 
@@ -232,7 +246,7 @@ final class HighlightWashView: UIView {
     func add(_ stroke: PKStroke) {
         guard stroke.ink.inkType == .marker, awaited == nil else { return }
         let key = Key(stroke)
-        if made[key] == nil { made[key] = .some(EvenHighlights.marks(of: [stroke], onDark: onDark).first) }
+        if made[key] == nil { made[key] = .some(EvenHighlights.marks(of: [stroke], onDark: onDark, appearance: appearance).first) }
         shown.append(key)
         lay(shown, last: true)
     }
@@ -240,8 +254,8 @@ final class HighlightWashView: UIView {
     /// Whether marks are still being worked out, so that one stroke can't simply be added to what is shown.
     var isWorking: Bool { awaited != nil }
 
-    private func take(_ worked: Made, for order: [Key], asking: Int, dark: Bool) {
-        if dark == onDark, worked.marks.count == order.count {
+    private func take(_ worked: Made, for order: [Key], asking: Int, dark: Bool, style: UIUserInterfaceStyle) {
+        if dark == onDark, style == appearance, worked.marks.count == order.count {
             for (key, mark) in zip(order, worked.marks) { made[key] = .some(mark) }
         }
         guard asking == asked, let awaited else { return }
@@ -343,20 +357,20 @@ final class HighlightWashView: UIView {
         if spare.count < 64 { spare.append(shape) }
     }
 
+    /// What an eraser `reach` across sweeps going from one point to the next.
+    static func swept(from: CGPoint, to: CGPoint, reach: CGFloat) -> CGPath {
+        if from == to { return CGPath(ellipseIn: CGRect(x: to.x - reach / 2, y: to.y - reach / 2, width: reach, height: reach), transform: nil) }
+        let line = CGMutablePath()
+        line.move(to: from)
+        line.addLine(to: to)
+        return line.copy(strokingWithWidth: reach, lineCap: .round, lineJoin: .round, miterLimit: 1)
+    }
+
     /// The eraser going from one point of the page to the next. PencilKit says what an eraser took only when it
     /// lifts, so until then it is mirrored here: with a `width` what it sweeps is cut out of the marks, and without
     /// one the marks it touches go whole.
     func rub(from: CGPoint, to: CGPoint, width: CGFloat?) {
-        let reach = max(width ?? 2 / max(scale, 0.01), 0.1)
-        let swept: CGPath
-        if from == to {
-            swept = CGPath(ellipseIn: CGRect(x: to.x - reach / 2, y: to.y - reach / 2, width: reach, height: reach), transform: nil)
-        } else {
-            let line = CGMutablePath()
-            line.move(to: from)
-            line.addLine(to: to)
-            swept = line.copy(strokingWithWidth: reach, lineCap: .round, lineJoin: .round, miterLimit: 1)
-        }
+        let swept = Self.swept(from: from, to: to, reach: max(width ?? 2 / max(scale, 0.01), 0.1))
         let box = swept.boundingBoxOfPath
         CATransaction.withoutActions {
             for index in laid.indices where laid[index].box.intersects(box) {
