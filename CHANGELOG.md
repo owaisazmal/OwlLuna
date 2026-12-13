@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.0-build.11] - 2026-12-12
+
 ### Added
 
 - Settings › Apple Pencil has Scribble Sensitivity under Scribble to Erase, shown while that switch is on: Stricter, Standard or Easier. Easier erases with a shorter, looser scribble that turns back four times and covers a third of a stroke; Stricter wants seven turns over two thirds of it. Standard is as before. (Issue 71)
@@ -355,7 +357,8 @@ The first build for TestFlight testers. No accounts, no ads and no tracking.
 
 - The app is now called OwlLuna. Notebooks and backups from before the rename still open.
 
-[Unreleased]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.10...HEAD
+[Unreleased]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.11...HEAD
+[1.0.0-build.11]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.10...v1.0.0-build.11
 [1.0.0-build.10]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.9...v1.0.0-build.10
 [1.0.0-build.9]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.8...v1.0.0-build.9
 [1.0.0-build.8]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.7...v1.0.0-build.8
