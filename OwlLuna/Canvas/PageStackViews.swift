@@ -16,6 +16,8 @@ final class PageCanvasView: PKCanvasView {
     var awaitsRedraw = false
     /// The canvas was given a drawing while it drew the stroke that landed live, so its tiles may picture strokes it no longer has.
     var mayShowGoneInk = false
+    /// The canvas held ink when its page was taken from it, so on an empty page of another size its tiles may go on picturing that ink.
+    var mayShowOldInk = false
     private let holdGuard = LoneFingerHoldGuard()
     /// How many of PencilKit's handwriting holds wait for the guard, for tests.
     private(set) var guardedHolds = 0
@@ -850,6 +852,18 @@ final class PageCanvasView: PKCanvasView {
         owner.isLaying = true
         drawing = PKDrawing()
         drawing = PKDrawing(strokes: strokes)
+        owner.isLaying = false
+    }
+
+    /// PencilKit draws nothing for a second empty drawing, so a canvas emptied and resized in one pass is given a stroke that shows nothing and has it taken away.
+    func wipeOldInk() {
+        guard mayShowOldInk else { return }
+        mayShowOldInk = false
+        guard drawing.strokes.isEmpty else { return }
+        let point = PKStrokePoint(location: CGPoint(x: 1, y: 1), timeOffset: 0, size: CGSize(width: 1, height: 1), opacity: 0, force: 1, azimuth: 0, altitude: .pi / 2)
+        owner.isLaying = true
+        drawing = PKDrawing(strokes: [PKStroke(ink: PKInk(.pen, color: .clear), path: PKStrokePath(controlPoints: [point], creationDate: Date()))])
+        drawing = PKDrawing()
         owner.isLaying = false
     }
 

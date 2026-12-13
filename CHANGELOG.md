@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - With the eraser in hand, white ink on Charcoal vanished and every other colour went almost black, until a pen was picked again. On Kraft and the other coloured papers, and over a PDF or a photo, light ink darkened the same way. Ink now keeps its colour with the eraser in hand, on a page with highlights too.
 - With Even Colour on, a highlight could stay on the page after a finger's eraser had already rubbed out the writing on it. It now goes as the eraser passes.
 - A highlighter's line on Charcoal shows on the page as it does in the page's thumbnail and in an export. It was all but lost in the dark paper.
+- A scanned page could come up with the writing of the page before it drawn over the scan. With One Page at a Time, any page with no ink of its own did the same when turned to from a written page of another size, and so could a page jumped to in the stack. A page now shows only its own ink.
 
 ## [1.0.0-build.10] - 2026-12-09
 

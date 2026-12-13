@@ -1103,6 +1103,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
                 if canvas.pageID == id, !canvas.isLoaded { show(document.loadedInk(id) ?? ink, in: canvas) }
             }
         }
+        applyingDrawing { for canvas in canvas.both { canvas.wipeOldInk() } }
     }
 
     private func show(_ ink: PKDrawing, in canvas: PageCanvasView) {
@@ -1139,6 +1140,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         canvas.overrideUserInterfaceStyle = .light
         slots[id]?.canvas = nil
         canvas.pageActions = nil
+        for canvas in canvas.both where !canvas.drawing.strokes.isEmpty { canvas.mayShowOldInk = true }
         applyingDrawing { canvas.ink = PKDrawing() }
         canvas.paperIsDark = false
         if pool.count < 3 { pool.append(canvas) }
