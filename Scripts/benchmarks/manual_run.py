@@ -113,6 +113,7 @@ def main():
                    help="mark a measured area as partial and say what is missing")
     p.add_argument("--id")
     p.add_argument("--force", action="store_true")
+    p.add_argument("--out", help="write the run folder here instead of docs/benchmarks/runs, to try a run")
     args = p.parse_args()
 
     partial = {}
@@ -145,10 +146,10 @@ def main():
                 "commit": args.commit or common.git_info()[0], "configuration": args.configuration},
         "device": device, "suiteRuns": 1, "notes": args.note, "areas": entries,
     }
-    path = common.write_run(data, args.force)
+    path = common.write_run(data, args.force, args.out)
     render.render_file(path, areas)
     print(common.summary(data))
-    print(f"Wrote {path.relative_to(common.ROOT)} and report.md")
+    print(f"Wrote {path.resolve().relative_to(common.ROOT) if path.resolve().is_relative_to(common.ROOT) else path} and report.md")
 
 
 if __name__ == "__main__":

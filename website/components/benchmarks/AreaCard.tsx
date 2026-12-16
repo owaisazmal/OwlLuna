@@ -1,5 +1,5 @@
 import { Away } from '@/components/ui/Button'
-import { type Area, type Shown, appLine, cardFigures, figure, procedureUrl, reportUrl, setupLine, slug, spread } from '@/lib/benchmarks'
+import { type Area, type Shown, appLine, cardFigures, failed, figure, procedureUrl, reportUrl, setupLine, slug, spread } from '@/lib/benchmarks'
 import { formatDate } from '@/lib/site'
 import styles from './AreaCard.module.css'
 
@@ -35,6 +35,7 @@ export function AreaCard({ area, shown }: { area: Area; shown: Shown | null }) {
                   <li key={result.id}>
                     <span>{label}</span>
                     <strong className="tabular">{figure(result)}</strong>
+                    {result.kind === 'check' && result.failures?.length ? <span className={styles.failed}>{failed(result)}</span> : null}
                   </li>
                 ))}
               </ul>
@@ -50,7 +51,7 @@ export function AreaCard({ area, shown }: { area: Area; shown: Shown | null }) {
         {shown && lead ? (
           <>
             <p>
-              {appLine(shown.run)}, {formatDate(shown.run.date)}.
+              {appLine(shown.run, figures.map((f) => f.result))}, {formatDate(shown.run.date)}.
               {setupLine(area, lead, shown.run.kind) ? ` ${setupLine(area, lead, shown.run.kind)}` : ''}
             </p>
             <a href={reportUrl(shown.run.id, slug(area.title))} target="_blank" rel="noopener noreferrer" className={styles.link}>

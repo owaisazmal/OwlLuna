@@ -18,10 +18,15 @@ struct BenchEditor {
         let session = EditorSession(document: document)
         let controller = PageStackController(session: session)
         session.canvas = controller
+        // Light whatever the device wears, so ink is dark on the white the pixel checks compare against.
+        let appearance = UserDefaults.standard.object(forKey: SettingsKey.appearance)
+        UserDefaults.standard.set(AppAppearance.light.rawValue, forKey: SettingsKey.appearance)
+        testCase.addTeardownBlock { UserDefaults.standard.set(appearance, forKey: SettingsKey.appearance) }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: windowSize)
         window.makeKeyAndVisible()
+        window.overrideUserInterfaceStyle = .light
         testCase.addTeardownBlock { @MainActor in window.isHidden = true }
         var shown = false
         controller.onFirstInk = { _ in shown = true }

@@ -43,10 +43,10 @@ python3 Scripts/benchmarks/run.py <destination> --only whiteboard
 Or with xcodebuild:
 
 ```bash
-TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination '<destination>' -parallel-testing-enabled NO -only-testing:OwlLunaTests/WhiteboardBench
+TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination 'id=<UDID>' -parallel-testing-enabled NO -only-testing:OwlLunaTests/WhiteboardBench
 ```
 
-`<destination>` is any iPad that Xcode lists. It takes about 2 min 45 s.
+`<destination>` is any iPad that Xcode lists, by name or UDID; xcodebuild wants it written as `id=<UDID>`. It takes about 2 min 45 s.
 
 ## Found while building it
 

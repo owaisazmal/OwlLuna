@@ -22,7 +22,7 @@
       "question": "How quickly does ink appear under the Pencil?",
       "procedure": "procedures/pencil-latency.md",
       "method": "manual",
-      "pendingReason": "Pending. This will be measured in a later run."
+      "pendingReason": "Needs a person writing with the Apple Pencil and a 240 fps camera filming the tip and the ink, so it is measured by hand; see the procedure."
     },
     {
       "id": "start-writing",
@@ -66,7 +66,7 @@
       "question": "How much battery does an hour of note-taking use?",
       "procedure": "procedures/battery.md",
       "method": "manual",
-      "pendingReason": "Pending. This will be measured in a later run."
+      "pendingReason": "Needs an hour of real note-taking off the charger, starting from a full battery, so it is measured by hand; see the procedure."
     },
     {
       "id": "handwriting-search",
@@ -246,7 +246,7 @@
       "question": "How long until notes written on one iPad show on another?",
       "procedure": "procedures/icloud-sync.md",
       "method": "manual",
-      "pendingReason": "Pending. This will be measured in a later run."
+      "pendingReason": "Needs two iPads signed in to a test Apple Account and someone filming both screens, so it is measured by hand; see the procedure."
     },
     {
       "id": "backup-restore",

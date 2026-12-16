@@ -79,10 +79,10 @@ python3 Scripts/benchmarks/run.py <destination> --only start-writing
 Or with xcodebuild:
 
 ```bash
-TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination '<destination>' -parallel-testing-enabled NO -only-testing:OwlLunaUITests/StartWritingBench
+TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination 'id=<UDID>' -parallel-testing-enabled NO -only-testing:OwlLunaUITests/StartWritingBench
 ```
 
-`<destination>` is any iPad that Xcode lists. The tests take about 5 min, 2 min 20 s per notebook, and the launches about 4 min more after building the optimised app once. `--skip-launches` leaves the launches out; the xcodebuild command runs only the tests.
+`<destination>` is any iPad that Xcode lists, by name or UDID; xcodebuild wants it written as `id=<UDID>`. The tests take about 5 min, 2 min 20 s per notebook, and the launches about 4 min more after building the optimised app once. `--skip-launches` leaves the launches out; the xcodebuild command runs only the tests.
 
 ## Limits
 

@@ -86,18 +86,30 @@
 
 .rest li {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: var(--x3);
+  gap: 0 var(--x3);
   padding-block: 3px;
   line-height: 1.35;
   border-top: 1px dotted rgb(27 34 48 / 0.3);
+}
+
+.rest li > span:first-child {
+  flex: 1 1 0;
 }
 
 .rest strong {
   flex: none;
   font-weight: 800;
   white-space: nowrap;
+}
+
+.failed {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--label-ink-secondary);
 }
 
 .more,

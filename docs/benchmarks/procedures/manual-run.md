@@ -45,7 +45,24 @@ From the repository, on a Mac with Python 3:
 python3 Scripts/benchmarks/manual_run.py --help
 ```
 
-It lists the flags for the device, iPadOS, Pencil, refresh rate, app version, build and method. Pass them with your CSV. The script writes a new folder under `docs/benchmarks/runs/` with `results.json` and its `report.md`. Read the report before you send it: the figures should match your notes.
+It lists the flags for the device, iPadOS, Pencil, refresh rate, app version, build and method. Pass them with your CSV, for example:
+
+```bash
+python3 Scripts/benchmarks/manual_run.py pencil.csv --device "iPad Pro 11-inch (M5)" --os "iPadOS 27.2" \
+    --pencil "Apple Pencil Pro" --refresh-rate 120 --app-version 1.0 --build 11 \
+    --method "iPhone camera at 240 fps, frames stepped in QuickTime Player"
+```
+
+The configuration is Release unless you pass `--configuration Debug`. The commit is your checkout's unless you pass `--commit` with the build's own.
+
+Add `--out <folder>` to try it without writing under `docs/`; the run's folder goes inside it.
+
+The script writes a new folder under `docs/benchmarks/runs/` with `results.json` and its `report.md`. Read the report before you send it: the figures should match your notes. Then list the run in `runs/README.md` and check it:
+
+```bash
+python3 Scripts/benchmarks/render.py --all
+python3 Scripts/benchmarks/check.py
+```
 
 A published run is never edited. If you find a mistake later, make a new run.
 
@@ -53,5 +70,5 @@ A published run is never edited. If you find a mistake later, make a new run.
 
 Either way, say which areas you ran and anything that went wrong.
 
-- Pull request: fork [OwlLuna](https://github.com/owaisazmal/OwlLuna), add the new run folder and your CSV beside it, and open a pull request. Change nothing else.
+- Pull request: fork [OwlLuna](https://github.com/owaisazmal/OwlLuna), add the new run folder with your CSV in it, and the new `runs/README.md`, and open a pull request. Change nothing else.
 - Discussion: if you'd rather not make a pull request, post in [OwlLuna Discussions](https://github.com/owaisazmal/OwlLuna/discussions) with the CSV attached and the details from "What to write down". It will be turned into a run for you.

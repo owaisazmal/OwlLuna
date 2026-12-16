@@ -41,7 +41,7 @@ An attempt passes when the notebook opens, every page holds either its last save
 
 ## Commands
 
-`<destination>` is any iPad that Xcode lists, by name or UDID.
+`<destination>` is any iPad that Xcode lists, by name or UDID. xcodebuild wants it written as `id=<UDID>`.
 
 ```bash
 python3 Scripts/benchmarks/run.py <destination> --only persistence
@@ -50,7 +50,7 @@ python3 Scripts/benchmarks/run.py <destination> --only persistence
 Or with xcodebuild:
 
 ```bash
-TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination '<destination>' -parallel-testing-enabled NO -only-testing:OwlLunaTests/PersistenceBench -only-testing:OwlLunaUITests/SaveReopenBench -only-testing:OwlLunaUITests/SaveInterruptionBench -only-testing:OwlLunaUITests/SaveInterruptionLateBench
+TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination 'id=<UDID>' -parallel-testing-enabled NO -only-testing:OwlLunaTests/PersistenceBench -only-testing:OwlLunaUITests/SaveReopenBench -only-testing:OwlLunaUITests/SaveInterruptionBench -only-testing:OwlLunaUITests/SaveInterruptionLateBench
 ```
 
 Nothing needs doing by hand. Screenshots are in the result bundle; `TEST_RUNNER_OWLLUNA_BENCH_SHOTS=<folder>` also writes them to a folder the test runner can reach.

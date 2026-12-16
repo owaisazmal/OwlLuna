@@ -36,10 +36,10 @@ python3 Scripts/benchmarks/run.py <destination> --only memory-canvas
 Or with xcodebuild:
 
 ```bash
-TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination '<destination>' -parallel-testing-enabled NO -only-testing:OwlLunaTests/MemoryCanvasBench
+TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination 'id=<UDID>' -parallel-testing-enabled NO -only-testing:OwlLunaTests/MemoryCanvasBench
 ```
 
-`<destination>` is any iPad that Xcode lists. It takes about 2 min 30 s.
+`<destination>` is any iPad that Xcode lists, by name or UDID; xcodebuild wants it written as `id=<UDID>`. It takes about 2 min 30 s.
 
 ## By hand
 

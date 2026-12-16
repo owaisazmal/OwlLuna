@@ -22,14 +22,14 @@ To see the pages and what was read, set `TEST_RUNNER_OWLLUNA_BENCH_PAGES` to a f
 
 ## Run it
 
-`<destination>` is any iPad that Xcode lists, by name or UDID. The script runs the tests and collects the results; the raw form follows it. Both styles take 5 to 9 minutes on a busy machine, mostly Vision.
+`<destination>` is any iPad that Xcode lists, by name or UDID; xcodebuild wants it written as `id=<UDID>`. The script runs the tests and collects the results; the raw form follows it. Both styles take 5 to 9 minutes on a busy machine, mostly Vision.
 
 ```bash
 python3 Scripts/benchmarks/run.py <destination> --only handwriting-search
 ```
 
 ```bash
-TEST_RUNNER_OWLLUNA_BENCH=1 xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination '<destination>' -parallel-testing-enabled NO -only-testing:OwlLunaTests/HandwritingSearchBench
+TEST_RUNNER_OWLLUNA_BENCH=1 xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination 'id=<UDID>' -parallel-testing-enabled NO -only-testing:OwlLunaTests/HandwritingSearchBench
 ```
 
 ## By hand: real handwriting
@@ -40,7 +40,7 @@ TEST_RUNNER_OWLLUNA_BENCH=1 xcodebuild test -project OwlLuna.xcodeproj -scheme O
 4. Settings › Backup › Back Up Library…, and save the file to a Mac. Extract it with `aa extract -i <file>.owllunabackup -d ~/hw-real`, then:
 
 ```bash
-TEST_RUNNER_OWLLUNA_BENCH=1 TEST_RUNNER_OWLLUNA_BENCH_REAL_LIBRARY=$HOME/hw-real xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination '<destination>' -parallel-testing-enabled NO -only-testing:OwlLunaTests/HandwritingSearchBench/testRealHandwritingLibrary
+TEST_RUNNER_OWLLUNA_BENCH=1 TEST_RUNNER_OWLLUNA_BENCH_REAL_LIBRARY=$HOME/hw-real xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination 'id=<UDID>' -parallel-testing-enabled NO -only-testing:OwlLunaTests/HandwritingSearchBench/testRealHandwritingLibrary
 ```
 
 It scores the text OwlLuna read when the notebook was closed, reading again only a page that has none, and runs every search in the table. Its results have `-real-` in the id and `handwriting=real`; hand the log in with your CSV. Put the stopwatch times in the CSV from [manual-run.md](manual-run.md) as `timing` rows in ms with the id `searchable-time-hand-<style>-<language>`, such as `searchable-time-hand-cursive-de`, and `handwriting=real` in `conditions`. Don't share handwriting you wouldn't want in a public repository.

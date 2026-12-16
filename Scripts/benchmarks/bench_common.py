@@ -145,8 +145,8 @@ def dumps(data):
     return re.sub(r"\[\s+([-\d.,eE\s]+?)\s+\]", lambda m: "[" + ", ".join(x.strip() for x in m.group(1).split(",")) + "]", text) + "\n"
 
 
-def write_run(data, force):
-    folder = RUNS_DIR / data["id"]
+def write_run(data, force, out=None):
+    folder = (Path(out) if out else RUNS_DIR) / data["id"]
     target = folder / "results.json"
     if target.exists() and not force:
         raise SystemExit(f"{target.relative_to(ROOT)} already exists; use --force to overwrite")

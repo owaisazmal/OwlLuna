@@ -24,19 +24,28 @@ Each procedure gives the fixtures, the steps, what every result id means and the
 
 ## Run the automated benchmarks
 
+You need a Mac with Xcode 27.2 and Python 3, and a clone of this repository. If Xcode asks for signing, set it up as in the main README's [Build from source](../../README.md#build-from-source).
+
 ```bash
 python3 Scripts/benchmarks/run.py "<destination>"
 ```
 
-`<destination>` is any iPad that Xcode lists, by name or UDID. The script builds the tests, runs every `*Bench` class in `OwlLunaTests/Bench` and `OwlLunaUITests/Bench` one at a time, and writes `runs/<date>-automated/results.json` and `report.md`. The whole set takes about an hour. `--only <area>` runs one area, `--repeat <n>` runs the set n times.
+`<destination>` is any iPad that Xcode lists, by name or UDID; `xcrun xctrace list devices` prints both. To compare with a published run, use the iPad model and iPadOS version in that run's `results.json`, under `device`; the reports don't show them.
 
-The bench tests are skipped unless `TEST_RUNNER_OWLLUNA_BENCH=1` is set, so the normal test runs don't include them. They run in a Debug build, since the tests can't be built in Release, so compare a run with another Debug run. The start-writing launch times are also taken with no test attached, in the Debug build and in an optimised one. Other work on the Mac slows them down; the run records the load average at its start and end.
+The script builds the tests, runs every `*Bench` class in `OwlLunaTests/Bench` and `OwlLunaUITests/Bench` one at a time, and writes `docs/benchmarks/runs/<date>-automated/results.json` (`-2`, `-3` and so on for later runs that day). The full logs go to `build/benchmarks/<run id>/`. Without `--only` the whole set takes about an hour. `--only <area>` runs one area (the area ids are in `areas.json`), `--repeat <n>` runs the set n times.
 
-Then check it:
+The bench tests are skipped unless `TEST_RUNNER_OWLLUNA_BENCH=1` is set, so the normal test runs don't include them; `run.py` sets it. They run in a Debug build, since the tests can't be built in Release, so compare a run with another Debug run. The start-writing launch times are also taken with no test attached, in the Debug build and in an optimised one. Other work on the Mac slows them down; the run records the load average at its start and end.
+
+`run.py` writes only `results.json`. Make its `report.md`, list it in `runs/README.md`, and check every run:
 
 ```bash
+python3 Scripts/benchmarks/render.py --all
 python3 Scripts/benchmarks/check.py
 ```
+
+To publish a run, open a pull request with its folder and the new `runs/README.md`.
+
+`--out <folder>` writes `results.json` and the logs to another folder, to try a change without adding a run. `--logs <log> …` reads finished `xcodebuild` logs instead of running the tests, so a run made with a procedure's xcodebuild command can be turned into `results.json` too.
 
 ## Add a manual run
 

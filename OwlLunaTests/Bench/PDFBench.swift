@@ -62,7 +62,10 @@ final class PDFBench: XCTestCase {
                         ctx.translateBy(x: size.width, y: 0)
                         ctx.scaleBy(x: -1, y: 1)
                     }
-                    PKDrawing(strokes: PDFBenchFixture.annotationStrokes(for: size)).image(from: CGRect(origin: .zero, size: size), scale: 1).draw(at: .zero)
+                    // Light, so the device's appearance can't recolour the planted ink.
+                    UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+                        PKDrawing(strokes: PDFBenchFixture.annotationStrokes(for: size)).image(from: CGRect(origin: .zero, size: size), scale: 1).draw(at: .zero)
+                    }
                 }
                 ctx.restoreGState()
             }

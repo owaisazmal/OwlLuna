@@ -39,13 +39,13 @@ Every check is `successes out of attempts`; a failure is described in a sentence
 
 ## Commands
 
-`<destination>` is any iPad that Xcode lists: a name or a UDID.
+`<destination>` is any iPad that Xcode lists: a name or a UDID. xcodebuild wants it written as `id=<UDID>`.
 
     python3 Scripts/benchmarks/run.py <destination> --only pdf
 
 The same through xcodebuild:
 
-    TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination '<destination>' -parallel-testing-enabled NO -only-testing:OwlLunaTests/PDFBench
+    TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination 'id=<UDID>' -parallel-testing-enabled NO -only-testing:OwlLunaTests/PDFBench
 
 Each `BENCH` line is printed in the log. Set `TEST_RUNNER_OWLLUNA_BENCH_KEEP=<folder>` to keep each run's exported PDF there.
 

@@ -245,7 +245,15 @@ final class WhiteboardBench: XCTestCase {
                 if !near { missing += 1 }
             }
         }
-        guard wanted > 0, Double(missing) > 0.1 * Double(wanted) else { return }
+        if wanted == 0 {
+            let zoom = canvas.zoomScale, b = canvas.bounds
+            let view = CGRect(x: b.minX / zoom, y: b.minY / zoom, width: b.width / zoom, height: b.height / zoom)
+            if canvas.drawing.strokes.contains(where: { $0.renderBounds.intersects(view) }) {
+                blankStops.append("\(place): strokes are in view but PencilKit's own picture of them is blank, so nothing could be compared.")
+            }
+            return
+        }
+        guard Double(missing) > 0.1 * Double(wanted) else { return }
         blankStops.append("\(place): \(missing * 100 / wanted)% of the ink in view is not drawn\(canvas.hasBlankInkTile ? ", and PencilKit has a blank tile over strokes" : "").")
     }
 
@@ -253,7 +261,8 @@ final class WhiteboardBench: XCTestCase {
     private func inkInView(_ canvas: PageCanvasView) throws -> ([UInt8], [UInt8], Int) {
         let bounds = canvas.bounds, zoom = canvas.zoomScale
         let rect = CGRect(x: bounds.minX / zoom, y: bounds.minY / zoom, width: bounds.width / zoom, height: bounds.height / zoom)
-        let expected = canvas.drawing.image(from: rect, scale: zoom)
+        var expected = UIImage()
+        canvas.traitCollection.performAsCurrent { expected = canvas.drawing.image(from: rect, scale: zoom) }
         return (try gray(bounds.size) { context in
             context.translateBy(x: -bounds.minX, y: -bounds.minY)
             canvas.layer.render(in: context)

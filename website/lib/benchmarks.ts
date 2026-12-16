@@ -138,7 +138,7 @@ export function range(r: BenchResult): string {
 export function spread(r: BenchResult): string {
   if (r.kind === 'check') {
     if (!r.failures?.length) return r.successes === r.attempts ? 'No failures.' : ''
-    return r.failures.join(' ')
+    return failed(r)
   }
   const parts: string[] = []
   if (r.n) parts.push(r.n === 1 ? 'One measure' : `Median of ${r.n.toLocaleString('en-GB')}`)
@@ -146,6 +146,16 @@ export function spread(r: BenchResult): string {
   if (span) parts.push(span)
   if (r.p95 !== null && r.p95 !== undefined) parts.push(`95th percentile ${withUnit(r.p95, r.unit, isWhole(r))}`)
   return parts.length ? `${parts.join(', ')}.` : ''
+}
+
+/** A check's failures, each named once with how often it happened, the first few in full. */
+export function failed(r: BenchResult, few = 3): string {
+  const counts = new Map<string, number>()
+  for (const f of r.failures ?? []) counts.set(f, (counts.get(f) ?? 0) + 1)
+  if (!counts.size) return ''
+  const named = [...counts].slice(0, few).map(([f, n]) => (n === 1 ? f : `${f} (${n === 2 ? 'twice' : `${n} times`})`))
+  const left = counts.size - named.length
+  return `Failed: ${named.join('; ')}${left ? `; and ${left} more in the full report` : ''}.`
 }
 
 const hidden = new Set(['device', 'os', 'host', 'configuration', 'load average'])
@@ -165,10 +175,14 @@ export function setupLine(area: Area, lead: BenchResult, kind: Run['kind']): str
   return text ? `${text}.` : ''
 }
 
-export function appLine(run: Run): string {
+/** The app and, for an automated run, the builds the given figures came from. */
+export function appLine(run: Run, shown: BenchResult[] = []): string {
   const { version, build, configuration } = run.app
   const app = version && build ? `OwlLuna ${version} (${build})` : version ? `OwlLuna ${version}` : 'OwlLuna'
-  return run.kind === 'automated' && configuration ? `${app}, ${configuration} build` : app
+  if (run.kind !== 'automated') return app
+  const used = shown.length ? shown.map((r) => r.conditions?.build?.split(',')[0].trim() || configuration) : [configuration]
+  const names = [...new Set(used)].filter(Boolean).sort((a, b) => Number(b === configuration) - Number(a === configuration))
+  return names.length ? `${app}, ${names.join(' and ')} build${names.length > 1 ? 's' : ''}` : app
 }
 
 export const kindName: Record<Run['kind'], string> = {

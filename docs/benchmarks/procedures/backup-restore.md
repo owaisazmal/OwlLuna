@@ -64,7 +64,7 @@ Thumbnails are left out of a backup on purpose and made again when needed, so th
 
 ## Commands
 
-`<destination>` is any iPad that Xcode lists, by name or UDID.
+`<destination>` is any iPad that Xcode lists, by name or UDID. xcodebuild wants it written as `id=<UDID>`.
 
 ```bash
 python3 Scripts/benchmarks/run.py <destination> --only backup-restore
@@ -73,7 +73,7 @@ python3 Scripts/benchmarks/run.py <destination> --only backup-restore
 Or with xcodebuild, which runs both libraries in about 2 to 3 minutes and needs about 4 GB free for the semester library, its backup and the unpacked copy:
 
 ```bash
-TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination '<destination>' -parallel-testing-enabled NO -only-testing:OwlLunaTests/BackupRestoreBench
+TEST_RUNNER_OWLLUNA_BENCH=1 NSUnbufferedIO=YES xcodebuild test -project OwlLuna.xcodeproj -scheme OwlLuna -destination 'id=<UDID>' -parallel-testing-enabled NO -only-testing:OwlLunaTests/BackupRestoreBench
 ```
 
 To run only the semester library, add `/testBackupAndRestoreOfASemesterLibrary` to the `-only-testing` value.

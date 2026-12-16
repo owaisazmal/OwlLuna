@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench_common as common
+import render
 
 
 class Bad(Exception):
@@ -100,9 +101,21 @@ def check_words(path, data):
         need(not m, f"report.md says '{m.group(0) if m else ''}'")
 
 
+def check_report(path, data, areas):
+    report = path.parent / "report.md"
+    need(report.exists(), "report.md is missing; run render.py --all")
+    need(report.read_text() == render.render(data, areas), "report.md is out of date; run render.py --all")
+
+
+def procedure_ids(area):
+    text = (common.BENCH_DIR / area["procedure"]).read_text()
+    return set(re.findall(r"^\| `([a-z0-9-]+)` \|", text, re.M))
+
+
 def check_run(path, areas):
     data = json.loads(path.read_text())
     check_words(path, data)
+    check_report(path, data, areas)
     need(data.get("schema") == 1, "schema must be 1")
     need(data.get("id") == path.parent.name, f"id '{data.get('id')}' does not match the folder '{path.parent.name}'")
     try:
@@ -152,8 +165,10 @@ def check_run(path, areas):
                 need(is_str(e.get("reason")), f"{aid}: a partial area needs a reason")
         ids = [r.get("id") for r in results]
         need(len(ids) == len(set(ids)), f"{aid}: a result id is used twice")
+        known = procedure_ids(next(a for a in areas["areas"] if a["id"] == aid)) if kind == "manual" else None
         for r in results:
             check_result(r, aid, kind, f"{aid}/{r.get('id')}")
+            need(not known or r["id"] in known, f"{aid}/{r['id']}: the procedure does not define this id")
 
 
 def main():
