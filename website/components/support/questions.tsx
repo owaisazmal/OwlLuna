@@ -59,10 +59,10 @@ export const groups: Group[] = [
         question: 'How do I get it?',
         answer: (
           <p>
-            It is a free beta for iPad (iPadOS 18 or later), through Apple’s TestFlight app. Install TestFlight from the
-            App Store, then open <a href={site.testFlightUrl}>the OwlLuna beta on TestFlight</a> on your iPad. No Mac is
-            needed. The App Store version follows. You can also build the app yourself from{' '}
-            <a href={site.repo}>its source on GitHub</a>, with a Mac and Xcode.
+            It is free on <a href={site.appStoreUrl}>the App Store</a>, for iPad (iPadOS 18 or later) and iPhone (iOS
+            18 or later). To try new versions before they come out, join <a href={site.testFlightUrl}>the OwlLuna beta
+            on TestFlight</a>. You can also build the app yourself from <a href={site.repo}>its source on GitHub</a>,
+            with a Mac and Xcode.
           </p>
         ),
       },

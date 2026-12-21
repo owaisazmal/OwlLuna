@@ -4,7 +4,7 @@
 
 A free, open-source alternative to Goodnotes and Notability for iPad, with no subscriptions, no ads, no accounts and no tracking. Your notes stay on your device, with a copy in your own private iCloud storage if you turn sync on. OwlLuna runs on iPhone and Mac too.
 
-[**Join the beta on TestFlight**](https://testflight.apple.com/join/68jmH6R7) · [Website](https://owaisazmal.github.io/OwlLuna/) · [Benchmarks](https://owaisazmal.github.io/OwlLuna/benchmarks/) · [Discussions](https://github.com/owaisazmal/OwlLuna/discussions)
+[**Download on the App Store**](https://apps.apple.com/app/id6821751487) · [Website](https://owaisazmal.github.io/OwlLuna/) · [Benchmarks](https://owaisazmal.github.io/OwlLuna/benchmarks/) · [Discussions](https://github.com/owaisazmal/OwlLuna/discussions)
 
 <p>
   <picture>
@@ -20,14 +20,11 @@ A free, open-source alternative to Goodnotes and Notability for iPad, with no su
   <tr><th align="left">Made&nbsp;with</th><td>Apple frameworks only: SwiftUI, PencilKit, PDFKit, Vision and SwiftData. No third-party code.</td></tr>
 </table>
 
-## Try the beta
+## Get it
 
-OwlLuna is in a free TestFlight beta. No Mac is needed.
+OwlLuna is free on the [App Store](https://apps.apple.com/app/id6821751487), for iPad with iPadOS 18 or later and iPhone with iOS 18 or later.
 
-1. On an iPad with iPadOS 18 or later, install TestFlight from the App Store.
-2. Open <https://testflight.apple.com/join/68jmH6R7> on that iPad. TestFlight offers to install OwlLuna.
-
-The App Store version comes later. To build it yourself, see [Build from source](#build-from-source).
+To try new versions before they come out, join the [TestFlight beta](https://testflight.apple.com/join/68jmH6R7). To build it yourself, see [Build from source](#build-from-source).
 
 ## What it does
 

@@ -21,7 +21,7 @@ export const site = {
   /** The years in the footer's copyright line, as in LICENSE. */
   since: '2024–2026',
   /** The App Store page, once the app is published. Empty until then. */
-  appStoreUrl: '',
+  appStoreUrl: 'https://apps.apple.com/app/id6821751487',
   /** The public TestFlight beta, offered while `appStoreUrl` is empty. */
   testFlightUrl: 'https://testflight.apple.com/join/68jmH6R7',
   /** The code from Google Search Console's HTML-tag verification. Empty adds no tag. */

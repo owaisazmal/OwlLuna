@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-20
+
+The first release on the App Store, for iPad and iPhone. It is build 11, so what it holds is in [1.0.0-build.11] and the builds before it.
+
 ## [1.0.0-build.11] - 2026-12-12
 
 ### Added
@@ -357,7 +361,8 @@ The first build for TestFlight testers. No accounts, no ads and no tracking.
 
 - The app is now called OwlLuna. Notebooks and backups from before the rename still open.
 
-[Unreleased]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.11...HEAD
+[Unreleased]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/owaisazmal/OwlLuna/releases/tag/v1.0.0
 [1.0.0-build.11]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.10...v1.0.0-build.11
 [1.0.0-build.10]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.9...v1.0.0-build.10
 [1.0.0-build.9]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.8...v1.0.0-build.9
