@@ -69,11 +69,11 @@ enum NotebookStarter: String, CaseIterable, Identifiable {
         // Names are lowercased mid-sentence in English only; German keeps its nouns capitalised.
         let english = Bundle.main.preferredLocalizations.first?.hasPrefix("en") ?? true
         func name(_ text: String) -> String { english ? text.lowercased() : text }
-        let paper = name("\(template.displayName) \(paperColor.displayName)")
         let cover = spec.style == .print
             ? String(localized: "\(name(spec.inks.0.displayName)) and \(name(spec.inks.1.displayName)) print")
             : String(localized: "\(name(spec.cloth.displayName)) cloth")
-        return String(localized: "\(title) starter: \(paper) paper, \(cover)")
+        // The paper's kind and colour are separate, so each language orders and joins them itself.
+        return String(localized: "\(title) starter: \(name(template.displayName)) \(name(paperColor.displayName)) paper, \(cover)")
     }
 }
 

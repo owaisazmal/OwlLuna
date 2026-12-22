@@ -1889,42 +1889,42 @@
         }
       }
     },
-    "%@ starter: %@ paper, %@" : {
+    "%@ starter: %@ %@ paper, %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Startvorlage %1$@: Papier %2$@, %3$@"
+            "value" : "Startvorlage %1$@: Papier %2$@ in %3$@, %4$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ starter: %2$@ paper, %3$@"
+            "value" : "%1$@ starter: %2$@ %3$@ paper, %4$@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modelo %1$@: papel %2$@, %3$@"
+            "value" : "Modelo %1$@: papel %2$@ color %3$@, %4$@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Point de départ %1$@ : papier %2$@, %3$@"
+            "value" : "Point de départ %1$@ : papier %2$@ couleur %3$@, %4$@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@起步模板：%2$@纸张，%3$@"
+            "value" : "%1$@起步模板：%3$@%2$@纸张，%4$@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%1$@」起始範本：%2$@紙張，%3$@"
+            "value" : "「%1$@」起始範本：%3$@%2$@紙張，%4$@"
           }
         }
       }
@@ -42240,7 +42240,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorschau: %1$@ als Einband für %2$@, Papier %3$@ %4$@"
+            "value" : "Vorschau: %1$@ als Einband für %2$@, Papier %3$@ in %4$@"
           }
         },
         "en" : {
@@ -42264,13 +42264,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "预览：“%2$@”的%1$@封面，%3$@%4$@纸张"
+            "value" : "预览：“%2$@”的%1$@封面，%4$@%3$@纸张"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "預覽：「%2$@」的%1$@封面，%3$@ %4$@紙張"
+            "value" : "預覽：「%2$@」的%1$@封面，%4$@%3$@紙張"
           }
         }
       }

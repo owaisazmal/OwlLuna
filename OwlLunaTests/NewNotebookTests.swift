@@ -35,6 +35,20 @@ final class NewNotebookTests: XCTestCase {
         }
     }
 
+    func testAPapersKindAndColourAreJoinedInTheLanguageTheyAreSaidIn() throws {
+        for (code, starter, preview) in [
+            ("de", "Startvorlage Tagebuch: Papier Gepunktet in Elfenbein, Leinen in Moos", "Vorschau: Leinen als Einband für Physik, Papier Eng liniert in Weiß"),
+            ("zh-Hans", "日记起步模板：象牙白点阵纸张，苔绿色布面", "预览：“Physik”的布面封面，白色窄横线纸张"),
+            ("zh-Hant", "「日記」起始範本：象牙白點格紙張，苔蘚綠布面", "預覽：「Physik」的布面封面，白色窄橫線紙張"),
+        ] {
+            let bundle = try XCTUnwrap(Bundle.main.path(forResource: code, ofType: "lproj").flatMap(Bundle.init(path:)), code)
+            func text(_ value: String.LocalizationValue) -> String { String(localized: value, bundle: bundle, locale: Locale(identifier: code)) }
+            let cover = text("\(text("Moss")) cloth")
+            XCTAssertEqual(text("\(text("Journal")) starter: \(text("Dotted")) \(text("Ivory")) paper, \(cover)"), starter)
+            XCTAssertEqual(text("Preview: \(text("Cloth")) cover for \("Physik"), \(text("Narrow Ruled")) \(text("White")) paper"), preview)
+        }
+    }
+
     func testPlainFollowsTheSettingsDefaults() {
         let defaults = UserDefaults.standard
         let saved = [SettingsKey.defaultTemplate, SettingsKey.defaultPaperColor].map { ($0, defaults.object(forKey: $0)) }

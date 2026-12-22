@@ -12,6 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Settings › About has Rate on the App Store, which opens OwlLuna's page there with the review form.
 - After a notebook has been closed on three different days, going back to the library asks once for a rating on the App Store. It asks at most once a version and not again within four months, and iOS shows it at most three times a year.
 
+### Fixed
+
+- On the New Notebook screen VoiceOver joins a paper's kind and colour the way each language does. The starters ran the two names together in German, French and Spanish, "Papier Gepunktet Elfenbein" for one, as did the cover's preview in German; they now say "in", "couleur" and "color" before the colour.
+
 ## [1.0.0] - 2026-12-20
 
 The first release on the App Store, for iPad and iPhone. It is build 11, so what it holds is in [1.0.0-build.11] and the builds before it.
