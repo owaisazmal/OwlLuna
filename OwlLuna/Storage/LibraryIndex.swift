@@ -100,7 +100,7 @@ extension NotebookRecord {
     /// Copies the indexed fields, assigning only those that differ so unchanged records don't invalidate
     /// the library's queries. Returns whether anything changed.
     @discardableResult
-    func apply(_ manifest: NotebookManifest, issues: Int) -> Bool {
+    func apply(_ manifest: NotebookManifest, issues: Int, firstPageKey: String?) -> Bool {
         let first = manifest.pages.first
         var changed = false
         func set<T: Equatable>(_ keyPath: ReferenceWritableKeyPath<NotebookRecord, T>, _ value: T) {
@@ -126,7 +126,7 @@ extension NotebookRecord {
         set(\.coverSeed, Int(manifest.cover.seed))
         set(\.firstPageID, first?.id)
         set(\.firstPageInkHash, first?.inkHash)
-        set(\.firstPageThumbKey, first?.thumbnailKey)
+        set(\.firstPageThumbKey, firstPageKey)
         let firstIsPDF: Bool = if case .pdf = first?.background { true } else { false }
         set(\.firstPageIsPDF, firstIsPDF)
         set(\.isReadOnly, manifest.isNewerThanSupported)
@@ -208,6 +208,8 @@ enum LibraryIndex {
         var searchText: String?
         var issues: Int
         var manifestDate: Date?
+        /// `PageThumbnailer.firstPageKey` of its first page.
+        var firstPageKey: String?
     }
 
     /// Brings the index up to date with the packages on disk. Reads a notebook only when its manifest isn't the file
@@ -260,7 +262,7 @@ enum LibraryIndex {
         for (id, item) in scanned {
             let record = byID[id] ?? NotebookRecord(id: id)
             if byID[id] == nil { context.insert(record); byID[id] = record }
-            record.apply(item.load.manifest, issues: item.issues)
+            record.apply(item.load.manifest, issues: item.issues, firstPageKey: item.firstPageKey)
             record.manifestDate = item.manifestDate
             if let text = item.searchText { setSearchText(text, for: id, in: context) }
             record.folder = item.load.manifest.library.folderID.flatMap { folders[$0] }
@@ -368,7 +370,8 @@ enum LibraryIndex {
             let issues = await package.quarantinedFiles().count + load.manifest.opaquePages.count
             let text = searchText(in: package.textDirectory)
             let unchanged = container.map { searchRow(for: id, in: ModelContext($0))?.text == text } ?? false
-            result[id] = Scanned(load: load, searchText: unchanged ? nil : text, issues: issues, manifestDate: date)
+            let firstPageKey = load.manifest.pages.first.map { PageThumbnailer.firstPageKey(for: $0, assets: package.assetsDirectory) }
+            result[id] = Scanned(load: load, searchText: unchanged ? nil : text, issues: issues, manifestDate: date, firstPageKey: firstPageKey)
         }
         return result
     }

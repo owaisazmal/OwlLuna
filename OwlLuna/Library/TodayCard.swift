@@ -217,7 +217,9 @@ struct TodayCard: View {
         .accessibilityHint(Text("Opens the notebook at today's page"))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("desk.today")
-        .task(id: "\(preview?.id.uuidString ?? "")|\(preview?.thumbnailKey ?? "")|\(record.isLocked)|\(night)|\(evenHighlights)") { await loadImage(preview) }
+        .task(id: "\(preview?.id.uuidString ?? "")|\(preview?.thumbnailKey ?? "")|\(record.isLocked)|\(night)|\(evenHighlights)|\(store.indexVersion)") {
+            await loadImage(preview)
+        }
     }
 
     private func loadImage(_ page: NotebookPage?) async {

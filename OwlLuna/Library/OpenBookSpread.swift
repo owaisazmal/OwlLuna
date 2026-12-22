@@ -54,7 +54,9 @@ struct OpenBookSpread: View {
         .accessibilityLabel(Text("Continue writing \(title), page \(pageNumber) of \(record.pageCount)"))
         .accessibilityHint(Text("Opens at this page"))
         .accessibilityAddTraits(.isButton)
-        .task(id: "\(record.id)-\(record.currentPage)-\(record.modifiedAt.timeIntervalSince1970)-\(night)-\(evenHighlights)") { await load() }
+        .task(id: "\(record.id)-\(record.currentPage)-\(record.modifiedAt.timeIntervalSince1970)-\(night)-\(evenHighlights)-\(store.indexVersion)") {
+            await load()
+        }
     }
 
     // MARK: The book

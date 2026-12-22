@@ -800,7 +800,9 @@ final class LibraryStore {
             return new
         }()
         let oldTitle = record.title, oldTags = [record.tagsRaw, record.pageTagsRaw]
-        var changed = record.apply(manifest, issues: record.issueCount) || existing == nil
+        let assets = NotebookPackage(root: root, id: manifest.id).assetsDirectory
+        let firstPageKey = manifest.pages.first.map { PageThumbnailer.firstPageKey(for: $0, assets: assets) }
+        var changed = record.apply(manifest, issues: record.issueCount, firstPageKey: firstPageKey) || existing == nil
         if existing == nil || record.title != oldTitle || [record.tagsRaw, record.pageTagsRaw] != oldTags { searchVersion &+= 1 }
         let folderID = manifest.library.folderID
         if record.folder?.id != folderID {

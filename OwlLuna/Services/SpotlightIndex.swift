@@ -138,6 +138,7 @@ final class SpotlightIndexer: NSObject, CSSearchableIndexDelegate {
             var thumbnail: Data?
             if let record = records.first(where: { $0.id == entry.id }) {
                 let request = record.coverRequest(width: 120, scale: 2, colorScheme: .light, contrast: .standard, root: library.root)
+                await PageThumbnailer.ensureFirstPage(for: request, root: library.root)
                 thumbnail = await CoverCache.shared.image(for: request)?.jpegData(compressionQuality: 0.8)
             }
             let item = CSSearchableItem(uniqueIdentifier: entry.id.uuidString, domainIdentifier: Self.domain,

@@ -167,6 +167,113 @@ final class SyncCostTests: XCTestCase {
         XCTAssertEqual(after, SyncReport())
     }
 
+    func testAPullDoesNotWriteAPictureBesideTheOneICloudTookOffTheDevice() async throws {
+        let notes = try await makeNotebook("Notes", on: a).manifest
+        let package = NotebookPackage(root: a, id: notes.id)
+        let name = try await package.writeAsset(Data(repeating: 7, count: 4096), ext: "png")
+        _ = try await package.updateManifest {
+            $0.pages[0].items = [PageItem(content: .image(file: name), center: CGPoint(x: 100, y: 100), size: CGSize(width: 40, height: 40))]
+            $0.modifiedAt = $0.modifiedAt.addingTimeInterval(30)
+        }
+        try await sync(a)
+        try await sync(b)
+        let synced = cloud.package(notes.id).appending(path: "assets/\(name)")
+        XCTAssertTrue(isEvicted(synced), "a pass leaves the synced copy's pictures to iCloud")
+        try await edit(notes.id, on: b, page: 1, strokes: 3, after: 60)
+        try await sync(b)
+        // Nothing A's pass writes has reached iCloud by its end, so nothing it writes is taken off the device again.
+        icloud.setUploaded(false)
+        icloud.forgetAsked()
+
+        let report = try await sync(a)
+        XCTAssertEqual(report.pulled, [notes.id])
+        XCTAssertTrue(isEvicted(synced), "the picture A has is the one iCloud holds: it isn't put back beside it")
+        XCTAssertFalse(icloud.asked.contains { $0.lastPathComponent == name }, "nor brought down")
+        XCTAssertTrue(exists(a.package(notes.id).appending(path: "assets/\(name)")), "and A keeps its own")
+    }
+
+    /// A notebook B took without the picture placed on its first page, after waiting a day for it. Returns where
+    /// that picture and the third page's lie in the synced copy.
+    private nonisolated(nonsending) func takenWithoutItsPicture(id: UUID? = nil, at start: Date) async throws -> (id: UUID, name: String, synced: URL, paper: URL) {
+        let (notes, paper) = try await makeNotebook("Notes", on: a, picture: true, id: id)
+        let package = NotebookPackage(root: a, id: notes.id)
+        let name = try await package.writeAsset(Data(repeating: 7, count: 4096), ext: "png")
+        _ = try await package.updateManifest {
+            $0.pages[0].items = [PageItem(content: .image(file: name), center: CGPoint(x: 100, y: 100), size: CGSize(width: 40, height: 40))]
+            $0.modifiedAt = $0.modifiedAt.addingTimeInterval(30)
+        }
+        // Nothing A sends is taken off the device, so the picture can be taken out of the synced copy.
+        icloud.setUploaded(false)
+        try await sync(a)
+        icloud.setUploaded(true)
+        let assets = cloud.package(notes.id).appending(path: "assets"), synced = assets.appending(path: name)
+        try FileManager.default.removeItem(at: synced)
+        let held = try await sync(b, now: start)
+        XCTAssertEqual(held.arriving, [notes.id])
+        let taken = try await sync(b, now: start.addingTimeInterval(LibrarySync.itemPatience + 60))
+        XCTAssertEqual(taken.pulled, [notes.id])
+        return (notes.id, name, synced, assets.appending(path: try XCTUnwrap(paper)))
+    }
+
+    func testAFileThatTurnsUpLateIsAskedForWithoutHoldingItsNotebookUp() async throws {
+        let start = Date.now, later = start.addingTimeInterval(LibrarySync.itemPatience + 120)
+        let (id, name, synced, paper) = try await takenWithoutItsPicture(at: start)
+        XCTAssertTrue(isEvicted(paper), "what B has of the notebook is left to iCloud as ever")
+        // It turns up in iCloud while this device can't bring anything down.
+        try Data(repeating: 7, count: 4096).write(to: synced)
+        XCTAssertTrue(icloud.access.evict(synced))
+        icloud.withhold { $0.lastPathComponent == name }
+        try await edit(id, on: b, page: 1, strokes: 2, after: 300)
+        let limits = Shared<[Duration]>([])
+        icloud.onFetch = { files, limit in
+            if files.contains(where: { $0.lastPathComponent == name }) { limits.value.append(limit) }
+        }
+
+        let away = try await sync(b, now: later)
+        XCTAssertEqual(away.pushed, [id], "what B wrote goes up all the same")
+        XCTAssertEqual(away.arriving, [])
+        XCTAssertEqual(limits.value, [.zero], "the picture is asked for and not waited for")
+        XCTAssertTrue(isEvicted(synced), "and B's writing leaves it where it is")
+
+        icloud.withhold { _ in false }
+        let back = try await sync(b, now: later.addingTimeInterval(60))
+        XCTAssertEqual(back.pulled, [id], "once it can come down it is taken")
+        XCTAssertTrue(exists(b.package(id).appending(path: "assets/\(name)")))
+        XCTAssertEqual(SyncState.read(b).itemless, [])
+        let after = try await sync(b, now: later.addingTimeInterval(120))
+        XCTAssertEqual(after, SyncReport())
+    }
+
+    func testAFileThatComesDownDuringAPassIsStillThereForTheNext() async throws {
+        let start = Date.now, later = start.addingTimeInterval(LibrarySync.itemPatience + 120)
+        // Named so that its turn comes before the other notebook's.
+        let (id, name, synced, paper) = try await takenWithoutItsPicture(id: UUID(uuidString: "00000000-0000-4000-8000-000000000000"), at: start)
+        let mine = try await makeNotebook("Mine", on: b, id: UUID(uuidString: "FFFFFFFF-FFFF-4FFF-BFFF-FFFFFFFFFFFF")).manifest
+        try Data(repeating: 7, count: 4096).write(to: synced)
+        XCTAssertTrue(icloud.access.evict(synced))
+        icloud.withhold { $0.lastPathComponent == name }
+        _ = await icloud.access.fetch([paper], .zero)
+        XCTAssertTrue(exists(paper))
+        let standIn = icloud!
+        // It finishes coming down after its notebook's turn, while the pass is on the next one.
+        let pass = try await LibrarySync.run(root: b, cloud: cloud, now: later, access: standIn.access, take: { taken in
+            if taken == mine.id {
+                standIn.withhold { _ in false }
+                _ = await standIn.access.fetch([synced], .zero)
+            }
+            return true
+        })
+        XCTAssertEqual(pass.pushed, [mine.id])
+        XCTAssertEqual(pass.pulled, [])
+        XCTAssertTrue(exists(synced), "it isn't taken off the device again before B has it")
+        XCTAssertTrue(isEvicted(paper), "while what B has already is")
+
+        let next = try await sync(b, now: later.addingTimeInterval(60))
+        XCTAssertEqual(next.pulled, [id])
+        XCTAssertTrue(exists(b.package(id).appending(path: "assets/\(name)")))
+        XCTAssertTrue(isEvicted(synced), "and then it is")
+    }
+
     func testANotebookStillComingDownDoesNotHoldUpWhatThisDeviceSends() async throws {
         // Named so that, taken in order of ID, the one coming down would go first.
         let coming = try await makeNotebook("Coming", on: a, id: UUID(uuidString: "00000000-0000-4000-8000-000000000000")).manifest

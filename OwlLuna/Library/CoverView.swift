@@ -148,12 +148,13 @@ extension NotebookRecord {
                       spec: CoverSpec? = nil, even: Bool = EvenHighlights.isOn) -> CoverRequest {
         let spec = spec ?? cover
         let package = NotebookPackage(root: root, id: id)
-        let thumbKey = (firstPageThumbKey ?? "none") + (even ? PageThumbnailer.evenSuffix : "")
-        let thumb = firstPageID.map { package.thumbURL($0, key: thumbKey) }
+        // What the index keeps also says how many of the page's pictures are here, which the thumbnail's name doesn't.
+        let pageKey = firstPageThumbKey ?? "none", suffix = even ? PageThumbnailer.evenSuffix : ""
+        let thumb = firstPageID.map { package.thumbURL($0, key: PageThumbnailer.thumbnailKey(inFirstPageKey: pageKey) + suffix) }
         return CoverRequest(notebookID: id, spec: spec, title: title.orUntitled,
                             meta: folder?.name ?? createdAt.formatted(.dateTime.month(.abbreviated).year()), width: width, scale: scale,
                             dark: colorScheme == .dark, highContrast: contrast == .increased, firstPage: thumb,
-                            firstPageKey: spec.style == .firstPage ? "\(firstPageID?.uuidString ?? "")-\(thumbKey)" : nil,
+                            firstPageKey: spec.style == .firstPage ? "\(firstPageID?.uuidString ?? "")-\(pageKey)\(suffix)" : nil,
                             firstPageIsPDF: firstPageIsPDF)
     }
 

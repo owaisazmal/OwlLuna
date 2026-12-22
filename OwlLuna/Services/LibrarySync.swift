@@ -148,6 +148,13 @@ enum LibrarySync {
         count > deletesAtOnce || (count > 1 && count * 2 > library)
     }
 
+    /// How long a notebook is held back for a picture or voice note the synced copy names and is without. iCloud
+    /// brings such a file minutes after its notebook; one a device on 1.0.0 sent back without may be on no device at all.
+    static let itemPatience: TimeInterval = 24 * 60 * 60
+
+    /// Thrown when such a file is all that holds a notebook back, so the wait for it is counted.
+    private struct LacksItems: Error {}
+
     /// Whether a notebook gone from here was deleted here: it was here and in step, and nobody has written in it or restored it since.
     private static func wasDeletedHere(_ remote: (modifiedAt: Date, library: LibraryState), agreed: Date?, trashStamp: Date?) -> Bool {
         guard let agreed else { return false }
@@ -243,6 +250,11 @@ enum LibrarySync {
         for id in keeping { state.forget(id) }
         sweepUploads(in: cloud, now: now)
         let here = Set(try root.listPackageIDs()), there = try packageIDs(in: cloud.library)
+        if !state.itemsChecked {
+            // Once: 1.0.0 could take a notebook before a picture's file had come, and kept no note of it.
+            state.itemless.formUnion(here.filter { !lostItemFiles(in: root.package($0)).isEmpty })
+            state.itemsChecked = true
+        }
         // Read after the packages are listed: it is written before an expired one goes.
         let expired = ExpiredTrash.read(root)
         // A marker still on its way down is listed too, so it is waited for rather than taken as missing.
@@ -272,6 +284,8 @@ enum LibrarySync {
         // its cards there name. All of it is asked for now, so it comes down together, and those notebooks go last,
         // so a wait for them never holds up what this device sends.
         var needs: [UUID: [URL]] = [:]
+        // A picture or voice note a notebook was taken without is asked for once iCloud lists it, and never waited for.
+        var late: [URL] = []
         var moving = here.subtracting(there).subtracting(held)
         for id in there.subtracting(held) {
             guard let remote = glance(ofPackage: cloud.package(id)) else { continue }
@@ -283,8 +297,11 @@ enum LibrarySync {
                 needs[id] = clippingsNeeded(id, root: root, cloud: cloud)
             }
             if needs[id]?.isEmpty == true { needs[id] = nil }
+            if local != nil, state.itemless.contains(id) {
+                late += itemsPending(id, root: root, cloud: cloud).filter { needs[id]?.contains($0) != true }
+            }
         }
-        if !needs.isEmpty { _ = await access.fetch(needs.values.flatMap { $0 }, .zero) }
+        if !needs.isEmpty || !late.isEmpty { _ = await access.fetch(needs.values.flatMap { $0 } + late, .zero) }
         // Notebooks both sides hold alike when the pass is done, whose pictures and recordings can then leave the device.
         var alike: [UUID] = []
         var done = 0
@@ -292,7 +309,9 @@ enum LibrarySync {
 
         do {
             func turn(_ id: UUID) -> (Int, String) { (needs[id] == nil ? 0 : 1, id.uuidString) }
-            for id in here.union(there).union(state.notebooks.keys).sorted(by: { turn($0) < turn($1) }) {
+            // A notebook that is nowhere any more is still visited once, so what is kept for it is forgotten.
+            let known = here.union(there).union(state.notebooks.keys).union(state.itemWaits.keys).union(state.itemless)
+            for id in known.sorted(by: { turn($0) < turn($1) }) {
                 defer {
                     if moving.contains(id) {
                         done += 1
@@ -343,7 +362,8 @@ enum LibrarySync {
                         let wanted = LibraryState.settled(here: local.library, there: remote.library, written: (!unchangedHere, !unchangedThere), now: now)
                         var hereHolds = local.library, thereHolds = remote.library
                         func takeRemote() throws {
-                            try pull(id, from: cloud, into: root, filedAs: wanted)
+                            let lacking = try pull(id, from: cloud, into: root, filedAs: wanted, waitingForItems: state.waitsForItems(of: id, at: now))
+                            state.took(id, lacking: lacking)
                             hereHolds = wanted ?? remote.library
                             state.notebooks[id] = remote.modifiedAt
                             report.pulled.append(id)
@@ -368,6 +388,12 @@ enum LibrarySync {
                             // Both sides changed. The older version is kept as a notebook of its own first; once that is
                             // done the newer goes through like any other change, and can be tried again if it fails.
                             let remoteIsNewer = remote.modifiedAt > local.modifiedAt
+                            if lacksItems(id, root: root, cloud: cloud) {
+                                // Waited for before a copy is made. After that the synced copy's version can come in without
+                                // it. This device's, when it is the newer, is never sent over a version whose picture may
+                                // still come, so the two go on waiting.
+                                guard !state.waitsForItems(of: id, at: now), remoteIsNewer else { throw LacksItems() }
+                            }
                             let copy = try keepCopy(of: id, fromSyncedCopy: !remoteIsNewer, locked: local.library.isLocked || remote.library.isLocked,
                                                     root: root, cloud: cloud)
                             report.conflictCopies.append(copy)
@@ -388,6 +414,11 @@ enum LibrarySync {
                             }
                         }
                         state.trashStamps[id] = (wanted ?? remote.library).changedAt(.deleted)
+                        if state.itemless.contains(id) {
+                            let items = bringItems(id, root: root, cloud: cloud)
+                            if items.came, !report.pulled.contains(id) { report.pulled.append(id) }
+                            if !items.lacking { state.itemless.remove(id) }
+                        }
                         alike.append(id)
                     case (let local?, nil):
                         // A marker carries a delete only to the version it was made for, and not over a restore made since.
@@ -430,7 +461,8 @@ enum LibrarySync {
                         } else {
                             // New there, or written in or restored there since this device last saw it: that wins over a delete.
                             try? fileManager.removeItem(at: cloud.tombstone(id))
-                            try pull(id, from: cloud, into: root)
+                            let lacking = try pull(id, from: cloud, into: root, waitingForItems: state.waitsForItems(of: id, at: now))
+                            state.took(id, lacking: lacking)
                             state.agree(on: id, remote)
                             report.pulled.append(id)
                             alike.append(id)
@@ -438,7 +470,12 @@ enum LibrarySync {
                     case (nil, nil):
                         state.forget(id)
                     }
+                    // Settled, so it is held back for nothing.
+                    state.itemWaits[id] = nil
                 } catch SyncError.stillArriving {
+                    report.arriving.append(id)
+                } catch is LacksItems {
+                    state.holdForItems(id, at: now)
                     report.arriving.append(id)
                 } catch {
                     log.error("sync of \(id) failed: \(error.localizedDescription)")
@@ -479,20 +516,23 @@ enum LibrarySync {
             throw StoppedPass(report: report, reason: error)
         }
         try state.write(root)
-        evictAssets(of: alike, in: cloud, access: access)
+        let awaited = Dictionary(uniqueKeysWithValues: state.itemless.map { ($0, lostItemFiles(in: root.package($0))) })
+        evictAssets(of: alike, in: cloud, access: access, sparing: awaited)
         return report
     }
 
     /// Takes the synced copy's pictures, PDFs, recordings and transcripts off the device, for notebooks a pass that
     /// worked left in step, once iCloud has them. A pass never reads them again: each is named once and never written
     /// again, so one of the same name here is the same file. Ink, manifests, cards and text stay, as every later push
-    /// compares them with what is here.
-    private static func evictAssets(of ids: [UUID], in cloud: CloudFolder, access: CloudAccess) {
+    /// compares them with what is here. `spared` are files a notebook here was taken without: one that has come down
+    /// stays for the next pass to take.
+    private static func evictAssets(of ids: [UUID], in cloud: CloudFolder, access: CloudAccess, sparing spared: [UUID: Set<String>] = [:]) {
         let fileManager = FileManager.default
         var evicted = 0
         for id in ids {
             let assets = cloud.package(id).appending(path: "assets", directoryHint: .isDirectory)
-            for name in (try? fileManager.contentsOfDirectory(atPath: assets.path(percentEncoded: false))) ?? [] where CloudFiles.placeholderTarget(name) == nil {
+            for name in (try? fileManager.contentsOfDirectory(atPath: assets.path(percentEncoded: false))) ?? []
+            where CloudFiles.placeholderTarget(name) == nil && spared[id]?.contains("assets/\(name)") != true {
                 if access.evict(assets.appending(path: name)) { evicted += 1 }
             }
         }
@@ -700,8 +740,9 @@ enum LibrarySync {
     }
 
     /// The notebook is assembled beside the library and swapped in whole, so a pull that stops halfway changes nothing.
-    /// `library` is how it should be filed once here, when that isn't how the synced copy files it.
-    private static func pull(_ id: UUID, from cloud: CloudFolder, into root: StorageRoot, filedAs library: LibraryState? = nil) throws {
+    /// `library` is how it should be filed once here, when that isn't how the synced copy files it. Returns whether
+    /// it came without a picture or voice note it names.
+    private static func pull(_ id: UUID, from cloud: CloudFolder, into root: StorageRoot, filedAs library: LibraryState? = nil, waitingForItems: Bool) throws -> Bool {
         let fileManager = FileManager.default
         let staging = root.staging(id)
         try fileManager.createDirectory(at: staging.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -719,8 +760,18 @@ enum LibrarySync {
             try mirror(source, to: staging, hashes: inkHashes(ofPackage: source), keeping: { $0.hasPrefix("cards/") || named.contains($0) })
             kept = named.filter { !has($0, in: source) && has($0, in: staging) }.sorted()
         }
+        if !kept.isEmpty {
+            // Put back for the devices that never had them, whatever this pull still waits for; the next writing
+            // sent from here would do it too.
+            do {
+                try coordinated(writing: cloud.package(id)) { there in try kept.forEach { try copy(staging.appending(path: $0), over: there.appending(path: $0)) } }
+            } catch {
+                log.error("putting back \(kept.count) files of \(id) failed: \(error.localizedDescription)")
+            }
+        }
         guard stamp(ofPackage: staging) != nil else { throw PackageError.unreadable }
-        guard isWhole(staging, lost: lost) else { throw SyncError.stillArriving }
+        guard isWhole(staging) else { throw SyncError.stillArriving }
+        let lacking = try awaitItems(of: id, in: staging, lost: lost, waiting: waitingForItems)
         if let library { _ = try refile(id, as: library, inPackage: staging) }
         try? fileManager.removeItem(at: staging.appending(path: "thumbs"))
         try fileManager.setAttributes([.modificationDate: Date.now], ofItemAtPath: manifestURL(of: staging).path(percentEncoded: false))
@@ -729,22 +780,14 @@ enum LibrarySync {
         } else {
             try fileManager.moveItem(at: staging, to: target)
         }
-        guard !kept.isEmpty else { return }
-        // Put back for the devices that never had them; the next writing sent from here would do it too.
-        do {
-            try coordinated(writing: cloud.package(id)) { there in try kept.forEach { try copy(target.appending(path: $0), over: there.appending(path: $0)) } }
-        } catch {
-            log.error("putting back \(kept.count) files of \(id) failed: \(error.localizedDescription)")
-        }
+        return lacking
     }
 
-    /// The pictures and voice notes a manifest names, as paths in its package. A name that leads out of `assets/` is none of them.
-    private static func itemFiles(of manifest: NotebookManifest?) -> Set<String> {
-        let names = manifest?.pages.flatMap { $0.items.flatMap(\.files) } ?? []
+    /// The pictures and voice notes a package's manifest names, as paths in it. A name that leads out of `assets/` is none of them.
+    private static func itemFiles(ofPackage package: URL) -> Set<String> {
+        let names = readManifest(ofPackage: package)?.pages.flatMap { $0.items.flatMap(\.files) } ?? []
         return Set(names.filter { !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("/") }.map { "assets/\($0)" })
     }
-
-    private static func itemFiles(ofPackage package: URL) -> Set<String> { itemFiles(of: readManifest(ofPackage: package)) }
 
     /// Those of them the package is without. A device on an older version takes a notebook before such a file has
     /// arrived and sends it back without, so what is here is kept through a pull, and what was already lost isn't waited for.
@@ -752,8 +795,71 @@ enum LibrarySync {
         itemFiles(ofPackage: package).filter { !has($0, in: package) }
     }
 
+    /// Whether a package has a file: on the device, or as iCloud lists one it hasn't brought down.
     private static func has(_ relative: String, in package: URL) -> Bool {
-        FileManager.default.fileExists(atPath: package.appending(path: relative).path(percentEncoded: false))
+        let url = package.appending(path: relative), fileManager = FileManager.default
+        return fileManager.fileExists(atPath: url.path(percentEncoded: false))
+            || fileManager.fileExists(atPath: CloudFiles.placeholder(of: url).path(percentEncoded: false))
+    }
+
+    /// A picture or voice note the synced copy names and is without is waited for like any file still coming down,
+    /// though not for good: once `waiting` is over, the notebook is taken without it. `lost` are those this device
+    /// was without before. Returns whether the notebook is without any.
+    private static func awaitItems(of id: UUID, in staged: URL, lost: Set<String>, waiting: Bool) throws -> Bool {
+        let without = lostItemFiles(in: staged), missing = without.subtracting(lost)
+        guard !missing.isEmpty else { return !without.isEmpty }
+        guard !waiting else { throw LacksItems() }
+        log.notice("\(id) is taken without \(missing.count) pictures or voice notes, which a pass takes if they come")
+        return true
+    }
+
+    /// Whether the synced copy's version names such a file that neither it nor this device holds, and this device
+    /// wasn't without before: what a pull of it would wait for.
+    private static func lacksItems(_ id: UUID, root: StorageRoot, cloud: CloudFolder) -> Bool {
+        let there = cloud.package(id), here = root.package(id), named = itemFiles(ofPackage: here)
+        return itemFiles(ofPackage: there).contains { !has($0, in: there) && !has($0, in: here) && !named.contains($0) }
+    }
+
+    /// Whether a notebook open in an editor is still held back for such a file, counted from `now` if it wasn't
+    /// yet: one that stays open is never a pass's to pull.
+    private static func stillWaitsForItems(_ id: UUID, root: StorageRoot, now: Date) -> Bool {
+        var state = SyncState.read(root)
+        guard state.waitsForItems(of: id, at: now) else { return false }
+        state.holdForItems(id, at: now)
+        try? state.write(root)
+        return true
+    }
+
+    /// Where iCloud lists, and hasn't brought down, what this device holds a notebook without.
+    private static func itemsPending(_ id: UUID, root: StorageRoot, cloud: CloudFolder) -> [URL] {
+        let there = cloud.package(id)
+        return lostItemFiles(in: root.package(id)).sorted().map { there.appending(path: $0) }.filter(CloudFiles.isPending)
+    }
+
+    /// Takes from the synced copy what this device holds a notebook without, where it has come down. Returns whether
+    /// any came, and whether the notebook is still without one.
+    private static func bringItems(_ id: UUID, root: StorageRoot, cloud: CloudFolder) -> (came: Bool, lacking: Bool) {
+        let fileManager = FileManager.default, here = root.package(id), lost = lostItemFiles(in: here)
+        guard !lost.isEmpty else { return (false, false) }
+        var came = 0
+        do {
+            try coordinated(reading: cloud.package(id)) { there in
+                for file in lost.sorted() {
+                    let source = there.appending(path: file)
+                    guard fileManager.fileExists(atPath: source.path(percentEncoded: false)), isOnDevice(source) else { continue }
+                    try copy(source, over: here.appending(path: file))
+                    came += 1
+                }
+            }
+        } catch {
+            log.error("taking a late file of \(id) failed: \(error.localizedDescription)")
+        }
+        // Drawn without it so far. The manifest's new date has the library read the notebook again, as after a pull.
+        if came > 0 {
+            try? fileManager.removeItem(at: here.appending(path: "thumbs"))
+            try? fileManager.setAttributes([.modificationDate: Date.now], ofItemAtPath: manifestURL(of: here).path(percentEncoded: false))
+        }
+        return (came > 0, came < lost.count)
     }
 
     /// What a pull of one notebook found: nothing newer in the synced copy (or nothing it can settle alone, which a pass
@@ -776,6 +882,8 @@ enum LibrarySync {
         guard same(local.modifiedAt, agreed), !losesRecording(id, root: root, cloud: cloud) else { return .waiting }
         let wanted = needed(id, root: root, cloud: cloud)
         if !wanted.isEmpty, !(await access.fetch(wanted, max(deadline - ContinuousClock.now, .zero))).isEmpty { return .none }
+        // Nothing is taken out of an editor's hands for a pull that would only wait.
+        if lacksItems(id, root: root, cloud: cloud), stillWaitsForItems(id, root: root, now: now) { return .none }
         guard await take(id) else { return .waiting }
         do {
             // Saved here while it was being taken: a pass keeps both.
@@ -785,11 +893,17 @@ enum LibrarySync {
             }
             _ = try settleCards(id, root: root, cloud: cloud)
             let wanted = LibraryState.settled(here: taken.library, there: remote.library, written: (false, true), now: now)
-            try pull(id, from: cloud, into: root, filedAs: wanted)
+            let lacking = try pull(id, from: cloud, into: root, filedAs: wanted, waitingForItems: state.waitsForItems(of: id, at: now))
+            state.took(id, lacking: lacking)
             state.notebooks[id] = remote.modifiedAt
             state.trashStamps[id] = (wanted ?? remote.library).changedAt(.deleted)
             try state.write(root)
         } catch SyncError.stillArriving {
+            await release(id)
+            return .none
+        } catch is LacksItems {
+            state.holdForItems(id, at: now)
+            try? state.write(root)
             await release(id)
             return .none
         } catch {
@@ -865,6 +979,11 @@ enum LibrarySync {
         let wanted = needed(id, root: root, cloud: cloud)
         if !wanted.isEmpty, !(await access.fetch(wanted, max(deadline - ContinuousClock.now, .zero))).isEmpty { return nil }
         let remoteIsNewer = remote.modifiedAt > local.modifiedAt
+        if lacksItems(id, root: root, cloud: cloud) {
+            // Waited for before a copy is made, so the two are never left half kept. After that the other version can
+            // come in without it. This device's, when it is the newer, is never sent over it, here or in a pass.
+            guard !stillWaitsForItems(id, root: root, now: now), remoteIsNewer else { return nil }
+        }
         guard let held = await take(id, remoteIsNewer) else { return nil }
         do {
             _ = try settleCards(id, root: root, cloud: cloud)
@@ -878,7 +997,8 @@ enum LibrarySync {
                 let filing = LibraryState.settled(here: here.library, there: there.library, written: (true, true), now: now)
                 var thereHolds = there.library
                 if remoteIsNewer {
-                    try pull(id, from: cloud, into: root, filedAs: filing)
+                    let lacking = try pull(id, from: cloud, into: root, filedAs: filing, waitingForItems: state.waitsForItems(of: id, at: now))
+                    state.took(id, lacking: lacking)
                     state.notebooks[id] = there.modifiedAt
                 } else {
                     // The open notebook writes its own filing back, so what this device lacks comes in once it closes.
@@ -890,19 +1010,27 @@ enum LibrarySync {
                     try coordinated(writing: package) { _ = try refile(id, as: filing, inPackage: $0) }
                 }
                 state.trashStamps[id] = (filing ?? there.library).changedAt(.deleted)
+                state.itemWaits[id] = nil
                 try state.write(root)
                 return copy
             }
             await release(id)
             return copy.map { ($0, remoteIsNewer) }
+        } catch is LacksItems {
+            var state = SyncState.read(root)
+            state.holdForItems(id, at: now)
+            try? state.write(root)
+            await release(id)
+            return nil
         } catch {
             await release(id)
             throw error
         }
     }
 
-    /// Whether a package holds each page's ink as its manifest hashes it, and every asset it names but the `lost`: iCloud may bring the manifest down first.
-    private static func isWhole(_ package: URL, lost: Set<String> = []) -> Bool {
+    /// Whether a package holds each page's ink as its manifest hashes it, and its backgrounds and recordings: iCloud
+    /// may bring the manifest down first. Its pictures and voice notes are for `awaitItems`.
+    private static func isWhole(_ package: URL) -> Bool {
         func exists(_ relative: String) -> Bool { has(relative, in: package) }
         guard let manifest = readManifest(ofPackage: package) else { return true }
         for page in manifest.pages {
@@ -914,12 +1042,13 @@ enum LibrarySync {
         }
         let assets = manifest.pages.compactMap(\.background.assetFile) + manifest.unfinishedRecordings.map(\.file)
             + manifest.recordings.flatMap { [$0.file] + [$0.transcriptFile].compactMap { $0 } }
-        return assets.allSatisfy { exists("assets/\($0)") } && itemFiles(of: manifest).allSatisfy { exists($0) || lost.contains($0) }
+        return assets.allSatisfy { exists("assets/\($0)") }
     }
 
     /// The older version in a conflict is kept here as a notebook of its own, which the next pass uploads like any new
     /// one. It is assembled beside the library and moved in whole, so a copy is never left half-made. Returns its ID.
-    /// A notebook locked on either side has a locked copy.
+    /// A notebook locked on either side has a locked copy. The synced copy's version is only copied with every
+    /// picture and voice note it names.
     private static func keepCopy(of id: UUID, fromSyncedCopy: Bool, locked: Bool, root: StorageRoot, cloud: CloudFolder) throws -> UUID {
         let fileManager = FileManager.default
         let copy = UUID()
@@ -934,7 +1063,8 @@ enum LibrarySync {
                 try mirror(source, to: staging, hashes: inkHashes(ofPackage: source), keeping: itemFiles(ofPackage: source).contains)
             }
             leaveBehind(in: staging)
-            guard isWhole(staging, lost: lost) else { throw SyncError.stillArriving }
+            guard isWhole(staging) else { throw SyncError.stillArriving }
+            _ = try awaitItems(of: id, in: staging, lost: lost, waiting: true)
         } else {
             try fileManager.copyItem(at: root.package(id), to: staging)
         }

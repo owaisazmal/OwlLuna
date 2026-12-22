@@ -146,6 +146,94 @@ final class LiveSyncTests: XCTestCase {
         XCTAssertEqual(pass.conflictCopies, [])
     }
 
+    /// A voice note put in a notebook as an editor saves it. Returns where its sound lies in a package.
+    private func placeVoiceNote(in id: UUID, on root: StorageRoot, after seconds: TimeInterval) async throws -> String {
+        let package = NotebookPackage(root: root, id: id)
+        let name = try await package.writeAsset(Data([1, 2, 3]), ext: "m4a")
+        _ = try await package.updateManifest {
+            $0.pages[0].items = [PageItem(content: .voice(VoiceNote(file: name, duration: 3)), center: CGPoint(x: 100, y: 100), size: CGSize(width: 40, height: 40))]
+            $0.modifiedAt = $0.modifiedAt.addingTimeInterval(seconds)
+        }
+        return "assets/\(name)"
+    }
+
+    /// A's version in the synced copy names a voice note whose sound is nowhere to be had, as two devices on 1.0.0 could leave it.
+    private func soundNobodyHas(in id: UUID) async throws {
+        let sound = try await placeVoiceNote(in: id, on: a, after: 10)
+        _ = try await LibrarySync.run(root: a, cloud: cloud)
+        for package in [a.package(id), cloud.package(id)] {
+            try FileManager.default.removeItem(at: package.appending(path: sound))
+        }
+    }
+
+    func testANotebookThatStaysOpenIsHeldBackForAMissingFileADayAndNoLonger() async throws {
+        let id = try await shared("Physics")
+        try await soundNobodyHas(in: id)
+        let start = Date.now, taken = OSAllocatedUnfairLock(initialState: 0)
+        let take: @Sendable (UUID) async -> Bool = { _ in
+            taken.withLock { $0 += 1 }
+            return true
+        }
+        let early = try await LibrarySync.pullNewer(id, root: b, cloud: cloud, timeout: .zero, now: start, take: take)
+        XCTAssertEqual(early, LibrarySync.Newer.none)
+        XCTAssertNotNil(SyncState.read(b).itemWaits[id], "counted though no pass had the notebook")
+        XCTAssertEqual(taken.withLock { $0 }, 0, "and its editor isn't made to let go of it for a pull that would only wait")
+        let late = try await LibrarySync.pullNewer(id, root: b, cloud: cloud, timeout: .zero, now: start.addingTimeInterval(LibrarySync.itemPatience + 60), take: take)
+        XCTAssertEqual(late, .pulled)
+        XCTAssertEqual(taken.withLock { $0 }, 1)
+        XCTAssertNil(SyncState.read(b).itemWaits[id])
+        XCTAssertEqual(SyncState.read(b).itemless, [id], "and the sound is looked for from then on")
+        let items = try await NotebookPackage(root: b, id: id).readManifest().manifest.pages[0].items
+        XCTAssertEqual(items.count, 1, "the voice note is on its page, without its sound")
+    }
+
+    func testThisDevicesNewerVersionIsNeverSentOverOneThatLacksAFile() async throws {
+        let id = try await shared("Physics"), b = b!
+        try await soundNobodyHas(in: id)
+        try await write(id, on: b, title: "Written on B", after: 20)
+        let start = Date.now, later = start.addingTimeInterval(LibrarySync.itemPatience + 60), asked = OSAllocatedUnfairLock(initialState: 0)
+        let take: @Sendable (UUID, Bool) async -> NotebookPackage? = { id, _ in
+            asked.withLock { $0 += 1 }
+            return NotebookPackage(root: b, id: id)
+        }
+        let early = try await LibrarySync.keepBoth(id, root: b, cloud: cloud, timeout: .zero, now: start, take: take)
+        XCTAssertNil(early, "the other version hasn't all come down")
+        XCTAssertNotNil(SyncState.read(b).itemWaits[id])
+        let late = try await LibrarySync.keepBoth(id, root: b, cloud: cloud, timeout: .zero, now: later, take: take)
+        XCTAssertNil(late, "nor will it, for all Keep Both can tell")
+        XCTAssertEqual(asked.withLock { $0 }, 0, "the editor keeps the notebook meanwhile")
+
+        // Closed, a pass goes on waiting too: B's isn't made the copy, which is always the older.
+        let theirs = try XCTUnwrap(LibrarySync.stamp(ofPackage: cloud.package(id)))
+        let pass = try await LibrarySync.run(root: b, cloud: cloud, now: later)
+        XCTAssertEqual(pass.waiting, [id])
+        XCTAssertEqual(pass.conflictCopies, [])
+        XCTAssertEqual(LibrarySync.stamp(ofPackage: cloud.package(id)), theirs)
+        let after = await titles(on: b)
+        XCTAssertEqual(after, ["Written on B"])
+    }
+
+    func testKeepBothMakesNoCopyWhileTheNewerVersionWaitsForAFile() async throws {
+        let id = try await shared("Physics"), b = b!
+        try await write(id, on: b, title: "Written on B", after: 5)
+        try await soundNobodyHas(in: id)
+        let start = Date.now, asked = OSAllocatedUnfairLock(initialState: 0)
+        let take: @Sendable (UUID, Bool) async -> NotebookPackage? = { id, _ in
+            asked.withLock { $0 += 1 }
+            return NotebookPackage(root: b, id: id)
+        }
+        let early = try await LibrarySync.keepBoth(id, root: b, cloud: cloud, timeout: .zero, now: start, take: take)
+        XCTAssertNil(early)
+        let before = await titles(on: b)
+        XCTAssertEqual(before, ["Written on B"], "B's version isn't copied before A's can take its place")
+        XCTAssertEqual(asked.withLock { $0 }, 0, "and the editor keeps the notebook")
+
+        let late = try await LibrarySync.keepBoth(id, root: b, cloud: cloud, timeout: .zero, now: start.addingTimeInterval(LibrarySync.itemPatience + 60), take: take)
+        XCTAssertEqual(late?.pulled, true)
+        let after = await titles(on: b)
+        XCTAssertEqual(after, ["Physics", "Written on B (conflicted copy)"])
+    }
+
     func testKeepBothDoesNothingWithOnlyOneVersionChanged() async throws {
         let id = try await shared("Physics")
         try await write(id, on: b, title: "Written on B", after: 5)

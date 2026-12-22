@@ -66,7 +66,7 @@ struct OnThisDayCard: View {
             Button(action: onHide) { Label("Hide for Today", systemImage: "eye.slash") }
             Button(action: onTurnOff) { Label("Turn Off On This Day", systemImage: "clock.badge.xmark") }
         }
-        .task(id: "\(memory.page?.thumbnailKey ?? "")|\(night)|\(evenHighlights)") { await loadImage() }
+        .task(id: "\(memory.page?.thumbnailKey ?? "")|\(night)|\(evenHighlights)|\(store.indexVersion)") { await loadImage() }
     }
 
     @ViewBuilder

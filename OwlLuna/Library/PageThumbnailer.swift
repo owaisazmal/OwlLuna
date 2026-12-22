@@ -31,20 +31,55 @@ enum PageThumbnailer {
         let key = file.path(percentEncoded: false)
         if let hit = memory.value(key, create: { nil }) { return hit.image }
         let assets = package.assetsDirectory
-        let image = await Task.detached(priority: .utility) { () -> UIImage? in
-            if let data = try? Data(contentsOf: file), let image = UIImage(data: data) { return image.preparingForDisplay() ?? image }
-            let ink: PKDrawing
-            switch await package.readInk(page.id) {
-            case .ink(let drawing, _): ink = drawing
-            case .empty, .quarantined, .cancelled: ink = PKDrawing()
+        // One drawn without a picture or voice note is kept apart in memory, so it isn't shown once the file is there.
+        let lacking = itemFiles(of: page, in: assets).lacking
+        if lacking > 0, let hit = memory.value("\(key)#\(lacking)", create: { nil }) { return hit.image }
+        let drawn = await Task.detached(priority: .utility) {
+            await settled(page, in: assets, lacking: lacking) { reading -> UIImage in
+                if reading, let data = try? Data(contentsOf: file), let image = UIImage(data: data) { return image.preparingForDisplay() ?? image }
+                let ink: PKDrawing
+                switch await package.readInk(page.id) {
+                case .ink(let drawing, _): ink = drawing
+                case .empty, .quarantined, .cancelled: ink = PKDrawing()
+                }
+                let image = render(page: page, ink: ink, assets: assets, night: night, even: even)
+                if let png = image.pngData() { try? await package.writeThumbnail(png, pageID: page.id, key: name) }
+                return image
             }
-            let image = render(page: page, ink: ink, assets: assets, night: night, even: even)
-            if let png = image.pngData() { try? await package.writeThumbnail(png, pageID: page.id, key: name) }
-            return image
         }.value
-        if let image { _ = memory.value(key) { SharedUIImage(image: image) } }
-        return image
+        _ = memory.value(drawn.lacking > 0 ? "\(key)#\(drawn.lacking)" : key) { SharedUIImage(image: drawn.made) }
+        return drawn.made
     }
+
+    /// How many pictures and voice notes `page` names, and how many of them aren't in `assets`.
+    static func itemFiles(of page: NotebookPage, in assets: URL) -> (named: Int, lacking: Int) {
+        guard page.hasItems else { return (0, 0) }
+        let files = page.items.flatMap(\.files)
+        return (files.count, files.count { !FileManager.default.fileExists(atPath: assets.appending(path: $0).path(percentEncoded: false)) })
+    }
+
+    /// What `make` gives, made once more without the saved thumbnail if one of the page's pictures or voice notes came
+    /// or went meanwhile, and how many the page is then without.
+    nonisolated(nonsending) static func settled<Made>(_ page: NotebookPage, in assets: URL, lacking: Int,
+                                                     make: (_ reading: Bool) async -> Made) async -> (made: Made, lacking: Int) {
+        let made = await make(true), now = itemFiles(of: page, in: assets).lacking
+        guard now != lacking else { return (made, lacking) }
+        return (await make(false), now)
+    }
+
+    /// What the index keeps of a first page: its thumbnail's key and, when the page names pictures or voice notes, how
+    /// many of them are on the device. A cover drawn from the page without one is drawn again once it is there.
+    static func firstPageKey(for page: NotebookPage, assets: URL) -> String {
+        let files = itemFiles(of: page, in: assets)
+        return files.named == 0 ? page.thumbnailKey : "\(page.thumbnailKey)\(filesMark)\(files.named - files.lacking)"
+    }
+
+    /// The thumbnail's key in what the index keeps of a first page.
+    static func thumbnailKey(inFirstPageKey key: String) -> String {
+        key.split(separator: filesMark, maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? key
+    }
+
+    static let filesMark: Character = "+"
 
     static func render(page: NotebookPage, ink: PKDrawing, assets: URL, night: Bool = false, even: Bool = EvenHighlights.isOn) -> UIImage {
         let interval = signposter.beginInterval("Thumbnail")
@@ -59,5 +94,12 @@ enum PageThumbnailer {
         let file = package.thumbURL(page.id, key: key(for: page, night: false, even: even))
         if FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) { return }
         _ = await thumbnail(package: package, page: page, even: even)
+    }
+
+    /// Draws the page a first-page cover shows when its thumbnail isn't on disk, or the cover would come out blank.
+    static func ensureFirstPage(for request: CoverRequest, root: StorageRoot) async {
+        guard request.spec.style == .firstPage, let file = request.firstPage,
+              !FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return }
+        await ensureFirstPage(root: root, notebookID: request.notebookID)
     }
 }

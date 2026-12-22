@@ -54,6 +54,12 @@ struct SyncState: Sendable, Equatable {
     var notebooks: [UUID: Date] = [:]
     /// Each notebook's Recently Deleted stamp at that time, which tells a restore made elsewhere since from none.
     var trashStamps: [UUID: Date] = [:]
+    /// Since when each notebook has been held back by a picture or voice note the synced copy names and is without.
+    var itemWaits: [UUID: Date] = [:]
+    /// Notebooks this device holds without such a file, which every pass looks for in the synced copy.
+    var itemless: Set<UUID> = []
+    /// Whether this device's notebooks were looked through for them once: 1.0.0 could lose one and keep no note of it.
+    var itemsChecked = false
     var folders: Set<UUID> = []
     /// Which folder list `folders` was agreed with. Nil from before lists were named, or with no list yet.
     var folderList: String?
@@ -72,8 +78,9 @@ struct SyncState: Sendable, Equatable {
     var holdsAnything: Bool { !notebooks.isEmpty || !folders.isEmpty || !smartShelves.isEmpty || !stickers.isEmpty || !papers.isEmpty }
 
     /// Nothing is agreed any more, so the next pass only adds: what is missing on either side is copied, never deleted.
+    /// What this device's notebooks are without is still looked for.
     mutating func startAgain() {
-        self = SyncState(account: account)
+        self = SyncState(itemless: itemless, itemsChecked: itemsChecked, account: account)
     }
 
     mutating func agree(on id: UUID, _ notebook: (modifiedAt: Date, library: LibraryState)) {
@@ -84,6 +91,26 @@ struct SyncState: Sendable, Equatable {
     mutating func forget(_ id: UUID) {
         notebooks[id] = nil
         trashStamps[id] = nil
+        itemWaits[id] = nil
+        itemless.remove(id)
+    }
+
+    /// A notebook was pulled, `lacking` such a file or with all of them.
+    mutating func took(_ id: UUID, lacking: Bool) {
+        itemWaits[id] = nil
+        if lacking { itemless.insert(id) } else { itemless.remove(id) }
+    }
+
+    /// Whether such a file is still waited for. Once it has held a notebook back for `LibrarySync.itemPatience`,
+    /// the notebook is taken without it.
+    func waitsForItems(of id: UUID, at now: Date) -> Bool {
+        itemWaits[id].map { now.timeIntervalSince($0) < LibrarySync.itemPatience } ?? true
+    }
+
+    /// Counts from `now`, unless it is counted already. A count from after `now` was made before the clock was set back.
+    mutating func holdForItems(_ id: UUID, at now: Date) {
+        if let since = itemWaits[id], since <= now { return }
+        itemWaits[id] = now
     }
 
     static func read(_ root: StorageRoot) -> SyncState {
@@ -95,6 +122,11 @@ struct SyncState: Sendable, Equatable {
         for (key, value) in json["trashStamps"]?.objectValue ?? [:] {
             if let id = UUID(uuidString: key), let date = value.dateValue { state.trashStamps[id] = date }
         }
+        for (key, value) in json["itemWaits"]?.objectValue ?? [:] {
+            if let id = UUID(uuidString: key), let date = value.dateValue { state.itemWaits[id] = date }
+        }
+        state.itemless = Set(json["itemless"]?.arrayValue?.compactMap { $0.uuidValue } ?? [])
+        state.itemsChecked = json["itemsChecked"]?.boolValue ?? false
         state.folders = Set(json["folders"]?.arrayValue?.compactMap { $0.uuidValue } ?? [])
         state.folderList = json["folderList"]?.stringValue
         state.smartShelves = Set(json["smartShelves"]?.arrayValue?.compactMap { $0.uuidValue } ?? [])
@@ -114,6 +146,11 @@ struct SyncState: Sendable, Equatable {
             "stickers": .array(stickers.sorted().map(JSONValue.string)),
             "papers": .array(papers.sorted().map(JSONValue.string)),
         ]
+        if !itemWaits.isEmpty {
+            values["itemWaits"] = .object(Dictionary(uniqueKeysWithValues: itemWaits.map { ($0.key.uuidString, ManifestCodec.encodeDate($0.value)) }))
+        }
+        if !itemless.isEmpty { values["itemless"] = .array(itemless.map(\.uuidString).sorted().map(JSONValue.string)) }
+        if itemsChecked { values["itemsChecked"] = .bool(true) }
         if let folderList { values["folderList"] = .string(folderList) }
         if !smartShelves.isEmpty { values["smartShelves"] = .array(smartShelves.map(\.uuidString).sorted().map(JSONValue.string)) }
         if let shelfList { values["shelfList"] = .string(shelfList) }
