@@ -1008,6 +1008,8 @@ extension LibraryStore {
         // A change still waiting to be written goes in first, or the index would take the file from before it.
         await finishWritingNotebooks()
         let named = report.map { Set($0.pulled + $0.stateReceived + $0.conflictCopies) } ?? []
+        // A page drawn while the sync was changing its notebook may show it as it was.
+        if report?.pulled.isEmpty == false { PageThumbnailer.forget() }
         await readAgain(rescanning: named)
         await settleJournal()
     }

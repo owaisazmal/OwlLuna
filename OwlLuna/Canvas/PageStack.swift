@@ -69,6 +69,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private var night = false
     private var isApplyingDrawing = false
     private var isBaking = false
+    /// The pinch's scale the pages were last placed at.
+    private var placedScale: CGFloat = 1
     private var paperLevel = 0
     private var lastBounds: CGRect = .zero
     private var isModalShowing = false
@@ -898,6 +900,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// Nothing is built before the first layout, which goes to the page the editor opens at and lays a board out alone.
     private func updateWindow(force: Bool = false) {
         guard isViewLoaded, lastBounds != .zero, !isBaking, let visible = visibleRange() else { return }
+        placedScale = scrollView.zoomScale
         let count = pages.count
         let window = layout.alone.map { $0...$0 } ?? max(0, visible.lowerBound - 1)...min(count - 1, visible.upperBound + 1)
         if force || window != canvasWindow {
@@ -4480,7 +4483,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard !isBaking else { return }
-        updateWindow()
+        // UIKit reports a scroll at a new zoom before it has moved to its place there: far down the pages, that is another page.
+        if self.scrollView.zoomScale == placedScale { updateWindow() }
         trackInkDrag()
         trackEndPull()
     }
@@ -4519,7 +4523,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
         guard !isBaking else { return }
         updateInsets()
-        updateWindow()
+        // Springing back from below the smallest zoom, pages only slide off, so they stay as they are until it ends.
+        if !self.scrollView.isZoomBouncing || self.scrollView.zoomScale < placedScale { updateWindow() }
         trackInkDrag()
     }
 

@@ -1792,15 +1792,52 @@ final class SyncTests: XCTestCase {
 
             // It was only behind, on a device that was away for longer than the day.
             try Data([1, 2, 3]).write(to: cloud.package(notes.id).appending(path: file))
-            let read = LibraryIndex.manifestDate(ofPackage: b.package(notes.id))
+            // A page was drawn without it meanwhile.
+            let kept = NotebookPackage(root: b, id: notes.id), read = Date.now.addingTimeInterval(-3600)
+            try await kept.writeThumbnail(Data([1]), pageID: notes.pages[0].id, key: "without")
+            try FileManager.default.setAttributes([.modificationDate: read], ofItemAtPath: kept.manifestURL.path(percentEncoded: false))
             let found = try await sync(b, at: start.addingTimeInterval(day + 180))
             XCTAssertEqual(found.pulled, [notes.id], "\(title): it is taken as soon as it is there")
             XCTAssertTrue(has(file, in: b.package(notes.id)), title)
-            XCTAssertNotEqual(LibraryIndex.manifestDate(ofPackage: b.package(notes.id)), read, "\(title): and the library reads the notebook again, as after a pull")
+            XCTAssertFalse(has("thumbs", in: b.package(notes.id)), "\(title): what was drawn without it goes")
+            let date = try XCTUnwrap(LibraryIndex.manifestDate(ofPackage: b.package(notes.id)), title)
+            XCTAssertGreaterThan(date, read, "\(title): and the library reads the notebook again, as after a pull")
+            XCTAssertLessThan(date.timeIntervalSince(read), 1, "\(title): its date moves on a moment only, so ink a crash left behind stays the newer")
             XCTAssertFalse(SyncState.read(b).itemless.contains(notes.id), title)
             let quiet = try await sync(b)
             XCTAssertEqual(quiet, SyncReport(), title)
         }
+    }
+
+    func testAPassThatStoppedRightAfterTakingALateFileIsFinishedByTheNext() async throws {
+        let notes = try await makeNotebook("Trip", on: a)
+        let file = try await place(voice: false, in: notes.id, on: a, after: 60)
+        try await sync(a)
+        for package in [a.package(notes.id), cloud.package(notes.id)] {
+            try FileManager.default.removeItem(at: package.appending(path: file))
+        }
+        let start = Date.now
+        try await sync(b, at: start)
+        try await sync(b, at: start.addingTimeInterval(LibrarySync.itemPatience + 60))
+        XCTAssertTrue(SyncState.read(b).itemless.contains(notes.id))
+
+        // The file was copied in, and the app stopped before what was drawn without it was taken away.
+        let package = NotebookPackage(root: b, id: notes.id), orphan = UUID(), read = Date.now.addingTimeInterval(-3600)
+        try FileManager.default.createDirectory(at: package.assetsDirectory, withIntermediateDirectories: true)
+        try Data([1, 2, 3]).write(to: b.package(notes.id).appending(path: file))
+        try await package.writeThumbnail(Data([1]), pageID: notes.pages[0].id, key: "without")
+        // A page whose ink a crash left out of the manifest is newer than it.
+        try PKDrawing().dataRepresentation().write(to: package.inkURL(orphan))
+        try FileManager.default.setAttributes([.modificationDate: read], ofItemAtPath: package.manifestURL.path(percentEncoded: false))
+        try FileManager.default.setAttributes([.modificationDate: read.addingTimeInterval(5)], ofItemAtPath: package.inkURL(orphan).path(percentEncoded: false))
+
+        let next = try await sync(b, at: start.addingTimeInterval(LibrarySync.itemPatience + 120))
+        XCTAssertEqual(next, SyncReport(), "nothing came in this pass, so nothing is said to have")
+        XCTAssertFalse(has("thumbs", in: b.package(notes.id)), "what was drawn without the file goes")
+        XCTAssertGreaterThan(try XCTUnwrap(LibraryIndex.manifestDate(ofPackage: b.package(notes.id))), read, "and the library reads the notebook again")
+        XCTAssertFalse(SyncState.read(b).itemless.contains(notes.id))
+        let recovered = try await package.readManifest().recoveredPageIDs
+        XCTAssertEqual(recovered, [orphan], "the page a crash left out is still found")
     }
 
     func testAFileThatComesEndsTheCountAndTheNextOneIsWaitedForAfresh() async throws {

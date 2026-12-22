@@ -162,7 +162,7 @@ extension FolderTree {
 @MainActor
 enum LibraryIndex {
     private static let log = Logger(category: "index")
-    static let schemaNumber = 8
+    static let schemaNumber = 9
 
     /// Opens the index. A store that can't be opened is set aside (never deleted) and a fresh one is rebuilt
     /// from the manifests; if even that fails, the app runs on an in-memory index for this launch.

@@ -15,13 +15,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Zooming all the way out or in, far down a long PDF or notebook, no longer makes the pages vanish for a moment as you let go. After a zoom out from close up, a slow PDF also fills the screen sooner.
 - The request for a rating could come up over Face ID's own prompt, and after a notebook that failed to open, was never unlocked or was closed with changes it couldn't save. It now comes only after a notebook was open and closed saved, with the library in front and nothing over it.
 - In Chinese, the lists and sentences the app puts together are joined the way the language does. Sync notices, backup and notebook-file reports, a pen's description and what VoiceOver reads for a day in the writing calendar had English commas and spaces in them.
 - In French, VoiceOver read This Week's days as "sur lundi et mercredi". It now reads them after a comma.
 - A notebook that iCloud couldn't sync and the library couldn't name has a sentence of its own in each language. It was put together in English word order.
 - iCloud sync waits for a placed picture's file before it takes in a notebook that names it, as it does for a page's ink. The notebook could arrive without the picture, and writing in it then took the picture away on every device. A device that still has the file now keeps it and puts it back, and one that 1.0.0 left without it takes it from iCloud once it is there. A file that is on no device any more holds its notebook back for a day at most: the notebook then comes without it, and takes the file if it turns up later, when its pages and cover in the library are drawn again. Only a notebook with newer writing of its own on this device goes on waiting, so that writing is never sent over a version whose picture may still come.
 - A recording or voice note that a call, Siri or another app's sound stopped from playing shows as paused, and one tap carries on. It went on showing as playing.
-- The widget and Spotlight could show a blank page for a notebook whose cover is its first page, right after iCloud sync had changed that page. They now draw the page first.
+- A notebook whose cover is its first page could get a blank page for a cover after iCloud sync had changed the notebook: in the widget, in Spotlight, and at times in the library, where it then stayed. The page is now drawn first, a blank page is never kept as a cover, and covers left blank are drawn again.
 - On the New Notebook screen VoiceOver joins a paper's kind and colour the way each language does. The starters ran the two names together in German, French and Spanish, "Papier Gepunktet Elfenbein" for one, as did the cover's preview in German; they now say "in", "couleur" and "color" before the colour.
 
 ## [1.0.0] - 2026-12-20

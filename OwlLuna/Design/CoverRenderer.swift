@@ -26,7 +26,7 @@ struct CoverRequest: Sendable, Hashable {
 
 /// Draws covers with Core Graphics. Pure and thread-safe: every cover is a function of its request.
 enum CoverRenderer {
-    static let version = 5
+    static let version = 6
 
     /// How far the page block shows past the board on the fore-edge and the tail. Nothing below shelf sizes.
     static func pageBlockInsets(for size: CGSize) -> (right: CGFloat, bottom: CGFloat) {

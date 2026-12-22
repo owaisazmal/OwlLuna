@@ -691,12 +691,14 @@ enum LibrarySync {
         return url.contentModificationDate
     }
 
-    /// Copies one file over another, through a temporary name, so a reader never finds half of it.
-    private static func copy(_ source: URL, over target: URL) throws {
+    /// Copies one file over another, through a temporary name, so a reader never finds half of it. `placing` runs
+    /// with the copy made, just before it takes the other's place.
+    private static func copy(_ source: URL, over target: URL, placing: () -> Void = {}) throws {
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         let staged = target.deletingLastPathComponent().appending(path: ".\(UUID().uuidString).part")
         try fileManager.copyItem(at: source, to: staged)
+        placing()
         _ = try fileManager.replaceItemAt(target, withItemAt: staged)
     }
 
@@ -840,25 +842,35 @@ enum LibrarySync {
     /// any came, and whether the notebook is still without one.
     private static func bringItems(_ id: UUID, root: StorageRoot, cloud: CloudFolder) -> (came: Bool, lacking: Bool) {
         let fileManager = FileManager.default, here = root.package(id), lost = lostItemFiles(in: here)
-        guard !lost.isEmpty else { return (false, false) }
+        // What was drawn without them goes, and the manifest's date moves on so the library reads the notebook again.
+        // By a moment only: ink a crash left out of the manifest must stay the newer.
+        func forgetDrawings() {
+            try? fileManager.removeItem(at: here.appending(path: "thumbs"))
+            let manifest = manifestURL(of: here)
+            guard let date = manifest.contentModificationDate else { return }
+            try? fileManager.setAttributes([.modificationDate: date.addingTimeInterval(0.001)], ofItemAtPath: manifest.path(percentEncoded: false))
+        }
+        // Remembered as without one and no longer so: a pass may have stopped between taking it and tidying up.
+        guard !lost.isEmpty else {
+            forgetDrawings()
+            return (false, false)
+        }
         var came = 0
         do {
             try coordinated(reading: cloud.package(id)) { there in
                 for file in lost.sorted() {
                     let source = there.appending(path: file)
                     guard fileManager.fileExists(atPath: source.path(percentEncoded: false)), isOnDevice(source) else { continue }
-                    try copy(source, over: here.appending(path: file))
+                    // Before the first is in place as well as after the last, so a pass that stops in between
+                    // still has the library look again.
+                    try copy(source, over: here.appending(path: file)) { if came == 0 { forgetDrawings() } }
                     came += 1
                 }
             }
         } catch {
             log.error("taking a late file of \(id) failed: \(error.localizedDescription)")
         }
-        // Drawn without it so far. The manifest's new date has the library read the notebook again, as after a pull.
-        if came > 0 {
-            try? fileManager.removeItem(at: here.appending(path: "thumbs"))
-            try? fileManager.setAttributes([.modificationDate: Date.now], ofItemAtPath: manifestURL(of: here).path(percentEncoded: false))
-        }
+        if came > 0 { forgetDrawings() }
         return (came > 0, came < lost.count)
     }
 

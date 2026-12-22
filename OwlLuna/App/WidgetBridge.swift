@@ -46,9 +46,10 @@ enum WidgetBridge {
         let request = record.coverRequest(width: 176, scale: 2, colorScheme: .light, contrast: .standard, root: root)
         guard request.key != lastCoverKey else { return false }
         await PageThumbnailer.ensureFirstPage(for: request, root: root)
-        guard let png = await CoverCache.shared.image(for: request)?.pngData() else { return false }
+        guard let cover = await CoverCache.shared.cover(for: request), let png = cover.image.pngData() else { return false }
         try? png.write(to: file, options: .atomic)
-        lastCoverKey = request.key
+        // A cover whose page couldn't be read is a blank page, and is written again next time.
+        lastCoverKey = cover.isWhole ? request.key : nil
         return true
     }
 

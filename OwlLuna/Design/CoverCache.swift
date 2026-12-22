@@ -36,15 +36,21 @@ final class CoverCache: Sendable {
     /// away, a preview re-keyed), and returns nil then. Disk hits are decoded before they reach the main thread.
     /// `persist: false`, for the live preview, skips the disk and the shared memory cache.
     func image(for request: CoverRequest, persist: Bool = true) async -> UIImage? {
+        await cover(for: request, persist: persist)?.image
+    }
+
+    /// `image(for:)`, and whether the cover is whole. One that shows the page and couldn't read it is a blank page:
+    /// shown for now and not kept, so the page is read the next time.
+    func cover(for request: CoverRequest, persist: Bool = true) async -> (image: UIImage, isWhole: Bool)? {
         let key = request.key
-        if let image = cached(key) { return image }
+        if let image = cached(key) { return (image, true) }
         let directory = directory
         let signposter = signposter
-        let work = Task.detached(priority: Task.currentPriority) { () -> UIImage? in
+        let work = Task.detached(priority: Task.currentPriority) { () -> (image: UIImage, isWhole: Bool)? in
             let file = directory.appending(path: "\(key).png")
             if persist, let data = try? Data(contentsOf: file), let image = UIImage(data: data, scale: request.scale) {
                 Self.markUsed(file)
-                return image.preparingForDisplay() ?? image
+                return (image.preparingForDisplay() ?? image, true)
             }
             if Task.isCancelled { return nil }
             let interval = signposter.beginInterval("Cover render")
@@ -55,15 +61,16 @@ final class CoverCache: Sendable {
             if Task.isCancelled { return nil }
             let image = CoverRenderer.render(request, firstPage: firstPage)
             signposter.endInterval("Cover render", interval)
-            if persist, !Task.isCancelled {
+            let isWhole = request.spec.style != .firstPage || request.firstPage == nil || firstPage != nil
+            if persist, isWhole, !Task.isCancelled {
                 try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 if let png = image.pngData() { try? png.write(to: file, options: .atomic) }
             }
-            return image
+            return (image, isWhole)
         }
-        let image = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
-        if let image, persist { store(image, key: key) }
-        return image
+        let made = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+        if let made, persist, made.isWhole { store(made.image, key: key) }
+        return made
     }
 
     /// Dates a file on use (at most daily), so the disk sweep removes covers nobody has looked at in a while.

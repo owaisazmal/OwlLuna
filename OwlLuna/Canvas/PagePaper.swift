@@ -110,7 +110,9 @@ final class PagePaperView: UIView {
         shown = wanted
         for (key, tile) in tiles {
             let current = key.density == density
-            if current ? !wanted.contains(column: key.column, row: key.row) : !tile.layer.frame.intersects(keep) { remove(key) }
+            // Pieces for a closer zoom that aren't drawn yet would only hold up the new ones.
+            let late = key.density > density && tile.work != nil
+            if current ? !wanted.contains(column: key.column, row: key.row) : late || !tile.layer.frame.intersects(keep) { remove(key) }
         }
         var missing: [(key: Key, pixels: CGRect, distance: CGFloat)] = []
         for row in wanted.rows {

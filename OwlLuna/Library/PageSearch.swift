@@ -249,7 +249,7 @@ private struct PageHitCard: View {
         .hoverEffect(.lift)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .task(id: "\(hit.page.thumbnailKey)-\(night)-\(evenHighlights)") {
+        .task(id: "\(hit.page.thumbnailKey)-\(night)-\(evenHighlights)-\(store.indexVersion)") {
             image = await PageThumbnailer.thumbnail(package: NotebookPackage(root: store.root, id: hit.notebookID), page: hit.page, night: night,
                                                   even: evenHighlights)
         }

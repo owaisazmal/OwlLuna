@@ -412,7 +412,7 @@ private struct CalendarPageCard: View {
                 .accessibilityHidden(true)
                 .onTapGesture(perform: action)
         }
-        .task(id: "\(entry.page.thumbnailKey)|\(isLocked)|\(night)|\(evenHighlights)") {
+        .task(id: "\(entry.page.thumbnailKey)|\(isLocked)|\(night)|\(evenHighlights)|\(store.indexVersion)") {
             guard !isLocked else { return image = nil }
             let loaded = await PageThumbnailer.thumbnail(package: NotebookPackage(root: store.root, id: notebookID), page: entry.page, night: night,
                                                               even: evenHighlights)

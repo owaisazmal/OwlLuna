@@ -65,8 +65,10 @@ final class SpotlightIndexer: NSObject, CSSearchableIndexDelegate {
 
     static func entries(_ records: [NotebookRecord]) -> [SpotlightEntry] {
         records.filter { !$0.isTrashed && !$0.isLocked }.map {
-            SpotlightEntry(id: $0.id, title: $0.title.orUntitled, pageCount: $0.pageCount,
-                           modifiedAt: $0.modifiedAt, coverKey: "\($0.coverStyleRaw)-\($0.clothRaw)-\($0.inksRaw)-\($0.coverSeed)-\($0.firstPageThumbKey ?? "")")
+            // A cover that shows the page is handed over again when covers are drawn anew: 1.0.0 could give a blank page.
+            let drawn = $0.coverStyleRaw == CoverStyle.firstPage.rawValue ? "-r\(CoverRenderer.version)" : ""
+            return SpotlightEntry(id: $0.id, title: $0.title.orUntitled, pageCount: $0.pageCount, modifiedAt: $0.modifiedAt,
+                                  coverKey: "\($0.coverStyleRaw)-\($0.clothRaw)-\($0.inksRaw)-\($0.coverSeed)-\($0.firstPageThumbKey ?? "")\(drawn)")
         }
     }
 
@@ -81,6 +83,36 @@ final class SpotlightIndexer: NSObject, CSSearchableIndexDelegate {
     static func removals(_ entries: [SpotlightEntry], known: [String: String]) -> [String] {
         let offered = Set(entries.map(\.id.uuidString))
         return known.keys.filter { !offered.contains($0) }.sorted()
+    }
+
+    /// A notebook's cover for Spotlight. None when the cover's page couldn't be read: no picture is better than a blank page.
+    static func picture(of record: NotebookRecord, root: StorageRoot) async -> Data? {
+        let request = record.coverRequest(width: 120, scale: 2, colorScheme: .light, contrast: .standard, root: root)
+        await PageThumbnailer.ensureFirstPage(for: request, root: root)
+        guard let cover = await CoverCache.shared.cover(for: request), cover.isWhole else { return nil }
+        return cover.image.jpegData(compressionQuality: 0.8)
+    }
+
+    /// What to hand Spotlight of the candidates, and the signature each is remembered by. An update cancelled for a
+    /// later one stops there, since a cover can come back empty then, and names the notebooks it leaves to that one.
+    static func items(for candidates: [SpotlightEntry], texts: [UUID: String], known: [String: String], records: [NotebookRecord],
+                      root: StorageRoot) async -> (items: [CSSearchableItem], signatures: [String: String], left: [UUID]) {
+        var items: [CSSearchableItem] = []
+        var signatures: [String: String] = [:]
+        for (place, entry) in candidates.enumerated() {
+            let text = texts[entry.id] ?? ""
+            let signature = entry.signature(textBytes: text.utf8.count)
+            guard known[entry.id.uuidString] != signature else { continue }
+            var thumbnail: Data?
+            if let record = records.first(where: { $0.id == entry.id }) { thumbnail = await picture(of: record, root: root) }
+            if Task.isCancelled { return (items, signatures, candidates[place...].map(\.id)) }
+            let item = CSSearchableItem(uniqueIdentifier: entry.id.uuidString, domainIdentifier: domain,
+                                        attributeSet: attributes(for: entry, text: text, thumbnail: thumbnail))
+            item.expirationDate = .distantFuture
+            items.append(item)
+            signatures[entry.id.uuidString] = signature
+        }
+        return (items, signatures, [])
     }
 
     static func attributes(for entry: SpotlightEntry, text: String, thumbnail: Data?) -> CSSearchableItemAttributeSet {
@@ -129,24 +161,10 @@ final class SpotlightIndexer: NSObject, CSSearchableIndexDelegate {
         checksEverything = false
         changed = []
         let texts = await Self.texts(for: candidates.map(\.id), in: container)
-        var items: [CSSearchableItem] = []
-        var signatures: [String: String] = [:]
-        for entry in candidates {
-            let text = texts[entry.id] ?? ""
-            let signature = entry.signature(textBytes: text.utf8.count)
-            guard known[entry.id.uuidString] != signature else { continue }
-            var thumbnail: Data?
-            if let record = records.first(where: { $0.id == entry.id }) {
-                let request = record.coverRequest(width: 120, scale: 2, colorScheme: .light, contrast: .standard, root: library.root)
-                await PageThumbnailer.ensureFirstPage(for: request, root: library.root)
-                thumbnail = await CoverCache.shared.image(for: request)?.jpegData(compressionQuality: 0.8)
-            }
-            let item = CSSearchableItem(uniqueIdentifier: entry.id.uuidString, domainIdentifier: Self.domain,
-                                        attributeSet: Self.attributes(for: entry, text: text, thumbnail: thumbnail))
-            item.expirationDate = .distantFuture
-            items.append(item)
-            signatures[entry.id.uuidString] = signature
-        }
+        let made = await Self.items(for: candidates, texts: texts, known: known, records: records, root: library.root)
+        // What an update cancelled for a later one didn't get to is looked at again by that one.
+        changed.formUnion(made.left)
+        let items = made.items, signatures = made.signatures
         if !items.isEmpty {
             do {
                 try await index.indexSearchableItems(items)
