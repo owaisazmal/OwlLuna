@@ -28,6 +28,8 @@ final class PluralTests: XCTestCase {
         XCTAssertEqual(try text("\(12) more matches", "en"), "12 more matches")
         XCTAssertEqual(try text("\(1) more matches", "de"), "1 weiterer Treffer")
         XCTAssertEqual(try text("\(3) more matches", "fr"), "3 autres résultats")
+        XCTAssertEqual(try text("\(1) pages", "zh-Hans"), "1 页", "Chinese has one form for every number")
+        XCTAssertEqual(try text("\(3) more matches", "zh-Hant"), "還有 3 個相符項目")
     }
 
     func testCountsInsideSentencesAgreeToo() throws {
@@ -51,6 +53,7 @@ final class PluralTests: XCTestCase {
         XCTAssertEqual(try caption(4, "en"), "pages")
         XCTAssertEqual(try caption(1, "de"), "Seite")
         XCTAssertEqual(try caption(0, "fr"), "page")
+        XCTAssertEqual(try caption(1, "zh-Hant"), "頁")
         XCTAssertEqual(String(localized: "This week: \(1) pages on \(1) days", bundle: try language("es", in: widgets), locale: Locale(identifier: "es")),
                        "Esta semana: 1 página en 1 día")
     }

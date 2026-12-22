@@ -477,7 +477,7 @@ final class NotebookFileTests: XCTestCase {
             "Import Notebooks…",
             "\(1) of \(3) files imported",
         ]
-        for code in ["de", "es", "fr"] {
+        for code in ["de", "es", "fr", "zh-Hans", "zh-Hant"] {
             let bundle = try XCTUnwrap(Bundle.main.path(forResource: code, ofType: "lproj").flatMap(Bundle.init(path:)))
             for message in messages {
                 let english = String(localized: message, bundle: .main, locale: Locale(identifier: "en"))

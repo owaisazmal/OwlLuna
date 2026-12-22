@@ -43,6 +43,13 @@ final class RatingAskTests: XCTestCase {
         XCTAssertTrue(closed(on: day(2 + RatingAsk.daysBetweenAsks), version: "1.1", defaults))
     }
 
+    func testSettingsOpensTheReviewSheetOfThisApp() throws {
+        let parts = try XCTUnwrap(URLComponents(url: RatingAsk.writeReviewURL, resolvingAgainstBaseURL: false))
+        XCTAssertEqual(parts.host, "apps.apple.com")
+        XCTAssertEqual(parts.path, "/app/id6821751487")
+        XCTAssertEqual(parts.queryItems, [URLQueryItem(name: "action", value: "write-review")])
+    }
+
     func testDueButNotAskedStaysDue() throws {
         let defaults = try ownSettings()
         for n in 0..<3 { _ = closed(on: day(n), defaults) }

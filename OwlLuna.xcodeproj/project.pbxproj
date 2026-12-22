@@ -264,6 +264,8 @@
 				es,
 				fr,
 				de,
+				"zh-Hans",
+				"zh-Hant",
 			);
 			mainGroup = 96D9BDA62C13E3AC00726199;
 			preferredProjectObjectVersion = 77;

@@ -18,6 +18,8 @@ export const metadata: Metadata = {
   verification: { google: site.googleSiteVerification.trim() || undefined },
   openGraph,
   twitter: { card: 'summary_large_image' },
+  // Safari on an iPad or iPhone shows a banner to get or open the app.
+  itunes: site.appStoreId ? { appId: site.appStoreId } : undefined,
 }
 
 export const viewport: Viewport = {

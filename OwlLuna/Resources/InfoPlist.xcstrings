@@ -52,6 +52,18 @@
             "state" : "translated",
             "value" : "OwlLuna lit les événements du jour pour les imprimer sur une page lorsque vous le demandez. Ils sont lus sur cet appareil et, une fois imprimés, font partie du carnet."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 会在你要求时读取今天的日程，并将其印到页面上。日程在此设备上读取，印上后即成为笔记本的一部分。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 會在你要求時讀取今天的活動，並將它們印在頁面上。這些活動是在這部裝置上讀取的，印出後即成為筆記本的一部分。"
+          }
         }
       }
     },
@@ -81,6 +93,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OwlLuna utilise l’appareil photo pour numériser du papier et prendre des photos pour vos carnets."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 使用相机扫描纸张，并为你的笔记本拍照。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 會使用相機掃描紙本文件，並為你的筆記本拍照。"
           }
         }
       }
@@ -112,6 +136,18 @@
             "state" : "translated",
             "value" : "OwlLuna utilise Face ID pour ouvrir les carnets que vous avez verrouillés."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 使用面容 ID 打开你已锁定的笔记本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 會使用 Face ID 打開你已鎖定的筆記本。"
+          }
         }
       }
     },
@@ -141,6 +177,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OwlLuna enregistre l’audio en même temps que vos notes lorsque vous touchez le bouton d’enregistrement."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当你轻点录音按钮时，OwlLuna 会在你记笔记的同时录制音频。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當你點一下錄音按鈕時，OwlLuna 會在你做筆記的同時錄音。"
           }
         }
       }
@@ -172,6 +220,18 @@
             "state" : "translated",
             "value" : "OwlLuna enregistre dans votre photothèque les images et les vidéos que vous exportez lorsque vous le choisissez."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 会在你选择时，将你导出的图片和视频保存到你的照片图库。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當你選擇儲存時，OwlLuna 會將你匯出的圖片和影片存到你的照片圖庫。"
+          }
         }
       }
     },
@@ -201,6 +261,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OwlLuna ajoute les photos que vous choisissez comme pages ou images dans vos carnets."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 会将你选取的照片作为页面或图片添加到笔记本中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 會將你挑選的照片加入筆記本，作為頁面或圖片。"
           }
         }
       }
@@ -232,6 +304,18 @@
             "state" : "translated",
             "value" : "OwlLuna met par écrit ce qui a été dit dans un enregistrement lorsque vous le demandez. L’enregistrement est transcrit sur cet appareil."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 会在你要求时将录音中说过的话转写成文字。录音在此设备上转写。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當你要求時，OwlLuna 會將錄音中說過的話寫下來。錄音會在這部裝置上轉錄。"
+          }
         }
       }
     },
@@ -259,6 +343,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sauvegarde OwlLuna"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 备份"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 備份"
           }
         }
       }
@@ -288,6 +384,18 @@
             "state" : "translated",
             "value" : "Carnet OwlLuna"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 笔记本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 筆記本"
+          }
         }
       }
     },
@@ -315,6 +423,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carnets OwlLuna"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 笔记本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 筆記本檔案"
           }
         }
       }
@@ -344,6 +464,18 @@
             "state" : "translated",
             "value" : "Page OwlLuna"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 页面"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 頁面"
+          }
         }
       }
     },
@@ -371,6 +503,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Onglet OwlLuna"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 标签页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OwlLuna 標籤頁"
           }
         }
       }

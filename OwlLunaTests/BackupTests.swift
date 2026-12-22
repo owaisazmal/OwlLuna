@@ -663,7 +663,7 @@ final class BackupTests: XCTestCase {
             "\(2) notebooks were already here, and took in flashcards and reviews from the backup.",
             "Flashcards couldn't be saved: \("Disk full")",
         ]
-        for code in ["de", "es", "fr"] {
+        for code in ["de", "es", "fr", "zh-Hans", "zh-Hant"] {
             let bundle = try XCTUnwrap(Bundle.main.path(forResource: code, ofType: "lproj").flatMap(Bundle.init(path:)))
             for message in messages {
                 let english = String(localized: message, bundle: .main, locale: Locale(identifier: "en"))

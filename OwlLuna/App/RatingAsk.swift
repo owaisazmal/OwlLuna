@@ -18,6 +18,9 @@ enum RatingAsk {
 
     static var appVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
 
+    /// The App Store's page with its review sheet open, for Settings › About.
+    static let writeReviewURL = URL(string: "https://apps.apple.com/app/id6821751487?action=write-review")!
+
     /// Counts the day a notebook was closed on, and says whether to ask now.
     static func notebookClosed(on date: Date = .now, version: String = appVersion, defaults: UserDefaults = .standard,
                                calendar: Calendar = .current) -> Bool {

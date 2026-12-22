@@ -65,4 +65,12 @@ final class LocalizationUITests: XCTestCase {
     func testTheAppSpeaksFrench() throws {
         tour(launch("fr", locale: "fr_FR"), "fr", settings: "Réglages", allNotebooks: "Tous les carnets", undo: "Annuler")
     }
+
+    func testTheAppSpeaksSimplifiedChinese() throws {
+        tour(launch("zh-Hans", locale: "zh_CN"), "zh-Hans", settings: "设置", allNotebooks: "所有笔记本", undo: "撤销")
+    }
+
+    func testTheAppSpeaksTraditionalChinese() throws {
+        tour(launch("zh-Hant", locale: "zh_TW"), "zh-Hant", settings: "設定", allNotebooks: "所有筆記本", undo: "還原")
+    }
 }
