@@ -104,7 +104,7 @@ A link's `destination` is a page, another notebook or a web address, stored unde
 
 ## Study tape
 
-`PageItem.Content.tape` is an item like a sticker and the only one drawn over the ink (`isOverInk`, `PageRenderer.drawOverInk`, `PageSlotView.raiseTape`). Lifting a strip only changes `EditorSession.liftedTapes`, which never reaches the document, so it has no undo step and a notebook always opens with its tape down.
+`PageItem.Content.tape` is an item like a sticker, drawn over the ink (`isOverInk`, `PageRenderer.drawOverInk`, `PageSlotView.raiseTape`) as only it and a voice note are. Lifting a strip only changes `EditorSession.liftedTapes`, which never reaches the document, so it has no undo step and a notebook always opens with its tape down.
 
 ## Flashcards
 
@@ -155,6 +155,14 @@ The entry goes into the manifest's `unfinishedRecordings` and is saved at once, 
 `AudioSessionOwner` is the only thing that changes `AVAudioSession`. While a recording runs nothing else plays, because playback under `playAndRecord` would record the speaker. `BackgroundRecording` stops a locked notebook's recording when its window goes to the background, so nothing is recorded behind a lock. A recording is never resumed after an interruption, even with `shouldResume`, because replay times ink from the recording's start and a gap would put it out of step.
 
 No file asks for more than the default protection (`completeUntilFirstUserAuthentication`), so recordings and saves can be written while the iPad is locked; with `complete` they would stop about ten seconds after locking.
+
+## Voice notes
+
+`PageItem.Content.voice` is an item drawn over the ink like study tape, so a tap reaches it. `VoiceNote` holds its audio's file in `assets/`, its length, a name and up to 256 steps of loudness written as hex digits, which `VoiceNoteArt` draws as the label's wave. The manifest names the file (`PageItem.files`), so garbage collection keeps it and sync waits for it. 1.0.0 keeps the item, and so its audio, as a kind it doesn't know.
+
+Undo restores whole pages, so a note isn't in the document while it records. `NotebookRecorder` holds it as a `PendingVoiceNote`, the page stack adds it to the page it shows (`PageStackController.shown`), and `NotebookDocument.finishVoiceNote` puts it on the page as one undo step when recording stops. Until then it stays the recorder's `pendingNote`, and a note or recording asked for meanwhile starts once it has landed. Its unfinished entry carries the label's place (`notePlace`), so a note cut off by a quit is put on its page when the notebook next opens, with a flat wave, or joins the recordings if the page is gone.
+
+The label's time and wave come from `NotebookRecorder.noteLive`, which the page stack reads ten times a second while a note records or plays. A note plays through the recordings' player at normal speed, so one thing plays at a time and nothing plays while anything records. `-fakeMicrophone` records silence (`SilentTake`) where there is no microphone, as on a test runner.
 
 ## Replaying a recording
 
@@ -224,7 +232,7 @@ A page range is `Input.narrowed(to:)`, which keeps the whole notebook so links u
 
 ## SVG export
 
-`NotebookExporter.exportSVG` writes one file a page from `PageSVG`: a `paper` group (the colour as a `<rect>`, and ruling, an imported page or a photo as one picture), an `items` group with each picture, sticker, text box and link as an `<image>` of it alone placed by a `transform`, the `ink` group, and a `tape` group over it. Pictures are base64 in `xlink:href`, PNG where see-through and JPEG for opaque photos, at 2 pixels a point for paper and 3 for items, and never over 4096 pixels. A text box keeps its words in a `<desc>`.
+`NotebookExporter.exportSVG` writes one file a page from `PageSVG`: a `paper` group (the colour as a `<rect>`, and ruling, an imported page or a photo as one picture), an `items` group with each picture, sticker, text box and link as an `<image>` of it alone placed by a `transform`, the `ink` group, and a `tape` group over it for study tape and voice notes. Pictures are base64 in `xlink:href`, PNG where see-through and JPEG for opaque photos, at 2 pixels a point for paper and 3 for items, and never over 4096 pixels. A text box keeps its words in a `<desc>`.
 
 `InkSVG` writes one child of the `ink` group for each stroke, `ink-1` onwards in the order written. Pen, fineliner and fountain pen use the geometry `InkVectors` gives the PDF (`round`, `oval`, `swept`), and the fountain pen's hulls are merged into one outline with `CGPath.normalized`. The inks the PDF draws as pictures are flat shapes here: what their tip sweeps and one opacity, fitted to PencilKit's own pictures. The highlighter has `mix-blend-mode: multiply`, which only reaches the paper while no group above `ink` has an opacity, a clip or a filter. A stroke rubbed out in part carries a `<clipPath>`, and one stretched unevenly a `matrix`. `InkSVGTests` and `PageSVGTests` draw what was written with a small reader and compare it with `InkVectors` and `PageRenderer`.
 
@@ -353,7 +361,7 @@ Markers are cleared after a year (`DeleteMarker.keptForDays`), four times the lo
 
 #### Copying and downloading
 
-A push copies changed files through a temporary name and writes the manifest last. A notebook new to the container is assembled as `<id>-<random>.uploading` and moved into place whole, so a cut-off upload never leaves a package without its manifest. A pull assembles in `Arriving/`, checks the package holds everything the manifest names (`isWhole`: each page's ink matches its `inkHash`, every asset is there) and swaps it in whole. iCloud downloads a package's files in its own order, so another device's manifest can arrive before its ink; such a notebook waits with nothing agreed, so a change made here meanwhile becomes a conflict, never a push over writing it missed. The manifest is the seal: it goes last and hashes every page, and assets are UUID-named and never rewritten. Container writes go through `NSFileCoordinator`.
+A push copies changed files through a temporary name and writes the manifest last. A notebook new to the container is assembled as `<id>-<random>.uploading` and moved into place whole, so a cut-off upload never leaves a package without its manifest. A pull assembles in `Arriving/`, checks the package holds everything the manifest names (`isWhole`: each page's ink matches its `inkHash`, every asset is there) and swaps it in whole. 1.0.0 didn't wait for the file of a placed picture, nor of a voice note it doesn't know, so a device on it can take a notebook before the file has arrived and push it back without, which removes the file from the container. So a pull keeps such a file when this device has it and the manifest still names it, and copies it back to the container; one this device was already without isn't waited for, and a push leaves it in the container. iCloud downloads a package's files in its own order, so another device's manifest can arrive before its ink; such a notebook waits with nothing agreed, so a change made here meanwhile becomes a conflict, never a push over writing it missed. The manifest is the seal: it goes last and hashes every page, and assets are UUID-named and never rewritten. Container writes go through `NSFileCoordinator`.
 
 A pass first downloads only the small files it decides on (`LibrarySync.deciding`), then fetches only what a changed notebook lacks. `CloudFiles.download` waits up to 60 s, or 10 s with nothing arriving; a notebook still missing files waits for the next pass. After a good pass, in-step assets are evicted from the container once uploaded (`CloudFiles.evict`); ink, manifests and text stay, since every push compares them. `SyncCostTests` swaps `CloudAccess` for a folder that leaves `.icloud` placeholders.
 

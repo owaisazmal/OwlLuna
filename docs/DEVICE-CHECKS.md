@@ -457,6 +457,22 @@ Set a passcode and Auto-Lock at 2 minutes, use two notebooks (one locked), and p
 
 Expect: in step 1 the indicator shows, no notice appears, the iPad locks as usual, and recordings run their full length without gaps. In step 2 the other window can neither play nor record while the first carries on, and closing the first leaves "Recording stopped at … when its window was closed." Step 3 keeps the iPad awake, then "… when the notebook locked." Step 4 gives "… when another app needed the microphone" and "… when the iPad's cover was closed", keeps the audio up to the call, and shows no save error. Step 5 gives "… when OwlLuna quit" and plays to the cut. Every recording shares as `.m4a`, and none lists as 0:00.
 
+## Voice notes
+
+With speech playing, on a page of handwriting:
+
+1. Choose + › Voice Note. Write a line while it records, and tap the label after about twenty seconds.
+2. Tap it, tap it again, and once more. Let it play to its end.
+3. Hold it: move it, resize and turn it, then Rename, Share Audio…, Duplicate and Delete. Undo twice.
+4. Start a note and lock the iPad for a minute. Start another and swipe OwlLuna away, then open the notebook.
+5. Start Record Audio, then try + › Voice Note and tap a note.
+6. Play a note and ask Siri the time, then tap the note.
+7. With iCloud sync on and a second device showing its library, record a note of a minute and close the notebook.
+
+Expect: the label lands in the middle of the page already recording, its wave rising and falling with the voice and its time running, and the bar's record button shows the same time. A tap stops it and the wave of the whole note stays. A tap plays it, the next holds it and the next goes on, with the wave filling as it plays. The shared file is an `.m4a` with the note's name. In step 4 the first note runs its whole length; the second is on its page when the notebook opens, with a flat wave, and plays to the cut. In step 5 Voice Note is greyed out and a notice says a note can't play while a recording is being made. In step 6 the note shows as held where Siri stopped it, and the tap carries on. In step 7 the note plays on the second device as soon as the notebook shows it.
+
+A voice note has only been recorded with a stand-in that writes silence (`-fakeMicrophone`), so the microphone, the wave's levels, a locked iPad, Siri and a second device are untested.
+
 ## Study guide
 
 On iPadOS 26 with Apple Intelligence, use a page of handwritten lecture notes and a 30-page notebook or long PDF.

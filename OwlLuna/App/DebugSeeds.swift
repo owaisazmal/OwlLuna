@@ -47,6 +47,22 @@ enum ReplaySeed {
     }
 }
 
+/// A notebook with a named voice note on its first page, eight seconds of silence (`-seedVoice`).
+enum VoiceSeed {
+    static func write(root: StorageRoot) async {
+        let paper = PageDefaults(template: .narrowRuled, paperColor: .white, pageSize: .letter)
+        var page = paper.newPage()
+        let file = "\(UUID().uuidString).wav", duration: TimeInterval = 8
+        let note = VoiceNote(file: file, duration: duration, levels: (0..<VoiceNote.levelCount).map { UInt8(2 + ($0 * 7) % 12) }, title: "Prof's hint")
+        page.items = [PageItem(content: .voice(note), center: CGPoint(x: 220, y: 200), size: VoiceNoteArt.size(for: note))]
+        let manifest = NotebookManifest(title: "Seminar", defaults: paper, pages: [page, paper.newPage()])
+        let package = NotebookPackage(root: root, id: manifest.id)
+        try? await package.create(manifest)
+        try? FileManager.default.createDirectory(at: package.assetsDirectory, withIntermediateDirectories: true)
+        try? ReplaySeed.silence(seconds: duration).write(to: package.assetURL(file))
+    }
+}
+
 /// Capital letters made of straight strokes, so tests have handwriting the recogniser can read.
 enum BlockLetters {
     private static let shapes: [Character: [[(CGFloat, CGFloat)]]] = [

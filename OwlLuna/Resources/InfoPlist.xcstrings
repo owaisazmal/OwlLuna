@@ -158,37 +158,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OwlLuna nimmt Audio parallel zu deinen Notizen auf, wenn du auf die Aufnahmetaste tippst."
+            "value" : "OwlLuna nimmt Audio parallel zu deinen Notizen auf, wenn du auf die Aufnahmetaste tippst oder eine Sprachnotiz hinzufügst."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "OwlLuna records audio alongside your notes when you tap the record button."
+            "value" : "OwlLuna records audio alongside your notes when you tap the record button or add a voice note."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OwlLuna graba audio junto con tus notas cuando tocas el botón de grabar."
+            "value" : "OwlLuna graba audio junto con tus notas cuando tocas el botón de grabar o añades una nota de voz."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OwlLuna enregistre l’audio en même temps que vos notes lorsque vous touchez le bouton d’enregistrement."
+            "value" : "OwlLuna enregistre l’audio en même temps que vos notes lorsque vous touchez le bouton d’enregistrement ou ajoutez une note vocale."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当你轻点录音按钮时，OwlLuna 会在你记笔记的同时录制音频。"
+            "value" : "当你轻点录音按钮或添加语音备忘时，OwlLuna 会在你记笔记的同时录制音频。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "當你點一下錄音按鈕時，OwlLuna 會在你做筆記的同時錄音。"
+            "value" : "當你點一下錄音按鈕或新增語音備忘時，OwlLuna 會在你做筆記的同時錄音。"
           }
         }
       }

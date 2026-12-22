@@ -105,7 +105,7 @@ private struct SyncNoticeCard: View {
         }
         ForEach(news.failed, id: \.self) { failure in
             SyncNoticeRow(systemImage: "exclamationmark.triangle", trouble: true,
-                          title: Text("\(store.record(failure.id)?.title ?? String(localized: "A notebook from iCloud")) didn't sync"),
+                          title: store.record(failure.id).map { Text("\($0.title) didn't sync") } ?? Text("A notebook from iCloud didn't sync"),
                           message: Text(failure.reason.message))
                 .accessibilityIdentifier("library.sync.failed")
         }

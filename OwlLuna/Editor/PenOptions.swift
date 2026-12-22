@@ -39,7 +39,7 @@ struct PenOptions: View {
                 InkLabel(kind: ink, breadth: pen.widthTravel, ink: colour, paper: paper, night: night)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(pen.kindName).font(.headline).foregroundStyle(Color.ink)
-                    Text(pen.opacity < 1 ? "\(colourName), \(pen.opacityName)" : colourName).font(.footnote).foregroundStyle(Color.textSecondary)
+                    Text(pen.opacity < 1 ? String(localized: "\(colourName), \(pen.opacityName)") : colourName).font(.footnote).foregroundStyle(Color.textSecondary)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)

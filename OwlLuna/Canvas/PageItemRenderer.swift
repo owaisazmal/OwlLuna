@@ -3,7 +3,8 @@ import UIKit
 /// Draws everything placed on a page, back to front, in a y-down context scaled to `size`. Thread-safe.
 enum PageItemRenderer {
     /// Without `links`, a link shows its own label or a plain "Page": enough for a thumbnail.
-    /// Draws what lies under the ink, or with `overInk` the study tape that lies over it, leaving out any that is lifted.
+    /// Draws what lies under the ink, or with `overInk` the study tape and voice notes that lie over it, leaving out
+    /// tape that is lifted.
     static func draw(_ items: [PageItem], pageSize: CGSize, assets: URL, in ctx: CGContext, size: CGSize, onDark: Bool = false, links: LinkTitles? = nil,
                      overInk: Bool = false, lifted: Set<UUID> = []) {
         guard !items.isEmpty, pageSize.width > 0 else { return }
@@ -33,6 +34,8 @@ enum PageItemRenderer {
                 PageLinkArt.draw(title: title, kind: link.kind, resolved: links?.resolves(link) ?? true, in: ctx, rect: rect)
             case .tape(let color):
                 TapeArt.draw(color, in: ctx, rect: rect)
+            case .voice(let note):
+                VoiceNoteArt.draw(note, in: ctx, rect: rect)
             case .unknown:
                 break
             }

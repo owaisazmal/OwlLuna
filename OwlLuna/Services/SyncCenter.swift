@@ -593,7 +593,7 @@ final class SyncCenter {
         guard let lastReport else { return nil }
         let parts = lastReport.parts + (uploadCount == nil ? uploads.parts : [])
         guard !parts.isEmpty else { return uploadCount == nil ? String(localized: "Everything is up to date") : nil }
-        return parts.joined(separator: ", ")
+        return parts.commaJoined
     }
 
     /// What is shown now, less what was put away and hasn't changed since.

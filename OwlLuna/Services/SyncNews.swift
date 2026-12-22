@@ -56,7 +56,12 @@ extension SyncReport {
         return parts
     }
 
-    var summary: String { parts.isEmpty ? String(localized: "Everything is up to date") : parts.joined(separator: ", ") }
+    var summary: String { parts.isEmpty ? String(localized: "Everything is up to date") : parts.commaJoined }
+}
+
+extension [String] {
+    /// Phrases one after another, with the comma of the language between them.
+    var commaJoined: String { dropFirst().reduce(first ?? "") { String(localized: "\($0), \($1)") } }
 }
 
 extension SyncFailure.Reason {

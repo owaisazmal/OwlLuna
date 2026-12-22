@@ -251,6 +251,8 @@ struct LibraryRootView: View {
                 window.active = nil
                 libraryWaits = false
                 if $0 != nil { askForRating() }
+            } else {
+                window.closedSaved = false
             }
             rememberWindow()
         }
@@ -483,14 +485,22 @@ struct LibraryRootView: View {
     }
 
     private func askForRating() {
-        guard RatingAsk.isAllowed, RatingAsk.notebookClosed() else { return }
+        // Not after a close that went wrong, nor when the notebook only made way for another.
+        guard window.takeClosedSaved(), !performingAction, RatingAsk.isAllowed, RatingAsk.notebookClosed() else { return }
         Task {
             // Once the editor has gone back into its cover, and only if nothing else came in front.
             try? await Task.sleep(for: .seconds(1))
-            guard libraryInFront, syncQuestion == nil else { return }
+            guard libraryInFront, syncQuestion == nil, !performingAction, !NotebookLock.shared.isAsking, windowIsClear else { return }
             RatingAsk.asked()
             requestReview()
         }
+    }
+
+    /// This window is being worked in and shows nothing over the library. Left due otherwise, to ask another time.
+    private var windowIsClear: Bool {
+        guard let scene = UIApplication.shared.connectedScenes.first(where: { $0.session.persistentIdentifier == sceneID }) as? UIWindowScene,
+              scene.activationState == .foregroundActive else { return false }
+        return !scene.windows.contains { $0.rootViewController?.presentedViewController != nil }
     }
 
     private func quickNote() { createAndOpen { try await store.createQuickNote(folder: folder) } }

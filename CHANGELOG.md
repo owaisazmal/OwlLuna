@@ -11,9 +11,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Simplified and Traditional Chinese, in the app, its widgets, Siri phrases and permission messages. The translations have not yet been checked by native speakers.
 - Settings › About has Rate on the App Store, which opens OwlLuna's page there with the review form.
 - After a notebook has been closed on three different days, going back to the library asks once for a rating on the App Store. It asks at most once a version and not again within four months, and iOS shows it at most three times a year.
+- Voice notes on the page. Add › Voice Note puts a small label on the page and starts recording; keep writing, and tap the label to stop. A tap plays it where it lies and the next tap pauses it, with its wave filling as it plays. Hold it to move, resize or turn it, to name it, or to share its audio. A voice note belongs to its page: it is undone, duplicated, deleted and synced with it, shows in thumbnails and exports as its label, and is not in the Recordings list. Voice Note can also be a shortcut in the tool tray. (Issue 78)
 
 ### Fixed
 
+- The request for a rating could come up over Face ID's own prompt, and after a notebook that failed to open, was never unlocked or was closed with changes it couldn't save. It now comes only after a notebook was open and closed saved, with the library in front and nothing over it.
+- In Chinese, the lists and sentences the app puts together are joined the way the language does. Sync notices, backup and notebook-file reports, a pen's description and what VoiceOver reads for a day in the writing calendar had English commas and spaces in them.
+- In French, VoiceOver read This Week's days as "sur lundi et mercredi". It now reads them after a comma.
+- A notebook that iCloud couldn't sync and the library couldn't name has a sentence of its own in each language. It was put together in English word order.
+- iCloud sync waits for a placed picture's file before it takes in a notebook that names it, as it does for a page's ink. The notebook could arrive without the picture, and writing in it then took the picture away on every device. A device that still has the file now keeps it and puts it back.
+- A recording or voice note that a call, Siri or another app's sound stopped from playing shows as paused, and one tap carries on. It went on showing as playing.
 - On the New Notebook screen VoiceOver joins a paper's kind and colour the way each language does. The starters ran the two names together in German, French and Spanish, "Papier Gepunktet Elfenbein" for one, as did the cover's preview in German; they now say "in", "couleur" and "color" before the colour.
 
 ## [1.0.0] - 2026-12-20

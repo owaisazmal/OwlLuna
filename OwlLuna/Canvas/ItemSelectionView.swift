@@ -310,9 +310,9 @@ final class ItemSelectionView: UIView, UIGestureRecognizerDelegate {
         return changed
     }
 
-    /// VoiceOver's actions on the selection, which the selected item offers too. Tape lies over the ink, so it has no
-    /// place among the others to move to.
-    var arrangeActions: [UIAccessibilityCustomAction] { item.tape == nil ? steps + layers : steps }
+    /// VoiceOver's actions on the selection, which the selected item offers too. Tape and voice notes lie over the
+    /// ink, so they have no place among the others to move to.
+    var arrangeActions: [UIAccessibilityCustomAction] { item.isOverInk ? steps : steps + layers }
 
     private lazy var steps: [UIAccessibilityCustomAction] = {
         let move = ItemStep.spokenMove

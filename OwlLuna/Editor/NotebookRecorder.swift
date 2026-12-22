@@ -51,11 +51,56 @@ enum BackgroundRecording {
     static func keepsAwake(locked: Bool) -> Bool { locked }
 }
 
+/// What a recording is taken with: the microphone, or a stand-in where there is none.
+protocol AudioTake: AnyObject {
+    var isRecording: Bool { get }
+    var currentTime: TimeInterval { get }
+    func updateMeters()
+    func averagePower(forChannel channelNumber: Int) -> Float
+    func stop()
+}
+
+extension AVAudioRecorder: AudioTake {}
+
+#if DEBUG
+/// `-fakeMicrophone` stands this in for the microphone, which a test runner doesn't have: silence for as long as it ran.
+final class SilentTake: AudioTake {
+    private let url: URL
+    private let began = Date.now
+    private var length: TimeInterval?
+
+    init(url: URL) { self.url = url }
+
+    var isRecording: Bool { length == nil }
+    var currentTime: TimeInterval { length ?? Date.now.timeIntervalSince(began) }
+    func updateMeters() {}
+    /// Rises and falls, so the wave has a shape.
+    func averagePower(forChannel channelNumber: Int) -> Float { Float(-28 + 18 * sin(currentTime * 4)) }
+
+    func stop() {
+        guard length == nil else { return }
+        let length = Date.now.timeIntervalSince(began)
+        self.length = length
+        try? ReplaySeed.silence(seconds: max(length, 0.1)).write(to: url)
+    }
+}
+#endif
+
 /// Records and plays audio attached to a notebook. Files go into the package's `assets/`; entries into the manifest.
 @MainActor
 @Observable
 final class NotebookRecorder: NSObject {
     private(set) var isRecording = false
+    /// The voice note being recorded, or just recorded and on its way onto its page.
+    private(set) var pendingNote: PendingVoiceNote?
+    /// The voice note being played is the one `playingID` names.
+    private(set) var playsNote = false
+    /// Called when a voice note starts or stops recording or playing, or waits where it is, so its label can show it.
+    @ObservationIgnored var onNotesChange: (() -> Void)?
+    /// How loud the voice note being recorded has been, about ten readings a second.
+    @ObservationIgnored private var noteLevels: [UInt8] = []
+    /// How often a note's loudness is read while it records.
+    private static let noteStep: TimeInterval = 0.1
     /// Whole seconds recorded, all the record button shows, so it is redrawn once a second.
     private(set) var elapsed: TimeInterval = 0
     private(set) var playingID: UUID?
@@ -71,7 +116,11 @@ final class NotebookRecorder: NSObject {
 
     @ObservationIgnored private let document: NotebookDocument
     @ObservationIgnored var defaults: UserDefaults
-    @ObservationIgnored private var recorder: AVAudioRecorder?
+    @ObservationIgnored private var recorder: (any AudioTake)?
+    #if DEBUG
+    /// Records silence without asking for the microphone, for tests.
+    @ObservationIgnored var recordsSilence = LaunchOptions.arguments.contains("-fakeMicrophone")
+    #endif
     @ObservationIgnored private var player: AVAudioPlayer?
     /// The entry for the recording being made, already in the manifest as unfinished.
     @ObservationIgnored private var unfinished: RecordingEntry?
@@ -108,12 +157,16 @@ final class NotebookRecorder: NSObject {
     }
 
     /// iPadOS took the microphone away (a call, another app's sound, a cover closing): what was recorded is saved there.
+    /// What was playing has been stopped by it too, and waits where it is.
     @objc private nonisolated func sessionInterrupted(_ notification: Notification) {
         let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
         guard raw.flatMap(AVAudioSession.InterruptionType.init(rawValue:)) == .began else { return }
         let reason = (notification.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt).flatMap(AVAudioSession.InterruptionReason.init(rawValue:))
         let stop: RecordingStop = reason == .builtInMicMuted ? .coverClosed : .interrupted
-        Task { @MainActor in self.stopRecording(because: stop) }
+        Task { @MainActor in
+            self.stopRecording(because: stop)
+            self.pauseAndLetGo()
+        }
     }
 
     var recordings: [RecordingEntry] { document.manifest.recordings }
@@ -154,12 +207,42 @@ final class NotebookRecorder: NSObject {
         AudioSessionOwner.shared.releasePlayback(by: self)
     }
 
-    func startRecording() {
-        guard !document.isReadOnly else { return }
+    func startRecording() { startRecording(as: nil) }
+
+    /// Records a voice note: `item` is shown on its page while it records, and is put there when it stops.
+    func startVoiceNote(_ item: PageItem, onPage pageID: UUID) {
+        guard !isRecording else { return }
+        startRecording(as: PendingVoiceNote(item: item, pageID: pageID))
+    }
+
+    private var microphoneAllowed: Bool {
+        get async {
+            #if DEBUG
+            if recordsSilence { return true }
+            #endif
+            return await AVAudioApplication.requestRecordPermission()
+        }
+    }
+
+    private func claimMicrophone() async throws -> Bool {
+        #if DEBUG
+        if recordsSilence { return true }
+        #endif
+        return try await AudioSessionOwner.shared.claimRecording(for: self)
+    }
+
+    private func startRecording(as note: PendingVoiceNote?) {
+        guard !document.isReadOnly, pendingNote == nil || !isRecording else { return }
         let request = UUID()
         startingRecording = request
         Task {
-            guard await AVAudioApplication.requestRecordPermission() else {
+            // A voice note just stopped is put on its page first.
+            if pendingNote != nil { await document.finishPendingWork() }
+            guard pendingNote == nil else {
+                if startingRecording == request { startingRecording = nil }
+                return
+            }
+            guard await microphoneAllowed else {
                 errorMessage = (Device.isMac
                     ? String(localized: "Microphone access is off. Turn it on in System Settings › Privacy & Security › Microphone.")
                     : String(localized: "Microphone access is off. Turn it on in Settings › Privacy & Security › Microphone."))
@@ -168,7 +251,7 @@ final class NotebookRecorder: NSObject {
             do {
                 guard startingRecording == request else { return }
                 endPlayer()
-                let claimed = try await AudioSessionOwner.shared.claimRecording(for: self)
+                let claimed = try await claimMicrophone()
                 stopPlayback()
                 guard claimed else {
                     if startingRecording == request { startingRecording = nil }
@@ -183,18 +266,21 @@ final class NotebookRecorder: NSObject {
                 startingRecording = nil
                 stopPlayback()
                 try FileManager.default.createDirectory(at: document.package.assetsDirectory, withIntermediateDirectories: true)
-                let (recorder, file) = try makeRecorder()
-                recorder.delegate = self
+                let (recorder, file) = try makeRecorder(metered: note != nil)
                 self.recorder = recorder
                 var entry = RecordingEntry(id: UUID(), file: file, createdAt: .now, duration: 0)
                 entry.startedAt = entry.createdAt
+                entry.notePlace = note
                 unfinished = entry
                 document.beginRecording(entry)
                 inkedPages = []
+                noteLevels = []
+                pendingNote = note
                 isRecording = true
                 elapsed = 0
                 startTimer()
                 keepToTheLock()
+                if note != nil { onNotesChange?() }
             } catch {
                 if startingRecording == request { startingRecording = nil }
                 if recorder == nil { AudioSessionOwner.shared.releaseRecording(by: self) }
@@ -205,14 +291,26 @@ final class NotebookRecorder: NSObject {
     }
 
     /// Records to a file a cut-off recording can be read back from, or to an `.m4a` as before if that can't be made.
-    private func makeRecorder() throws -> (AVAudioRecorder, String) {
+    /// `metered` has it measure how loud the sound is, for a voice note's wave.
+    private func makeRecorder(metered: Bool) throws -> (any AudioTake, String) {
+        #if DEBUG
+        if recordsSilence {
+            let file = "\(UUID().uuidString).wav"
+            return (SilentTake(url: document.package.assetURL(file)), file)
+        }
+        #endif
+        func begins(_ recorder: AVAudioRecorder) -> Bool {
+            recorder.isMeteringEnabled = metered
+            recorder.delegate = self
+            return recorder.record()
+        }
         let file = "\(UUID().uuidString).\(RecordingFile.recordingExtension)"
-        if let recorder = try? AVAudioRecorder(url: document.package.assetURL(file), settings: RecordingFile.settings), recorder.record() {
+        if let recorder = try? AVAudioRecorder(url: document.package.assetURL(file), settings: RecordingFile.settings), begins(recorder) {
             return (recorder, file)
         }
         let fallback = "\(UUID().uuidString).m4a"
         let recorder = try AVAudioRecorder(url: document.package.assetURL(fallback), settings: RecordingFile.settings)
-        guard recorder.record() else { throw ImportError.unreadable }
+        guard begins(recorder) else { throw ImportError.unreadable }
         return (recorder, fallback)
     }
 
@@ -221,7 +319,7 @@ final class NotebookRecorder: NSObject {
         startingRecording = nil
         guard let recorder, var entry = unfinished else { return }
         let duration = recorder.isRecording ? recorder.currentTime : elapsed
-        recorder.delegate = nil
+        (recorder as? AVAudioRecorder)?.delegate = nil
         recorder.stop()
         self.recorder = nil
         unfinished = nil
@@ -230,11 +328,33 @@ final class NotebookRecorder: NSObject {
         IdleTimer.shared.hold(false, by: self)
         entry.createdAt = .now
         entry.duration = duration
-        entry.inkedPages = Array(inkedPages)
         if let reason { document.noteRecordingStopped(reason.message(at: duration)) }
-        document.finishRecording(entry)
+        if var note = pendingNote {
+            // Its label stays as it will be, until the document has the note.
+            let levels = VoiceNote.spread(noteLevels, over: VoiceNote.levelCount)
+            note.item.content = .voice(VoiceNote(file: "", duration: duration, levels: levels))
+            pendingNote = note
+            document.finishVoiceNote(entry, as: note) { [weak self] in
+                guard let self, self.pendingNote?.item.id == note.item.id else { return }
+                self.pendingNote = nil
+                self.onNotesChange?()
+            }
+            onNotesChange?()
+        } else {
+            entry.inkedPages = Array(inkedPages)
+            document.finishRecording(entry)
+        }
         saveStoppedRecording()
         AudioSessionOwner.shared.releaseRecording(by: self)
+    }
+
+    /// The voice note being recorded or played, as its label shows it at this moment.
+    var noteLive: VoiceNoteArt.Live {
+        if pendingNote != nil, let recorder, recorder.isRecording {
+            return VoiceNoteArt.Live(state: .recording, time: recorder.currentTime, levels: noteLevels)
+        }
+        if playsNote, let player { return VoiceNoteArt.Live(state: isPaused ? .paused : .playing, time: isPaused ? currentTime : player.currentTime) }
+        return VoiceNoteArt.Live()
     }
 
     /// Letting go of the audio session lets iPadOS suspend an app in the background, so the recording is saved under a background task.
@@ -264,14 +384,27 @@ final class NotebookRecorder: NSObject {
     /// Playback would switch the shared audio session away from recording, so it waits until recording stops.
     func togglePlayback(_ recording: RecordingEntry) {
         if playingID == recording.id { return stopPlayback() }
-        Task { await start(recording) }
+        Task { await start(recording.id, file: recording.file) }
+    }
+
+    /// A tap on a voice note plays it from its start; another holds it where it is, and the next carries on from there.
+    func toggleNote(_ item: PageItem) {
+        guard let note = item.voice else { return }
+        if playsNote, playingID == item.id { return isPaused ? resume() : pause() }
+        guard !isRecording else { return errorMessage = String(localized: "Voice notes can't play while a recording is being made.") }
+        Task { await start(item.id, file: note.file, asNote: true) }
+    }
+
+    /// The pages changed: a voice note taken off its page stops playing.
+    func pagesChanged() {
+        if playsNote, let playingID, !document.holdsItem(playingID) { stopPlayback() }
     }
 
     private static var playbackRefused: String { String(localized: "Recordings can't play while another notebook is recording.") }
     private static var playbackFailed: String { String(localized: "This recording couldn't be played.") }
 
     @discardableResult
-    private func start(_ recording: RecordingEntry) async -> Bool {
+    private func start(_ id: UUID, file: String, asNote: Bool = false) async -> Bool {
         guard !isRecording else { return false }
         endPlayer()
         let request = UUID()
@@ -282,8 +415,8 @@ final class NotebookRecorder: NSObject {
                 errorMessage = Self.playbackRefused
                 return false
             }
-            let player = try await Self.readyPlayer(for: document.package.assetURL(recording.file))
-            let deleted = !recordings.contains { $0.id == recording.id }
+            let player = try await Self.readyPlayer(for: document.package.assetURL(file))
+            let deleted = asNote ? !document.holdsItem(id) : !recordings.contains { $0.id == id }
             if lockStop != nil || deleted, startingPlayback == request { startingPlayback = nil }
             guard startingPlayback == request, !isRecording else {
                 if startingPlayback == nil, self.player == nil { AudioSessionOwner.shared.releasePlayback(by: self) }
@@ -292,11 +425,14 @@ final class NotebookRecorder: NSObject {
             startingPlayback = nil
             player.delegate = self
             speed = PlaybackSpeed.saved(in: defaults)
-            player.rate = Float(speed)
+            // A voice note has no speed of its own to set, so it plays as it was said.
+            player.rate = asNote ? 1 : Float(speed)
             player.play()
             self.player = player
-            playingID = recording.id
+            playingID = id
+            playsNote = asNote
             startTimer()
+            if asNote { onNotesChange?() }
             return true
         } catch {
             if startingPlayback == request { startingPlayback = nil }
@@ -308,7 +444,7 @@ final class NotebookRecorder: NSObject {
 
     /// Plays a recording from its start and stays on it when it ends, for replaying it with its ink.
     func beginReplay(_ recording: RecordingEntry) async -> Bool {
-        guard await start(recording) else { return false }
+        guard await start(recording.id, file: recording.file) else { return false }
         holdsAtEnd = true
         return true
     }
@@ -318,6 +454,7 @@ final class NotebookRecorder: NSObject {
         player.pause()
         isPaused = true
         report(player.currentTime)
+        if playsNote { onNotesChange?() }
     }
 
     /// Playback paused behind a lock, or for another notebook's recording, has let go of the session and takes it back first.
@@ -335,18 +472,20 @@ final class NotebookRecorder: NSObject {
                 guard lockStop == nil else { return AudioSessionOwner.shared.releasePlayback(by: self) }
                 player.play()
                 isPaused = false
+                if playsNote { onNotesChange?() }
             }
             return
         }
         player.play()
         isPaused = false
+        if playsNote { onNotesChange?() }
     }
 
     /// Playback goes on at `speed` from where it is; the position stays in the recording's own time.
     func setSpeed(_ speed: Double) {
         guard PlaybackSpeed.choices.contains(speed) else { return }
         self.speed = speed
-        player?.rate = Float(speed)
+        if !playsNote { player?.rate = Float(speed) }
         defaults.set(speed, forKey: SettingsKey.playbackSpeed)
     }
 
@@ -371,14 +510,17 @@ final class NotebookRecorder: NSObject {
     }
 
     private func endPlayer() {
+        let playedNote = playsNote
         player?.stop()
         player = nil
         startingPlayback = nil
         playingID = nil
+        playsNote = false
         currentTime = 0
         isPaused = false
         holdsAtEnd = false
         if !isRecording { stopTimer() }
+        if playedNote { onNotesChange?() }
     }
 
     fileprivate func playbackFinished() {
@@ -426,6 +568,18 @@ final class NotebookRecorder: NSObject {
                 if let transcript { return [try RecordingExport.write(transcript, named: name, into: folder)] }
                 return [try RecordingExport.copyAudio(of: recording, from: package, named: name, into: folder)]
             }
+        }.value
+    }
+
+    /// A voice note's audio under its name, in an export folder of its own for sharing. A locked notebook has to be
+    /// unlocked first; nil when it stays locked.
+    func files(sharing item: PageItem) async throws -> [URL]? {
+        guard let note = item.voice else { return nil }
+        if document.manifest.library.isLocked, !(await NotebookLock.shared.unlock(document.id, title: document.title)) { return nil }
+        let package = document.package, name = note.displayTitle
+        let audio = RecordingEntry(id: item.id, file: note.file, createdAt: .now, duration: note.duration)
+        return try await Task.detached(priority: .userInitiated) {
+            try ExportFolder.make(.export) { folder in [try RecordingExport.copyAudio(of: audio, from: package, named: name, into: folder)] }
         }.value
     }
 
@@ -504,9 +658,12 @@ final class NotebookRecorder: NSObject {
 
     private func startTimer() {
         stopTimer()
-        timer = Timer.scheduledTimer(withTimeInterval: player == nil ? 0.25 : 0.1, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: player == nil && pendingNote == nil ? 0.25 : Self.noteStep, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+        // A note's wave is read on these ticks, so they go on while the page is scrolled.
+        RunLoop.main.add(timer, forMode: pendingNote == nil ? .default : .common)
+        self.timer = timer
     }
 
     private func stopTimer() {
@@ -515,7 +672,17 @@ final class NotebookRecorder: NSObject {
     }
 
     private func tick() {
-        if let recorder, recorder.isRecording { elapsed = recorder.currentTime.rounded(.down) }
+        if let recorder, recorder.isRecording {
+            let whole = recorder.currentTime.rounded(.down)
+            if whole != elapsed { elapsed = whole }
+            if pendingNote != nil {
+                recorder.updateMeters()
+                // One for each step of time, also after a tick that came late, so the wave keeps to the sound.
+                let steps = recorder.currentTime / Self.noteStep
+                let due = steps >= 0 && steps < 1e6 ? Int(steps.rounded()) - noteLevels.count : 0
+                if due > 0 { noteLevels.append(contentsOf: repeatElement(VoiceNote.level(decibels: recorder.averagePower(forChannel: 0)), count: due)) }
+            }
+        }
         if let player, player.isPlaying { report(player.currentTime) }
     }
 }

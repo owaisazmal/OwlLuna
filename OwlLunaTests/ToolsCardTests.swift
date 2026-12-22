@@ -12,7 +12,7 @@ final class ToolsCardTests: XCTestCase {
 
     func testTheCardHoldsEveryShortcutOnceHelpersFirst() {
         XCTAssertEqual(ToolExtra.helpers, [.ruler, .shapes, .typing, .zoomWindow])
-        XCTAssertEqual(ToolExtra.additions, [.picture, .text, .sticker, .link, .tape])
+        XCTAssertEqual(ToolExtra.additions, [.picture, .text, .sticker, .link, .voice, .tape])
         XCTAssertEqual(Set(ToolExtra.helpers + ToolExtra.additions), Set(ToolExtra.allCases), "nothing is left to customise")
         XCTAssertEqual((ToolExtra.helpers + ToolExtra.additions).count, ToolExtra.allCases.count)
         XCTAssertEqual(ToolExtra.allCases.filter(\.changesThePen), [.ruler, .typing, .shapes], "the zoom window leaves the pen as it is")

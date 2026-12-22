@@ -8,6 +8,27 @@ private struct NoPasscode: Authenticating {
     func authenticate(reason: String) async -> Bool { false }
 }
 
+/// Keeps its question up until the test answers it.
+private final class HeldAuthenticator: Authenticating, @unchecked Sendable {
+    private let lock = NSLock()
+    private var answer: CheckedContinuation<Bool, Never>?
+
+    func isAvailable() -> Bool { true }
+
+    func authenticate(reason: String) async -> Bool {
+        await withCheckedContinuation { continuation in lock.withLock { answer = continuation } }
+    }
+
+    var isUp: Bool { lock.withLock { answer != nil } }
+
+    func pass() {
+        lock.withLock {
+            answer?.resume(returning: true)
+            answer = nil
+        }
+    }
+}
+
 /// Locked notebooks: the flag in the manifest and the index, who may open one, how the lock reaches another device,
 /// and what the widgets, Siri and a backup are told.
 @MainActor
@@ -39,6 +60,19 @@ final class LockTests: XCTestCase {
         XCTAssertTrue(decoded.library.isLocked)
         manifest.library.isLocked = false
         XCTAssertEqual(try ManifestCodec.decode(ManifestCodec.encode(manifest), fallbackID: manifest.id, fallbackDate: .now).manifest.library.isLocked, false)
+    }
+
+    func testTheLockSaysWhileItsQuestionIsUp() async throws {
+        let lock = NotebookLock(), held = HeldAuthenticator()
+        lock.authenticator = held
+        XCTAssertFalse(lock.isAsking)
+        let unlocking = Task { await lock.unlock(UUID(), title: "Diary") }
+        for _ in 0..<500 where !held.isUp { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(lock.isAsking, "nothing else is asked over Face ID")
+        held.pass()
+        let passed = await unlocking.value
+        XCTAssertTrue(passed)
+        XCTAssertFalse(lock.isAsking)
     }
 
     func testLockingReachesTheIndexAndTheFile() async throws {

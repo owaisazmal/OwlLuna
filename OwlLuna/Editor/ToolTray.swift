@@ -264,7 +264,7 @@ struct ToolTray: View {
     }
 
     private func extraButton(_ extra: ToolExtra) -> some View {
-        let isOn = toolbox.isOn(extra, zoomWindowOpen: session.isZoomWindowOpen)
+        let isOn = toolbox.isOn(extra, zoomWindowOpen: session.isZoomWindowOpen, recordingNote: session.isRecordingNote)
         return Button { use(extra) } label: { Label(extra.title, systemImage: extra.symbol) }
             .buttonStyle(TrayIconStyle(isOn: isOn))
             .accessibilityAddTraits(isOn ? .isSelected : [])

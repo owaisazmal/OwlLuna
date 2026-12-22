@@ -63,7 +63,7 @@ struct EditorScreen: View {
                 }
             } else if let failure {
                 EmptyShelf(title: String(localized: "This notebook couldn't be opened"), message: failure) {
-                    Button("Back to Library", action: onClose).buttonStyle(.owlLuna(.primary))
+                    Button("Back to Library") { leave() }.buttonStyle(.owlLuna(.primary))
                 }
             } else {
                 ProgressView().controlSize(.large)
@@ -88,7 +88,7 @@ struct EditorScreen: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .owlLunaCloseEditor)) { note in
             guard (note.object as? UUID) == notebookID else { return }
-            guard let document else { return onClose() }
+            guard let document else { return leave() }
             document.recorder?.shutdown()
             close()
         }
@@ -126,7 +126,7 @@ struct EditorScreen: View {
             guard (pane == .secondary ? window.beside?.id : window.selected) == notebookID else { return }
             _ = window.goesToItsWindow(notebookID, page: initialPageID)
             if pane != .secondary { window.closing = .tab }
-            return onClose()
+            return leave()
         }
         BenchProbes.phase("documentOpening")
         do {
@@ -174,8 +174,14 @@ struct EditorScreen: View {
                 await document.collectGarbage()
                 store.indexHandwriting(package: document.package, pages: document.pages)
             }
-            onClose()
+            leave(saved: !isCovered(document))
         }
+    }
+
+    /// Hands the pane back, saying whether the notebook was on show and is written to the device.
+    private func leave(saved: Bool = false) {
+        if pane != .secondary { window?.closedSaved = saved }
+        onClose()
     }
 
     /// The window went away with the editor still open: no UI to ask with, so save, and keep retrying if that fails.
@@ -206,9 +212,9 @@ struct EditorScreen: View {
     }
 
     private func closeWhileSaving() {
-        guard let document else { return onClose() }
+        guard let document else { return leave() }
         Self.keepUntilSaved(document, store: store)
-        onClose()
+        leave()
     }
 
     /// Keeps trying to save a document no editor holds, and indexes it once it is saved.

@@ -685,7 +685,9 @@ enum LibrarySync {
     private static func push(_ id: UUID, from root: StorageRoot, to cloud: CloudFolder) throws {
         let fileManager = FileManager.default, target = cloud.package(id)
         guard !fileManager.fileExists(atPath: target.path(percentEncoded: false)) else {
-            return try coordinated(writing: target) { try mirror(root.package(id), to: $0) }
+            // A picture or voice note the notebook names isn't taken from the synced copy because this device is without it.
+            let lost = lostItemFiles(in: root.package(id))
+            return try coordinated(writing: target) { try mirror(root.package(id), to: $0, keeping: lost.contains) }
         }
         let staging = cloud.upload(id)
         do {
@@ -705,14 +707,20 @@ enum LibrarySync {
         try fileManager.createDirectory(at: staging.deletingLastPathComponent(), withIntermediateDirectories: true)
         defer { try? fileManager.removeItem(at: staging) }
         let target = root.package(id)
+        var lost: Set<String> = [], kept: [String] = []
         if fileManager.fileExists(atPath: target.path(percentEncoded: false)) {
             // Starting from what is here means only the pages that changed are copied.
             try fileManager.copyItem(at: target, to: staging)
+            lost = lostItemFiles(in: staging)
         }
-        // A clipping made here for a card not yet written stays; the cards file clears away ones no card names.
-        try coordinated(reading: cloud.package(id)) { try mirror($0, to: staging, hashes: inkHashes(ofPackage: $0), keeping: { $0.hasPrefix("cards/") }) }
+        try coordinated(reading: cloud.package(id)) { source in
+            let named = itemFiles(ofPackage: source)
+            // A clipping made here for a card not yet written stays; the cards file clears away ones no card names.
+            try mirror(source, to: staging, hashes: inkHashes(ofPackage: source), keeping: { $0.hasPrefix("cards/") || named.contains($0) })
+            kept = named.filter { !has($0, in: source) && has($0, in: staging) }.sorted()
+        }
         guard stamp(ofPackage: staging) != nil else { throw PackageError.unreadable }
-        guard isWhole(staging) else { throw SyncError.stillArriving }
+        guard isWhole(staging, lost: lost) else { throw SyncError.stillArriving }
         if let library { _ = try refile(id, as: library, inPackage: staging) }
         try? fileManager.removeItem(at: staging.appending(path: "thumbs"))
         try fileManager.setAttributes([.modificationDate: Date.now], ofItemAtPath: manifestURL(of: staging).path(percentEncoded: false))
@@ -721,6 +729,31 @@ enum LibrarySync {
         } else {
             try fileManager.moveItem(at: staging, to: target)
         }
+        guard !kept.isEmpty else { return }
+        // Put back for the devices that never had them; the next writing sent from here would do it too.
+        do {
+            try coordinated(writing: cloud.package(id)) { there in try kept.forEach { try copy(target.appending(path: $0), over: there.appending(path: $0)) } }
+        } catch {
+            log.error("putting back \(kept.count) files of \(id) failed: \(error.localizedDescription)")
+        }
+    }
+
+    /// The pictures and voice notes a manifest names, as paths in its package. A name that leads out of `assets/` is none of them.
+    private static func itemFiles(of manifest: NotebookManifest?) -> Set<String> {
+        let names = manifest?.pages.flatMap { $0.items.flatMap(\.files) } ?? []
+        return Set(names.filter { !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("/") }.map { "assets/\($0)" })
+    }
+
+    private static func itemFiles(ofPackage package: URL) -> Set<String> { itemFiles(of: readManifest(ofPackage: package)) }
+
+    /// Those of them the package is without. A device on an older version takes a notebook before such a file has
+    /// arrived and sends it back without, so what is here is kept through a pull, and what was already lost isn't waited for.
+    private static func lostItemFiles(in package: URL) -> Set<String> {
+        itemFiles(ofPackage: package).filter { !has($0, in: package) }
+    }
+
+    private static func has(_ relative: String, in package: URL) -> Bool {
+        FileManager.default.fileExists(atPath: package.appending(path: relative).path(percentEncoded: false))
     }
 
     /// What a pull of one notebook found: nothing newer in the synced copy (or nothing it can settle alone, which a pass
@@ -868,10 +901,9 @@ enum LibrarySync {
         }
     }
 
-    /// Whether a package holds each page's ink as its manifest hashes it, and every asset it names: iCloud may bring the manifest down first.
-    private static func isWhole(_ package: URL) -> Bool {
-        let fileManager = FileManager.default
-        func exists(_ relative: String) -> Bool { fileManager.fileExists(atPath: package.appending(path: relative).path(percentEncoded: false)) }
+    /// Whether a package holds each page's ink as its manifest hashes it, and every asset it names but the `lost`: iCloud may bring the manifest down first.
+    private static func isWhole(_ package: URL, lost: Set<String> = []) -> Bool {
+        func exists(_ relative: String) -> Bool { has(relative, in: package) }
         guard let manifest = readManifest(ofPackage: package) else { return true }
         for page in manifest.pages {
             guard let hash = page.inkHash else {
@@ -882,7 +914,7 @@ enum LibrarySync {
         }
         let assets = manifest.pages.compactMap(\.background.assetFile) + manifest.unfinishedRecordings.map(\.file)
             + manifest.recordings.flatMap { [$0.file] + [$0.transcriptFile].compactMap { $0 } }
-        return assets.allSatisfy { exists("assets/\($0)") }
+        return assets.allSatisfy { exists("assets/\($0)") } && itemFiles(of: manifest).allSatisfy { exists($0) || lost.contains($0) }
     }
 
     /// The older version in a conflict is kept here as a notebook of its own, which the next pass uploads like any new
@@ -897,9 +929,12 @@ enum LibrarySync {
         if fromSyncedCopy {
             // Made from what is here where the two are the same, so only what differs comes down.
             try fileManager.copyItem(at: root.package(id), to: staging)
-            try coordinated(reading: cloud.package(id)) { try mirror($0, to: staging, hashes: inkHashes(ofPackage: $0)) }
+            let lost = lostItemFiles(in: staging)
+            try coordinated(reading: cloud.package(id)) { source in
+                try mirror(source, to: staging, hashes: inkHashes(ofPackage: source), keeping: itemFiles(ofPackage: source).contains)
+            }
             leaveBehind(in: staging)
-            guard isWhole(staging) else { throw SyncError.stillArriving }
+            guard isWhole(staging, lost: lost) else { throw SyncError.stillArriving }
         } else {
             try fileManager.copyItem(at: root.package(id), to: staging)
         }

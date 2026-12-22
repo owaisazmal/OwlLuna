@@ -84,7 +84,10 @@ struct NotebookPage: Sendable, Hashable, Identifiable {
         let styled = extra["items"]?.arrayValue?.contains { item in
             item["kind"]?.stringValue == "text" && ["face", "italic", "underline", "list", "highlight"].contains { item[$0] != nil }
         } == true
-        let hash = fnv1a("\(backgroundKey)|\(paperColorRaw)|\(Int(size.width))x\(Int(size.height))\(dayKey)\(itemsKey)\(styled ? "|styled" : "")")
+        // Builds before voice notes left them out, and cached that under the same key.
+        let voiced = extra["items"]?.arrayValue?.contains { $0["kind"]?.stringValue == "voice" } == true
+        let salt = (styled ? "|styled" : "") + (voiced ? "|voice" : "")
+        let hash = fnv1a("\(backgroundKey)|\(paperColorRaw)|\(Int(size.width))x\(Int(size.height))\(dayKey)\(itemsKey)\(salt)")
         return String(hash, radix: 16).prefix(8).description
     }
 }
@@ -189,6 +192,16 @@ extension RecordingEntry {
     var device: String? {
         get { extra["device"]?.stringValue }
         set { extra["device"] = newValue.map(JSONValue.string) }
+    }
+
+    /// The voice note an unfinished recording is for, and the page it goes on once its audio is finished.
+    var notePlace: PendingVoiceNote? {
+        get {
+            guard let place = extra["note"]?.objectValue, let page = place["page"]?.stringValue.flatMap(UUID.init(uuidString:)),
+                  let item = place["item"].flatMap(PageItem.init(json:)), item.voice != nil else { return nil }
+            return PendingVoiceNote(item: item, pageID: page)
+        }
+        set { extra["note"] = newValue.map { .object(["page": .string($0.pageID.uuidString), "item": $0.item.json]) } }
     }
 }
 

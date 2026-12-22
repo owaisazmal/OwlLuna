@@ -28,7 +28,7 @@ struct ToolsCard: View {
 
     private func row(_ extra: ToolExtra) -> some View {
         Button { use(extra) } label: { Label(extra.title, systemImage: extra.symbol) }
-            .menuChosen(toolbox.isOn(extra, zoomWindowOpen: session.isZoomWindowOpen))
+            .menuChosen(toolbox.isOn(extra, zoomWindowOpen: session.isZoomWindowOpen, recordingNote: session.isRecordingNote))
             .accessibilityIdentifier("editor.tools.card.\(extra.rawValue)")
     }
 }

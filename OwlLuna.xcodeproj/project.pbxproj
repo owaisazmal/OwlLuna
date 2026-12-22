@@ -564,7 +564,7 @@
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "OwlLuna reads today's events to print them on a page when you ask it to. They are read on this device, and once printed they are part of the notebook.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "OwlLuna uses the camera to scan paper and take photos for your notebooks.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "OwlLuna uses Face ID to open the notebooks you have locked.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "OwlLuna records audio alongside your notes when you tap the record button.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "OwlLuna records audio alongside your notes when you tap the record button or add a voice note.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "OwlLuna saves the pictures and videos you export to your photo library when you choose to.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "OwlLuna adds photos you pick as pages or pictures in your notebooks.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "OwlLuna writes down what was said in a recording when you ask it to. The recording is transcribed on this device.";
@@ -610,7 +610,7 @@
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "OwlLuna reads today's events to print them on a page when you ask it to. They are read on this device, and once printed they are part of the notebook.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "OwlLuna uses the camera to scan paper and take photos for your notebooks.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "OwlLuna uses Face ID to open the notebooks you have locked.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "OwlLuna records audio alongside your notes when you tap the record button.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "OwlLuna records audio alongside your notes when you tap the record button or add a voice note.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "OwlLuna saves the pictures and videos you export to your photo library when you choose to.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "OwlLuna adds photos you pick as pages or pictures in your notebooks.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "OwlLuna writes down what was said in a recording when you ask it to. The recording is transcribed on this device.";

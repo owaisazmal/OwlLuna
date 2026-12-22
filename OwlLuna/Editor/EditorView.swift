@@ -155,6 +155,7 @@ fileprivate struct EditorContent: View {
     @State private var pickingLink = false
     @State private var renamingLink = false
     @State private var linkLabel = ""
+    @State private var noteBusy = false
     @State private var namingBookmark: UUID?
     @State private var bookmarkName = ""
     @State private var editingNotes: NotesTarget?
@@ -403,6 +404,7 @@ fileprivate struct EditorContent: View {
         case .text: session.addText()
         case .sticker: showingStickers = true
         case .link: pickingLink = true
+        case .voice: session.toggleVoiceNote()
         case .tape: session.addTape()
         case .ruler: Toolbox.shared.isRulerActive.toggle()
         case .typing:
@@ -633,7 +635,7 @@ fileprivate struct EditorContent: View {
 
     private var isPresentingModal: Bool {
         showingPages || showingBoardGuide || showingRecordings || showingRecordingsSheet || pickingBeside || export != nil || importingPDF || showingPhotoPicker || renaming || goToPage || paperMode != nil
-            || editingCover != nil || namingBookmark != nil || showingStickers || pickingLink || renamingLink || editingNotes != nil || readingInk != nil
+            || editingCover != nil || namingBookmark != nil || showingStickers || pickingLink || renamingLink || noteBusy || editingNotes != nil || readingInk != nil
             || isCovered || scanning || takingPhotos || showingDeck || cardDraft != nil || studyGuide != nil || (pane != .secondary && window?.pickingTab == true) || tagging != nil
     }
 
@@ -1059,7 +1061,10 @@ fileprivate struct EditorContent: View {
                 arrangeButton("Crop", "crop") { session.canvas?.beginCrop() }
                     .accessibilityIdentifier("editor.arrange.crop")
             }
-            if let tape = item?.tape, let id = item?.id {
+            if let item, let note = item.voice {
+                AnyView(VoiceNoteControls(session: session, item: item, note: note, isBusy: $noteBusy))
+                arrangeButton("Duplicate", "plus.square.on.square") { session.duplicateSelection() }
+            } else if let tape = item?.tape, let id = item?.id {
                 let lifted = session.liftedTapes.contains(id)
                 arrangeButton(lifted ? "Put Tape Back" : "Lift Tape", lifted ? "eye.slash" : "eye") { session.toggleTape(id) }
                     .accessibilityIdentifier("editor.arrange.lift")
@@ -1507,6 +1512,9 @@ fileprivate struct EditorContent: View {
             Button { showingStickers = true } label: { Label("Sticker…", systemImage: "seal") }
             Button { session.addText() } label: { Label("Text Box", systemImage: "character.textbox") }
             Button { pickingLink = true } label: { Label("Link…", systemImage: "link") }
+            Button { session.toggleVoiceNote() } label: { Label("Voice Note", systemImage: ToolExtra.voice.symbol) }
+                .disabled(session.recorder.isRecording)
+                .accessibilityIdentifier("editor.add.voice")
             Button { session.addTape() } label: { Label("Study Tape", systemImage: "rectangle.dashed") }
             Button(action: addAgenda) { Label("Today's Events", systemImage: "calendar") }
         } label: {

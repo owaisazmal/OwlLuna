@@ -87,6 +87,6 @@ extension LibraryBackup.Summary {
         if unchanged > 0 { parts.append(String(localized: "\(unchanged) notebooks were already here.")) }
         if cardsMerged > 0 { parts.append(String(localized: "\(cardsMerged) notebooks were already here, and took in flashcards and reviews from the file.")) }
         if unreadable > 0 { parts.append(String(localized: "\(unreadable) notebooks in the file couldn't be read and were left out.")) }
-        return parts.isEmpty ? String(localized: "The file had no notebooks in it.") : parts.joined(separator: " ")
+        return parts.isEmpty ? String(localized: "The file had no notebooks in it.") : parts.asSentences
     }
 }

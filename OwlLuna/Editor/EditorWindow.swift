@@ -36,6 +36,14 @@ final class EditorWindow {
     /// Set while everything is being saved on the way back to the library: tabs can't be changed meanwhile.
     var isLeaving = false
     @ObservationIgnored var closing = EditorClosing.library
+    /// The editor on show closed with its notebook open to the person and saved: the only close a rating is asked for after.
+    @ObservationIgnored var closedSaved = false
+
+    /// Whether the close just made was such a one. Asked once, so a later close that says nothing isn't taken for it.
+    func takeClosedSaved() -> Bool {
+        defer { closedSaved = false }
+        return closedSaved
+    }
     /// The documents of the tabs looked at since the editor opened. They stay open while another tab is on show, so
     /// a tab comes back with its undo history; all are saved and closed on the way back to the library.
     @ObservationIgnored private(set) var documents: [UUID: NotebookDocument] = [:]

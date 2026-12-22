@@ -118,7 +118,7 @@ struct PageThumbnailCell: View {
     private var paperName: String {
         switch page.background {
         case .template where page.isBoard: String(localized: "Whiteboard, \(page.paperColor.displayName)")
-        case .template: "\(page.template?.displayName ?? PaperTemplate.blank.displayName), \(page.paperColor.displayName)"
+        case .template: String(localized: "\(page.template?.displayName ?? PaperTemplate.blank.displayName), \(page.paperColor.displayName)")
         case .pdf: String(localized: "PDF page")
         case .image: String(localized: "Photo")
         case .unknown: String(localized: "Page")

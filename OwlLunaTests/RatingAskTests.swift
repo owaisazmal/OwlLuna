@@ -55,4 +55,13 @@ final class RatingAskTests: XCTestCase {
         for n in 0..<3 { _ = closed(on: day(n), defaults) }
         XCTAssertTrue(closed(on: day(2, hour: 12), defaults), "something came in front the first time")
     }
+
+    @MainActor
+    func testASavedCloseIsAskedAfterOnce() {
+        let window = EditorWindow()
+        XCTAssertFalse(window.takeClosedSaved())
+        window.closedSaved = true
+        XCTAssertTrue(window.takeClosedSaved())
+        XCTAssertFalse(window.takeClosedSaved(), "a later close that says nothing, as when the editor is taken down, isn't one")
+    }
 }

@@ -490,4 +490,16 @@ final class NotebookFileTests: XCTestCase {
         XCTAssertEqual(summary.importMessage(title: "Physik"), "Added 1 notebook. 1 notebook differs from the one in your library, so it came in as a copy.")
         XCTAssertEqual(LibraryBackup.Summary().importMessage(), "The file had no notebooks in it.")
     }
+
+    func testPhrasesAndSentencesAreJoinedAsTheLanguageDoes() throws {
+        XCTAssertEqual(["3 notebooks sent", "2 notebooks received", "1 deletion held back"].commaJoined, "3 notebooks sent, 2 notebooks received, 1 deletion held back")
+        XCTAssertEqual(["Added 1 notebook.", "1 notebook was already here."].asSentences, "Added 1 notebook. 1 notebook was already here.")
+        XCTAssertEqual([String]().commaJoined, "")
+        XCTAssertEqual(["One."].asSentences, "One.")
+        for code in ["zh-Hans", "zh-Hant"] {
+            let bundle = try XCTUnwrap(Bundle.main.path(forResource: code, ofType: "lproj").flatMap(Bundle.init(path:)), code)
+            XCTAssertEqual(String(localized: "\("已发送") \("已接收")", bundle: bundle), "已发送已接收", "\(code): nothing between two sentences")
+            XCTAssertEqual(String(localized: "\("窄横线"), \("象牙白")", bundle: bundle), "窄横线，象牙白", "\(code): its own comma")
+        }
+    }
 }

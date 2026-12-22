@@ -613,7 +613,7 @@ struct SyncFailureRow: View {
         HStack(spacing: Space.x3) {
             Image(systemName: "exclamationmark.triangle").rowTile(tint: .tomato)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(title ?? String(localized: "A notebook from iCloud")) didn't sync")
+                title.map { Text("\($0) didn't sync") } ?? Text("A notebook from iCloud didn't sync")
                 Text(failure.reason.message).font(.subheadline).foregroundStyle(Color.textSecondary)
             }
             .fixedSize(horizontal: false, vertical: true)

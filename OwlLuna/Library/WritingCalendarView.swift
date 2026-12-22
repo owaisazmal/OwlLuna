@@ -283,7 +283,7 @@ struct WritingCalendarView: View {
 
     private func dayLabel(_ date: Date, pages: Int) -> String {
         let name = date.formatted(.dayName)
-        return pages == 0 ? String(localized: "\(name), nothing written") : "\(name), \(pagesText(pages))"
+        return pages == 0 ? String(localized: "\(name), nothing written") : String(localized: "\(name), \(pagesText(pages))")
     }
 
     private func missingNote(total: Int, shown: Int, key: String) -> String? {

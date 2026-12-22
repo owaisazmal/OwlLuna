@@ -235,8 +235,64 @@ enum TapeColor: String, Sendable, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// A picture, sticker, text box or link placed on a page, under the ink, or a strip of study tape over it.
-/// Geometry is in page points.
+/// Something said aloud and kept on the page: its audio in `assets/`, how long it runs and how loud it is along the way.
+struct VoiceNote: Sendable, Hashable {
+    var file: String
+    var duration: TimeInterval
+    /// How loud the note is from its start to its end, each step from 0 to `loudest`. Empty when that isn't known.
+    var levels: [UInt8] = []
+    /// Empty until the note is given a name.
+    var title = ""
+
+    static let loudest: UInt8 = 15
+    /// How many steps a finished note keeps.
+    static let levelCount = 32
+    /// Longer than any note runs; a length read from a file is kept to it.
+    static let longest: TimeInterval = 360_000
+
+    var displayTitle: String { title.isEmpty ? String(localized: "Voice Note") : title }
+
+    /// `levels` spread over `count` steps, each the loudest of what it covers. Zeros when nothing is known.
+    static func spread(_ levels: [UInt8], over count: Int) -> [UInt8] {
+        guard count > 0 else { return [] }
+        guard !levels.isEmpty else { return Array(repeating: 0, count: count) }
+        return (0..<count).map { step in
+            let start = step * levels.count / count, end = max((step + 1) * levels.count / count, start + 1)
+            return levels[start..<min(end, levels.count)].max() ?? 0
+        }
+    }
+
+    /// A step for a microphone reading in decibels: speech sits in the upper half, a quiet room near the foot.
+    static func level(decibels: Float) -> UInt8 {
+        guard decibels.isFinite else { return 0 }
+        return UInt8((min(max((decibels + 50) / 50, 0), 1) * Float(loudest)).rounded())
+    }
+
+    fileprivate static func levels(from text: String) -> [UInt8] {
+        let read = text.compactMap { $0.hexDigitValue.map(UInt8.init) }
+        return read.count == text.count ? Array(read.prefix(256)) : []
+    }
+
+    fileprivate var levelsText: String { levels.map { String(min($0, Self.loudest), radix: 16) }.joined() }
+}
+
+/// A voice note being recorded: the label shown on its page meanwhile, which is put there for good when it stops.
+struct PendingVoiceNote: Sendable, Equatable {
+    var item: PageItem
+    var pageID: UUID
+
+    /// The note as it goes on its page, with its finished audio.
+    func finished(with audio: RecordingEntry) -> PageItem {
+        var item = item, note = item.voice ?? VoiceNote(file: "", duration: 0)
+        note.file = audio.file
+        note.duration = audio.duration
+        item.content = .voice(note)
+        return item
+    }
+}
+
+/// A picture, sticker, text box or link placed on a page, under the ink, or a strip of study tape or a voice note
+/// over it. Geometry is in page points.
 struct PageItem: Sendable, Hashable, Identifiable {
     enum Content: Sendable, Hashable {
         case image(file: String)
@@ -245,6 +301,8 @@ struct PageItem: Sendable, Hashable, Identifiable {
         case link(PageLink)
         /// Covers what is under it, ink included, until it is tapped.
         case tape(TapeColor)
+        /// Plays when it is tapped.
+        case voice(VoiceNote)
         /// Made by a newer version; kept as read and not drawn.
         case unknown
     }
@@ -293,8 +351,16 @@ struct PageItem: Sendable, Hashable, Identifiable {
         return nil
     }
 
-    /// Study tape lies over the ink; everything else lies under it.
-    var isOverInk: Bool { tape != nil }
+    var voice: VoiceNote? {
+        if case .voice(let note) = content { return note }
+        return nil
+    }
+
+    /// Study tape and voice notes lie over the ink, where a tap reaches them; everything else lies under it.
+    var isOverInk: Bool { tape != nil || voice != nil }
+
+    /// The files in `assets/` the item can't be shown or played without.
+    var files: [String] { [assetFile, voice?.file].compactMap { $0 } }
 
     /// The sticker of your own this picture was placed from, so placing it again reuses the same file.
     var source: String? {
@@ -425,6 +491,10 @@ struct PageItem: Sendable, Hashable, Identifiable {
             }
         case ("tape", _, _):
             content = object["tint"]?.stringValue.flatMap(TapeColor.init(rawValue:)).map(Content.tape) ?? .unknown
+        case ("voice", let file?, _):
+            let seconds = object["duration"]?.doubleValue ?? 0
+            content = .voice(VoiceNote(file: file, duration: seconds.isFinite ? min(max(seconds, 0), VoiceNote.longest) : 0,
+                                       levels: VoiceNote.levels(from: object["levels"]?.stringValue ?? ""), title: object["title"]?.stringValue ?? ""))
         default: content = .unknown
         }
         raw = object
@@ -479,6 +549,12 @@ struct PageItem: Sendable, Hashable, Identifiable {
         case .tape(let color):
             object["kind"] = .string("tape")
             object["tint"] = .string(color.rawValue)
+        case .voice(let note):
+            object["kind"] = .string("voice")
+            object["file"] = .string(note.file)
+            object["duration"] = .number(note.duration)
+            object["levels"] = note.levels.isEmpty ? nil : .string(note.levelsText)
+            object["title"] = note.title.isEmpty ? nil : .string(note.title)
         case .unknown:
             break
         }

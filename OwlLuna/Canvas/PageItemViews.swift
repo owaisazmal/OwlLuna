@@ -1,7 +1,7 @@
 import UIKit
 
-/// One picture, sticker, text box or link in the editor, under the canvas, or a strip of study tape over it.
-/// Its frame follows the page's baked scale.
+/// One picture, sticker, text box or link in the editor, under the canvas, or a strip of study tape or a voice note
+/// over it. Its frame follows the page's baked scale.
 final class PageItemView: UIView {
     private(set) var item: PageItem
     private let assets: URL
@@ -14,6 +14,14 @@ final class PageItemView: UIView {
     private var linkTitle = ""
     private var linkResolved = true
     private var isLifted = false
+    /// A voice note's label as it is recorded or played.
+    var live = VoiceNoteArt.Live() {
+        didSet {
+            guard live != oldValue, item.voice != nil else { return }
+            art?.setNeedsDisplay()
+            if live.state != oldValue.state { describeVoice() }
+        }
+    }
     var onActivate: ((UUID) -> Void)?
     /// Ticks a line of a checklist, or takes its tick off, for VoiceOver. False when the page can't be changed now.
     var onTick: ((UUID, Int) -> Bool)?
@@ -46,7 +54,7 @@ final class PageItemView: UIView {
         linkTitle = title
         linkResolved = resolved
         isLifted = lifted
-        // Tape takes the touches that land on it, so a tap lifts it and nothing is written on it.
+        // Tape and voice notes take the touches that land on them, so a tap reaches them and nothing is written on them.
         isUserInteractionEnabled = newItem.isOverInk
         if changed { reload() }
     }
@@ -139,9 +147,26 @@ final class PageItemView: UIView {
             accessibilityValue = isLifted ? String(localized: "Lifted") : String(localized: "Covering")
             accessibilityTraits = .button
             accessibilityHint = String(localized: "Lifts the tape or puts it back. Touch and hold to move or resize.")
+        case .voice(let note):
+            accessibilityLabel = note.title.isEmpty ? note.displayTitle : String(localized: "Voice note, \(note.title)")
+            accessibilityTraits = [.button, .startsMediaSession]
+            describeVoice()
         case .unknown:
             isAccessibilityElement = false
         }
+    }
+
+    /// What VoiceOver says of a voice note beyond its name: how long it is, or that it is being recorded or played.
+    private func describeVoice() {
+        guard let note = item.voice else { return }
+        switch live.state {
+        case .recording: accessibilityValue = String(localized: "Recording")
+        case .playing: accessibilityValue = String(localized: "Playing")
+        case .paused: accessibilityValue = String(localized: "Paused")
+        case .idle: accessibilityValue = note.spokenLength
+        }
+        accessibilityHint = live.state == .recording ? String(localized: "Stops recording.")
+            : String(localized: "Plays the note or pauses it. Touch and hold to move or resize.")
     }
 
     private func showArt() {
@@ -169,6 +194,8 @@ final class PageItemView: UIView {
             PageLinkArt.draw(title: linkTitle, kind: link.kind, resolved: linkResolved, in: ctx, rect: rect)
         case .tape(let color):
             TapeArt.draw(color, lifted: isLifted, in: ctx, rect: rect)
+        case .voice(let note):
+            VoiceNoteArt.draw(note, live: live, in: ctx, rect: rect)
         case .image, .unknown:
             break
         }

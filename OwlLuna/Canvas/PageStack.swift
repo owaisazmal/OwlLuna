@@ -50,6 +50,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     private var layout = PageStackLayout()
     private var pages: [NotebookPage] = []
+    /// Runs while a voice note is recorded or played, to redraw its label.
+    private var noteClock: Timer?
     private var fitScale: CGFloat = 1
     private var bakedScale: CGFloat = 1
     private(set) var zoom: CGFloat = 1
@@ -226,6 +228,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         openInterval = signposter.beginInterval("Open to first ink")
         document.inkObserver = self
         document.onStructureChange = { [weak self] in self?.pagesDidChange() }
+        session.recorder.onNotesChange = { [weak self] in self?.notesDidChange() }
         pages = document.pages
         linkTitles = LinkTitles(pages: pages, notebooks: session.notebookTitles)
         pageFlow = session.pageFlow
@@ -357,6 +360,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         opening = nil
         keepsAnchor = true
         toolTrayDidChange()
+        keepNoteTime()
     }
 
     /// With a keyboard attached, a menu closing or Tab moves keyboard focus and the system has the anchor resign
@@ -382,6 +386,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         ExternalDisplay.shared.end(for: self)
         anchor.resignFirstResponder()
         IdleTimer.shared.hold(false, by: self)
+        noteClock?.invalidate()
+        noteClock = nil
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -980,7 +986,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     }
 
     private func makeSlot(_ page: NotebookPage, at index: Int) -> PageSlotView {
-        let slot = PageSlotView(page: page, night: night)
+        let slot = PageSlotView(page: shown(page), night: night)
         slot.layer.borderWidth = isSolo ? 0 : 1 / max(traitCollection.displayScale, 1)
         slot.layer.borderColor = UIColor.hairline.resolvedColor(with: traitCollection).cgColor
         position(slot, at: index)
@@ -1001,7 +1007,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             slot.card = card
             nameCard(in: slot, at: index)
             drawCard(in: slot)
-        } else if page.hasItems {
+        } else if slot.page.hasItems {
             syncItems(in: slot)
         }
         showFind(in: slot)
@@ -1538,6 +1544,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             }
         }
         if let typing, typing.pageID == slot.page.id { slot.itemViews[typing.itemID]?.isHidden = true }
+        showNoteLive(in: slot)
     }
 
     /// After any change to the pages: slots pick up their page's current items, and the selection follows its item.
@@ -1545,7 +1552,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private func refreshItems(all: Bool = false) {
         for (id, slot) in slots {
             guard let index = index(of: id) else { continue }
-            let page = pages[index]
+            let page = shown(pages[index])
             let changed = slot.page.extra["items"] != page.extra["items"]
             slot.page = page
             if let card = slot.card {
@@ -1562,12 +1569,14 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         slots[selection.pageID]?.page.items.first { $0.id == selection.itemID }
     }
 
-    /// What VoiceOver's double tap does: a link opens its page, tape lifts, anything else is picked up.
+    /// What VoiceOver's double tap does: a link opens its page, tape lifts, a voice note plays, anything else is picked up.
     private func activate(_ selection: ItemSelection) {
         if let link = item(selection)?.link {
             session.follow(link, from: selection.pageID)
         } else if item(selection)?.tape != nil {
             if replay == nil, !isSelectingInk { session.toggleTape(selection.itemID) }
+        } else if item(selection)?.voice != nil {
+            if replay == nil, !isSelectingInk { session.tapVoiceNote(selection.itemID) }
         } else if !isLocked, !document.isReadOnly {
             select(selection)
         }
@@ -1580,6 +1589,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     }
 
     func select(_ selection: ItemSelection?) {
+        // A voice note being recorded isn't the document's yet, so there is nothing to arrange.
+        if let selection, selection.itemID == session.recorder.pendingNote?.item.id { return }
         if selection != nil, !inkSelection.isEmpty {
             settleInkTrial()
             setInkSelection([:])
@@ -1705,9 +1716,10 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     // MARK: Study tape
 
     /// A tap on tape, with a finger or the Pencil, lifts it or puts it back. Nothing is saved: lifting is for looking.
+    /// A tap on a voice note plays it, or stops the one being recorded.
     @objc private func tappedTape(_ gesture: UITapGestureRecognizer) {
         guard let hit = item(at: gesture.location(in: scrollView), tapeOnly: true) else { return }
-        session.toggleTape(hit.itemID)
+        if item(hit)?.voice != nil { session.tapVoiceNote(hit.itemID) } else { session.toggleTape(hit.itemID) }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
@@ -1731,6 +1743,50 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         mirrorPresentation()
     }
 
+    // MARK: Voice notes
+
+    /// The page with the voice note being recorded on it, which the document only has once it stops.
+    private func shown(_ page: NotebookPage) -> NotebookPage {
+        guard let pending = session.recorder.pendingNote, pending.pageID == page.id,
+              !page.items.contains(where: { $0.id == pending.item.id }) else { return page }
+        var page = page
+        page.items.append(pending.item)
+        return page
+    }
+
+    /// A voice note began or stopped recording or playing: its label shows it.
+    private func notesDidChange() {
+        refreshItems()
+        keepNoteTime()
+    }
+
+    /// Shows the label of a voice note being recorded or played as it is now, and again ten times a second while it
+    /// runs and the pages are on screen.
+    private func keepNoteTime() {
+        for slot in slots.values { showNoteLive(in: slot) }
+        let state = session.recorder.noteLive.state
+        guard state == .recording || state == .playing, view.window != nil else {
+            noteClock?.invalidate()
+            noteClock = nil
+            return
+        }
+        guard noteClock == nil else { return }
+        let clock = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.keepNoteTime() }
+        }
+        // In the common modes, so the label keeps time while the page is scrolled.
+        RunLoop.main.add(clock, forMode: .common)
+        noteClock = clock
+    }
+
+    private func showNoteLive(in slot: PageSlotView) {
+        let recorder = session.recorder, live = recorder.noteLive
+        let running = live.state == .recording ? recorder.pendingNote?.item.id : recorder.playsNote ? recorder.playingID : nil
+        for (id, view) in slot.itemViews where view.item.voice != nil {
+            view.live = id == running ? live : VoiceNoteArt.Live()
+        }
+    }
+
     private func isOnSelection(_ gesture: UIGestureRecognizer) -> Bool {
         guard let selectionView else { return false }
         return selectionView.point(inside: gesture.location(in: selectionView), with: nil)
@@ -1743,7 +1799,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         if replay != nil { return seekReplay(to: gesture.location(in: scrollView)) }
         if isSelectingInk || textOverlay != nil || isOnCaughtInk(gesture) { return }
         let hit = isPresenting || !fingersDraw ? item(at: gesture.location(in: scrollView)) : nil
-        if let hit, item(hit)?.tape != nil { return }
+        if let hit, item(hit)?.isOverInk == true { return }
         if let hit, let link = item(hit)?.link { return session.follow(link, from: hit.pageID) }
         if let hit, let line = checklistLine(hit, at: gesture.location(in: scrollView)) { toggleCheck(hit, line: line); return }
         guard !isPresenting, !document.isReadOnly else { return }

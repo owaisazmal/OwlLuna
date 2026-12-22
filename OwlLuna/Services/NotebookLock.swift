@@ -69,6 +69,9 @@ final class NotebookLock {
 
     func isUnlocked(_ id: UUID) -> Bool { unlocked.contains(id) }
 
+    /// Face ID, Touch ID or the passcode is being asked for.
+    var isAsking: Bool { asking != nil }
+
     @discardableResult
     func unlock(_ id: UUID, title: String) async -> Bool {
         if unlocked.contains(id) { return true }

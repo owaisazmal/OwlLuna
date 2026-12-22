@@ -528,6 +528,13 @@ extension LibraryBackup.Summary {
         if papers > 0 { parts.append(String(localized: "\(papers) papers were added.")) }
         if smartShelves > 0 { parts.append(String(localized: "\(smartShelves) smart shelves were added.")) }
         if unreadable > 0 { parts.append(String(localized: "\(unreadable) notebooks in the backup couldn't be read and were left out.")) }
-        return parts.isEmpty ? String(localized: "The backup had nothing in it.") : parts.joined(separator: " ")
+        return parts.isEmpty ? String(localized: "The backup had nothing in it.") : parts.asSentences
+    }
+}
+
+extension [String] {
+    /// Whole sentences one after another, with a space where the language puts one.
+    var asSentences: String {
+        dropFirst().reduce(first ?? "") { String(localized: "\($0) \($1)", comment: "Two whole sentences, one after the other. Chinese puts nothing between them.") }
     }
 }

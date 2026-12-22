@@ -627,6 +627,30 @@ final class NotebookDocument {
         }
     }
 
+    /// A voice note's audio is finished and the note put on its page, as one undo step; closing waits for that. With
+    /// its page gone meanwhile it joins the recordings, so what was said is kept.
+    func finishVoiceNote(_ recording: RecordingEntry, as note: PendingVoiceNote, then done: @escaping @MainActor () -> Void = {}) {
+        guard !isReadOnly else { return done() }
+        let package = package
+        perform { [self] in
+            var finished = await package.finishRecording(recording, keepingUnreadable: true)
+            finished?.notePlace = nil
+            manifest.unfinishedRecordings.removeAll { $0.id == recording.id }
+            if let finished, index(of: note.pageID) != nil {
+                updateItems(onPage: note.pageID, actionName: String(localized: "Add Voice Note")) { $0.append(note.finished(with: finished)) }
+            } else {
+                if let finished { manifest.recordings.append(finished) }
+                structureChanged()
+            }
+            done()
+        }
+    }
+
+    /// Whether any page still has the item.
+    func holdsItem(_ id: UUID) -> Bool {
+        manifest.pages.contains { $0.hasItems && $0.items.contains { $0.id == id } }
+    }
+
     func noteRecordingStopped(_ message: String) {
         note(.recordingStopped, message, replacing: [.recordingStopped])
     }
@@ -748,6 +772,7 @@ final class NotebookDocument {
         manifest.modifiedAt = .now
         scheduleSave()
         onStructureChange?()
+        recorder?.pagesChanged()
     }
 
     // MARK: Work in flight

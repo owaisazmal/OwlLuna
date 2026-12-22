@@ -459,6 +459,47 @@ final class EditorSession {
         }
     }
 
+    // MARK: Voice notes
+
+    /// Whether a voice note is being recorded.
+    var isRecordingNote: Bool { recorder.isRecording && recorder.pendingNote != nil }
+
+    /// Puts a voice note on the page being looked at, recording from the start, or stops the one being recorded.
+    func toggleVoiceNote() {
+        if isRecordingNote { return recorder.stopRecording() }
+        guard !document.isReadOnly, document.pages.indices.contains(currentPage) else { return }
+        guard !recorder.isRecording else {
+            recorder.errorMessage = String(localized: "A voice note can't be recorded while a recording is being made. Stop the recording first.")
+            return
+        }
+        canvas?.select(nil)
+        let note = VoiceNote(file: "", duration: 0)
+        let item = PageItem(content: .voice(note), center: spot(onPage: currentPage), size: VoiceNoteArt.size(for: note))
+        recorder.startVoiceNote(item, onPage: document.pages[currentPage].id)
+    }
+
+    /// A tap on a voice note: the one being recorded stops, any other plays, or waits where it is.
+    func tapVoiceNote(_ id: UUID) {
+        if recorder.pendingNote?.item.id == id {
+            if recorder.isRecording { recorder.stopRecording() }
+        } else if let item = document.pages.lazy.filter(\.hasItems).flatMap(\.items).first(where: { $0.id == id }) {
+            recorder.toggleNote(item)
+        }
+    }
+
+    /// Names the selected voice note, as one undo step. Its label is made as wide as the name needs, from where it begins.
+    func setVoiceNoteTitle(_ title: String) {
+        updateSelectedItem(actionName: String(localized: "Rename Voice Note")) { item in
+            guard var note = item.voice else { return }
+            note.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            item.content = .voice(note)
+            let scale = item.size.height / VoiceNoteArt.height
+            let grown = VoiceNoteArt.size(for: note).width * scale - item.size.width
+            item.center = CGPoint(x: item.center.x + grown / 2 * cos(item.rotation), y: item.center.y + grown / 2 * sin(item.rotation))
+            item.size.width += grown
+        }
+    }
+
     // MARK: Today's events
 
     /// Prints the day's events on the current page as a text box, which can then be moved, restyled or deleted.
@@ -517,18 +558,24 @@ final class EditorSession {
         let index = index ?? currentPage
         guard !document.isReadOnly, document.pages.indices.contains(index) else { return }
         let page = document.pages[index]
-        // A whiteboard is opened first, so the new thing lands in the part of it that is looked at.
-        if page.isBoard { go(to: index, animated: false) }
-        var centre = point ?? canvas?.visibleCenter(ofPage: index) ?? CGPoint(x: page.size.width / 2, y: page.size.height / 2)
-        // Never exactly on top of the last one placed.
-        let taken = page.items.map(\.center)
-        while taken.contains(where: { abs($0.x - centre.x) < 6 && abs($0.y - centre.y) < 6 }), centre.y + 28 < page.size.height {
-            centre = CGPoint(x: min(centre.x + 28, page.size.width), y: centre.y + 28)
-        }
-        var item = PageItem(content: content, center: centre, size: size)
+        var item = PageItem(content: content, center: spot(onPage: index, at: point), size: size)
         item.source = source
         document.updateItems(onPage: page.id, actionName: actionName) { $0.append(item) }
         canvas?.select(ItemSelection(pageID: page.id, itemID: item.id))
+    }
+
+    /// Where a new item's middle goes on a page: where it was dropped, or the middle of what's showing of it.
+    private func spot(onPage index: Int, at point: CGPoint? = nil) -> CGPoint {
+        let page = document.pages[index]
+        // A whiteboard is opened first, so the new thing lands in the part of it that is looked at.
+        if page.isBoard { go(to: index, animated: false) }
+        var centre = point ?? canvas?.visibleCenter(ofPage: index) ?? CGPoint(x: page.size.width / 2, y: page.size.height / 2)
+        // Never exactly on top of the last one placed, nor of a voice note on its way onto the page.
+        let taken = page.items.map(\.center) + [recorder.pendingNote].compactMap { $0?.pageID == page.id ? $0?.item.center : nil }
+        while taken.contains(where: { abs($0.x - centre.x) < 6 && abs($0.y - centre.y) < 6 }), centre.y + 28 < page.size.height {
+            centre = CGPoint(x: min(centre.x + 28, page.size.width), y: centre.y + 28)
+        }
+        return centre
     }
 
     /// Stores a picture in the notebook and places it on a page, sized to sit comfortably on it.
