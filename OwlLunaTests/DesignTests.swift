@@ -276,7 +276,7 @@ final class CoverRendererTests: XCTestCase {
         }
     }
 
-    /// Core Graphics mixes up the strokes of drawings made on several threads at once, and a cover saved like that stays wrong.
+    /// Core Graphics can finish one thread's drawing in another's colour (`HalfFloats`), and a cover saved like that stays wrong.
     func testCoversAskedForTogetherComeOutAsTheyDoAlone() async {
         let requests = ClothColor.allCases.flatMap { cloth in
             [request(.cloth, cloth: cloth, width: 176), request(.print, id: UUID(), width: 176), slipcase([.tomato, .oat], cloth: cloth, scale: 3)]

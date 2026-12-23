@@ -59,7 +59,7 @@ final class CoverCache: Sendable {
                 firstPage = UIImage(data: data)?.cgImage
             }
             if Task.isCancelled { return nil }
-            guard let image = await CoverPress.shared.draw(request, firstPage: firstPage) else { return nil }
+            let image = CoverRenderer.render(request, firstPage: firstPage)
             signposter.endInterval("Cover render", interval)
             let isWhole = request.spec.style != .firstPage || request.firstPage == nil || firstPage != nil
             if persist, isWhole, !Task.isCancelled {
@@ -114,15 +114,5 @@ final class CoverCache: Sendable {
     func removeAll() {
         memory.withLock { $0 = Memory() }
         try? FileManager.default.removeItem(at: directory)
-    }
-}
-
-/// Draws covers one at a time. Core Graphics mixes up the strokes of large drawings made on several threads at once.
-private actor CoverPress {
-    static let shared = CoverPress()
-
-    /// Nil once nobody waits for the cover.
-    func draw(_ request: CoverRequest, firstPage: CGImage?) -> UIImage? {
-        Task.isCancelled ? nil : CoverRenderer.render(request, firstPage: firstPage)
     }
 }

@@ -27,7 +27,7 @@ struct CoverRequest: Sendable, Hashable {
     }
 }
 
-/// Draws covers with Core Graphics. Pure: every cover is a function of its request. The app draws them through `CoverCache`, one at a time.
+/// Draws covers with Core Graphics. Pure and thread-safe: every cover is a function of its request.
 enum CoverRenderer {
     static let version = 6
 
@@ -40,7 +40,8 @@ enum CoverRenderer {
     static func render(_ request: CoverRequest, firstPage: CGImage? = nil) -> UIImage {
         let size = request.size
         let format = UIGraphicsImageRendererFormat(scale: request.scale)
-        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+        format.preferredRange = .extended
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
             let ctx = context.cgContext
             if let cloths = request.slipcase { return drawSlipcase(request, cloths: cloths, in: ctx, size: size) }
             let bounds = CGRect(origin: .zero, size: size)
@@ -63,6 +64,7 @@ enum CoverRenderer {
             if request.dark, request.spec.style != .cloth { dim(ctx, board) }
             ctx.restoreGState()
         }
+        return image.cgImage.map { UIImage(cgImage: $0.inEightBits, scale: request.scale, orientation: .up) } ?? image
     }
 
     /// Night desk: covers sit about 10% darker so they don't glow, while cloth labels stay light.

@@ -84,9 +84,7 @@ enum PageRenderer {
             }
         case .pdf(let file, let index):
             let url = assets.appending(path: file)
-            guard let pdf = pdfs.value(url.path(percentEncoded: false), create: {
-                CGPDFDocument(url as CFURL).map(SharedPDF.init)
-            }), let pdfPage = pdf.document.page(at: index + 1) else { return }
+            guard let pdf = pdf(at: url), let pdfPage = pdf.document.page(at: index + 1) else { return }
             drawPDFPage(pdfPage, in: ctx, size: size, marks: PDFMarks.has(pdfPage) ? .file(url, index: index) : nil)
         case .image(let file):
             let url = assets.appending(path: file)
@@ -101,6 +99,25 @@ enum PageRenderer {
             ctx.restoreGState()
         case .unknown:
             break
+        }
+    }
+
+    /// Keep it while one of its pages is in use: a page doesn't keep its document.
+    private static func pdf(at url: URL) -> SharedPDF? {
+        pdfs.value(url.path(percentEncoded: false)) { CGPDFDocument(url as CFURL).map(SharedPDF.init) }
+    }
+
+    /// Whether the paper is drawn in see-through colours, which only come out right for certain in `HalfFloats`. A scan, a
+    /// photo and plain words aren't, and are drawn faster without.
+    static func isPaperSeeThrough(_ page: NotebookPage, assets: URL) -> Bool {
+        switch page.background {
+        case .template:
+            return page.template ?? .blank != .blank || page.day != nil
+        case .pdf(let file, let index):
+            guard let pdf = pdf(at: assets.appending(path: file)), let pdfPage = pdf.document.page(at: index + 1) else { return false }
+            return withExtendedLifetime(pdf) { PDFMarks.has(pdfPage) || pdfPage.isSeeThrough }
+        case .image, .unknown:
+            return false
         }
     }
 
@@ -152,10 +169,11 @@ enum PageRenderer {
         let factor = width / max(page.size.width, 1)
         let size = CGSize(width: width, height: (page.size.height * factor).rounded())
         let format = UIGraphicsImageRendererFormat(scale: scale, opaque: paper || !includeBackground)
+        format.preferredRange = .extended
         let onPaper = includeBackground && paper
         let appearance = UITraitCollection(userInterfaceStyle: onPaper ? page.inkAppearance(night: night) : .light)
         let onDark = onPaper && page.isDark(night: night)
-        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
             if includeBackground {
                 drawBackground(page, assets: assets, in: context.cgContext, size: size, links: links, night: night, paper: paper)
             } else {
@@ -166,6 +184,9 @@ enum PageRenderer {
                     even: evenHighlights && includeBackground, seeThrough: includeBackground && !paper)
             if includeBackground { drawOverInk(page, assets: assets, in: context.cgContext, size: size, lifted: lifted) }
         }
+        // PencilKit's inks go past sRGB, so a page written on is kept as it was drawn.
+        guard ink.strokes.isEmpty, let drawn = image.cgImage else { return image }
+        return UIImage(cgImage: drawn.inEightBits, scale: scale, orientation: .up)
     }
 
     /// Lays `rect` of the ink over what a context running down the page holds, filling `size` of it, `scale` pixels a point.

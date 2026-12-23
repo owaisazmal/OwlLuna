@@ -452,6 +452,22 @@ final class StorageSafetyTests: XCTestCase {
         page.paperID = "custom-paper"
         XCTAssertNotEqual(page.appearanceKey, oldKey)
     }
+
+    /// Up to 1.0 a thumbnail could be saved with another page's colours in it.
+    func testThumbnailsSavedUpTo1_0AreDrawnAgain() async throws {
+        let (package, manifest) = try await makePackage()
+        let page = manifest.pages[0], name = PageThumbnailer.key(for: page, night: false)
+        try FileManager.default.createDirectory(at: package.thumbsDirectory, withIntermediateDirectories: true)
+        let old = package.thumbsDirectory.appending(path: "\(page.id.uuidString)-\(name).png"), new = package.thumbURL(page.id, key: name)
+        let dot = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { UIColor.red.setFill(); $0.fill($0.format.bounds) }
+        try XCTUnwrap(dot.pngData()).write(to: old)
+
+        let drawn = await PageThumbnailer.thumbnail(package: package, page: page)
+        XCTAssertEqual(drawn?.size.width, PageThumbnailer.pixelWidth, "the page, not what was saved of it")
+        await package.collectGarbage(keeping: manifest)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path(percentEncoded: false)))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: new.path(percentEncoded: false)))
+    }
 }
 
 final class ManifestSafetyTests: XCTestCase {

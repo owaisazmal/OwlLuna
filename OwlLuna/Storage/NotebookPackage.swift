@@ -80,8 +80,9 @@ actor NotebookPackage {
     nonisolated func assetURL(_ file: String) -> URL { assetsDirectory.appending(path: file) }
     nonisolated func textURL(_ pageID: UUID) -> URL { textDirectory.appending(path: "\(pageID.uuidString).txt") }
     nonisolated func pictureTextURL(_ pageID: UUID) -> URL { textDirectory.appending(path: "\(pageID.uuidString).pictures.json") }
+    /// The 2 has every thumbnail drawn again: up to 1.0 one could be saved with another page's colours in it.
     nonisolated func thumbURL(_ pageID: UUID, key: String) -> URL {
-        thumbsDirectory.appending(path: "\(pageID.uuidString)-\(key).png")
+        thumbsDirectory.appending(path: "\(pageID.uuidString)-2-\(key).png")
     }
 
     // MARK: Create
