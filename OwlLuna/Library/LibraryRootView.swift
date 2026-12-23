@@ -20,6 +20,8 @@ struct LibraryRootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \FolderRecord.sortIndex) private var folders: [FolderRecord]
     @State private var scope: LibraryScope? = .all
+    /// The folders gone through by the cases on their shelves, which an iPhone's Back returns through.
+    @State private var trail: [UUID] = []
     @State private var open: OpenNotebook?
     @State private var showingSettings = false
     @State private var creating = false
@@ -71,6 +73,25 @@ struct LibraryRootView: View {
 
     private var folder: FolderRecord? { scope?.folder(in: folders) }
 
+    /// The place on show as the sidebar and the thumb index choose it, from where Back goes to the list of them.
+    private var chosenScope: Binding<LibraryScope?> {
+        Binding(get: { scope }, set: { if $0 != scope { (scope, trail) = ($0, []) } })
+    }
+
+    /// Opens a folder from the shelf. One inside the folder on show is a step on, and the one that is in is a step back.
+    private func showFolder(_ id: UUID) {
+        if trail.last == id { trail.removeLast() } else if let folder, folder.parentID != id { trail.append(folder.id) }
+        scope = .folder(id)
+    }
+
+    /// The folder an iPhone's Back returns to; nil for the list of places.
+    private var cameFrom: String? { trail.reversed().compactMap { id in folders.first { $0.id == id }?.name }.first }
+
+    private func goBack() {
+        trail.removeAll { id in !folders.contains { $0.id == id } }
+        scope = trail.popLast().map(LibraryScope.folder)
+    }
+
     /// An iPhone Duo keeps the library's places in its vertical bar instead of a sidebar, or opened upright along its top band.
     private var strip: ThumbIndex.Strip? {
         .of(bar: verticalBar, band: topBand, compact: sizeClass == .compact, phone: Device.isPhone)
@@ -82,7 +103,8 @@ struct LibraryRootView: View {
         ShelfView(scope: scope ?? .all, zoomNamespace: zoom, onOpen: { openNotebook($0.id) },
                   onOpenPage: { openNotebook($0.id, pageID: $1) },
                   onOpenZoomed: { openNotebook($0.id, pageID: $1, zoomSource: $2) }, onCreate: { creating = true },
-                  onQuickNote: quickNote, onWhiteboard: newWhiteboard, isCovered: open != nil || creating || showingSettings || showingShelves)
+                  onQuickNote: quickNote, onWhiteboard: newWhiteboard, onShowFolder: showFolder,
+                  isCovered: open != nil || creating || showingSettings || showingShelves)
     }
 
     @ViewBuilder
@@ -94,7 +116,7 @@ struct LibraryRootView: View {
                 .environment(\.libraryInStrip, true)
                 .sheet(isPresented: $showingShelves) {
                     NavigationStack {
-                        LibrarySidebar(scope: $scope, showingSettings: Binding(get: { false }, set: { if $0 { openSettingsFromShelves() } }),
+                        LibrarySidebar(scope: chosenScope, showingSettings: Binding(get: { false }, set: { if $0 { openSettingsFromShelves() } }),
                                        hideSidebar: { showingShelves = false })
                     }
                     .environment(changes)
@@ -104,11 +126,11 @@ struct LibraryRootView: View {
                 .onChange(of: scope) { showingShelves = false }
         } else {
             NavigationSplitView {
-                LibrarySidebar(scope: $scope, showingSettings: $showingSettings, hideSidebar: hidesSidebar ? { sidebar.toggle() } : nil)
+                LibrarySidebar(scope: chosenScope, showingSettings: $showingSettings, hideSidebar: hidesSidebar ? { sidebar.toggle() } : nil)
             } detail: {
                 NavigationStack {
                     shelf.modifier(BoardSidebarToggle(shows: sizeClass == .regular && !sidebarBeside) { sidebar.toggle() })
-                        .modifier(PlateBack(shows: Device.isPhone && sizeClass == .compact) { scope = nil })
+                        .modifier(PlateBack(shows: Device.isPhone && sizeClass == .compact, folder: cameFrom, action: goBack))
                 }
                 .makesRoomForTrafficLights()
                 .background(SidebarAnchor(control: sidebar))
@@ -121,7 +143,7 @@ struct LibraryRootView: View {
     @ViewBuilder
     private var thumbIndex: some View {
         if let strip {
-            let index = ThumbIndex(scope: $scope, strip: strip, onCreate: { creating = true }, onQuickNote: quickNote, onWhiteboard: newWhiteboard,
+            let index = ThumbIndex(scope: chosenScope, strip: strip, onCreate: { creating = true }, onQuickNote: quickNote, onWhiteboard: newWhiteboard,
                                    onShelves: { showingShelves = true }, onSettings: { showingSettings = true })
             switch strip {
             case .column(let bar):

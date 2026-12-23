@@ -138,6 +138,16 @@
 			<key>UTTypeIdentifier</key>
 			<string>com.owais.owlluna.tab-reference</string>
 		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>OwlLuna folder</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.owais.owlluna.folder-reference</string>
+		</dict>
 	</array>
 	<key>UTImportedTypeDeclarations</key>
 	<array>

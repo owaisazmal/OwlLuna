@@ -12,9 +12,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Settings › About has Rate on the App Store, which opens OwlLuna's page there with the review form.
 - After a notebook has been closed on three different days, going back to the library asks once for a rating on the App Store. It asks at most once a version and not again within four months, and iOS shows it at most three times a year.
 - Voice notes on the page. Add › Voice Note puts a small label on the page and starts recording; keep writing, and tap the label to stop. A tap plays it where it lies and the next tap pauses it, with its wave filling as it plays. Hold it to move, resize or turn it, to name it, or to share its audio. A voice note belongs to its page: it is undone, duplicated, deleted and synced with it, shows in thumbnails and exports as its label, and is not in the Recordings list. Voice Note can also be a shortcut in the tool tray. (Issue 78)
+- An open folder shows the folders inside it, as cloth slipcases ahead of its notebooks. Each has its name, how many notebooks it holds, and the first few showing over its edge. Tap one to open it, hold it for the folder's menu, or drop a notebook or another folder on it. The line under a folder's name says what it is inside and leads back there, and an iPhone's Back returns the way you came. (Issue 75)
+- New Folder asks what the folder goes inside, and in an open folder New has New Folder Inside. Until now only holding a folder in the sidebar offered that. (Issue 75)
+- In the sidebar, drop a folder on another to put it inside, or on the edge of a row to put it beside that one, at any level. Undo puts it back. (Issue 75)
 
 ### Fixed
 
+- A cover drawn at the same moment as others could come out with a seam across its cloth or stray lines in its print, and was kept that way. Covers are now drawn one at a time.
 - Zooming all the way out or in, far down a long PDF or notebook, no longer makes the pages vanish for a moment as you let go. After a zoom out from close up, a slow PDF also fills the screen sooner.
 - The request for a rating could come up over Face ID's own prompt, and after a notebook that failed to open, was never unlocked or was closed with changes it couldn't save. It now comes only after a notebook was open and closed saved, with the library in front and nothing over it.
 - In Chinese, the lists and sentences the app puts together are joined the way the language does. Sync notices, backup and notebook-file reports, a pen's description and what VoiceOver reads for a day in the writing calendar had English commas and spaces in them.

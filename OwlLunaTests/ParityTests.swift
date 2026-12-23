@@ -77,7 +77,7 @@ final class ParityTests: XCTestCase {
         let c = try XCTUnwrap(store.createFolder(name: "Chemistry", cloth: .jade))
         let a = try XCTUnwrap(store.createFolder(name: "Art", cloth: .rose))
         let b = try XCTUnwrap(store.createFolder(name: "Biology", cloth: .moss))
-        store.moveFolders([c, a, b], from: IndexSet(integer: 2), to: 0)
+        XCTAssertTrue(store.moveFolder(b, into: nil, before: c.id))
         XCTAssertEqual([b, c, a].map(\.sortIndex), [0, 1, 2])
         store.sortFoldersByName([b, c, a])
         XCTAssertEqual([a, b, c].map(\.sortIndex), [0, 1, 2])

@@ -13,6 +13,8 @@ struct CoverRequest: Sendable, Hashable {
     var firstPage: URL?
     var firstPageKey: String?
     var firstPageIsPDF: Bool
+    /// The cloths of the notebooks that show over the top of a folder's slipcase; nil for a notebook's own cover.
+    var slipcase: [ClothColor]?
 
     var size: CGSize { CGSize(width: width, height: (width * 4 / 3).rounded()) }
 
@@ -20,11 +22,12 @@ struct CoverRequest: Sendable, Hashable {
         let raw = [notebookID.uuidString, spec.styleRaw, spec.clothRaw, spec.inksRaw.joined(separator: "+"), "\(spec.seed)",
                    title, meta, "\(Int(width))@\(scale)", dark ? "d" : "l", highContrast ? "hc" : "", firstPageKey ?? "",
                    firstPageIsPDF ? "pdf" : "", "r\(CoverRenderer.version)"].joined(separator: "|")
+            + (slipcase.map { "|case " + $0.map(\.rawValue).joined(separator: "+") } ?? "")
         return SHA256.hash(data: Data(raw.utf8)).prefix(12).hex
     }
 }
 
-/// Draws covers with Core Graphics. Pure and thread-safe: every cover is a function of its request.
+/// Draws covers with Core Graphics. Pure: every cover is a function of its request. The app draws them through `CoverCache`, one at a time.
 enum CoverRenderer {
     static let version = 6
 
@@ -39,6 +42,7 @@ enum CoverRenderer {
         let format = UIGraphicsImageRendererFormat(scale: request.scale)
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             let ctx = context.cgContext
+            if let cloths = request.slipcase { return drawSlipcase(request, cloths: cloths, in: ctx, size: size) }
             let bounds = CGRect(origin: .zero, size: size)
             let inset = pageBlockInsets(for: size)
             let isBound = inset.right > 0
@@ -182,8 +186,12 @@ enum CoverRenderer {
         if !request.highContrast { drawWeave(in: ctx, bounds: bounds) }
         drawSpine(in: ctx, bounds: bounds, width: 0.08, color: UIColor(white: 0, alpha: 0.2), rounded: request.width >= 100 && !request.highContrast)
         if request.dark { dim(ctx, bounds) }
+        drawLabel(request, in: ctx, width: w, at: CGPoint(x: w * 0.17, y: bounds.height * 0.17), labelWidth: w * (1 - 0.17 - 0.09))
+    }
 
-        let labelX = w * 0.17, labelWidth = w * (1 - 0.17 - 0.09), padding = w * 0.045
+    /// The cream label pasted on cloth: a name, and a line of small capitals under it.
+    private static func drawLabel(_ request: CoverRequest, in ctx: CGContext, width w: CGFloat, at origin: CGPoint, labelWidth: CGFloat) {
+        let padding = w * 0.045
         let titleFont = OwlLunaFonts.coverLabel(size: w * 0.105) as UIFont
         let metaFont = smallCaps(size: w * 0.058, weight: .medium)
         let title = NSAttributedString(string: request.title, attributes: [
@@ -199,7 +207,7 @@ enum CoverRenderer {
                               titleFont.lineHeight * 3.3)
         let metaHeight = request.meta.isEmpty ? 0 : metaFont.lineHeight
         let gap = request.meta.isEmpty ? 0 : w * 0.02
-        let label = CGRect(x: labelX, y: bounds.height * 0.17, width: labelWidth, height: padding * 2 + titleHeight + gap + metaHeight)
+        let label = CGRect(origin: origin, size: CGSize(width: labelWidth, height: padding * 2 + titleHeight + gap + metaHeight))
 
         ctx.setFillColor(UIColor(hex: request.dark ? 0xE9E1CE : 0xF7F1E3).cgColor)
         ctx.fill(label)
@@ -220,8 +228,69 @@ enum CoverRenderer {
         UIGraphicsPopContext()
     }
 
-    private static func drawWeave(in ctx: CGContext, bounds: CGRect) {
-        let w = bounds.width
+    // MARK: Slipcase
+
+    /// How far the notebooks in a slipcase stand over its top, and how round its corners are, as shares of its width.
+    static let slipcaseRise: CGFloat = 0.13
+    static let slipcaseCorner: CGFloat = 0.033
+
+    /// A cloth case open at the top, with the heads of up to three notebooks showing over its edge.
+    private static func drawSlipcase(_ request: CoverRequest, cloths: [ClothColor], in ctx: CGContext, size: CGSize) {
+        let w = size.width, rise = (w * slipcaseRise).rounded(), pixel = 1 / request.scale
+        let box = CGRect(x: 0, y: 0, width: w, height: size.height - rise)
+        ctx.translateBy(x: 0, y: rise)
+
+        let heads = Array(cloths.prefix(3)), heights: [CGFloat] = [[0.1], [0.12, 0.088], [0.1, 0.13, 0.078]][max(heads.count - 1, 0)]
+        let side = w * 0.054, gap = w * 0.022, headWidth = (w - side * 2 - gap * CGFloat(max(heads.count - 1, 0))) / CGFloat(max(heads.count, 1))
+        for (index, cloth) in heads.enumerated() {
+            let height = w * heights[index]
+            let head = CGRect(x: side + (headWidth + gap) * CGFloat(index), y: -height, width: headWidth, height: height + w * slipcaseCorner)
+            ctx.saveGState()
+            ctx.addPath(UIBezierPath(roundedRect: head, byRoundingCorners: [.topLeft, .topRight],
+                                     cornerRadii: CGSize(width: w * 0.012, height: w * 0.012)).cgPath)
+            ctx.clip()
+            ctx.translateBy(x: head.minX, y: head.minY)
+            let board = CGRect(origin: .zero, size: head.size)
+            ctx.setFillColor(cloth.uiColor.cgColor)
+            ctx.fill(board)
+            if !request.highContrast {
+                drawWeave(in: ctx, bounds: board, scale: w)
+                // The case's edge shades the notebooks where they go into it.
+                shade(ctx, from: height * 0.35, to: height, alpha: 0.22)
+            }
+            drawBoardEdge(request, in: ctx, board: board)
+            if request.dark { dim(ctx, board) }
+            ctx.restoreGState()
+        }
+
+        ctx.saveGState()
+        ctx.addPath(UIBezierPath(roundedRect: box, cornerRadius: w * slipcaseCorner).cgPath)
+        ctx.clip()
+        ctx.setFillColor(request.spec.cloth.uiColor.cgColor)
+        ctx.fill(box)
+        if !request.highContrast { drawWeave(in: ctx, bounds: box) }
+        // The board's thickness along the open edge, and the light on the fold under it.
+        let lip = (w * slipcaseCorner * request.scale).rounded() / request.scale
+        ctx.setFillColor(UIColor(white: 0, alpha: 0.28).cgColor)
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: lip))
+        ctx.setFillColor(UIColor(white: 1, alpha: 0.18).cgColor)
+        ctx.fill(CGRect(x: 0, y: lip, width: w, height: pixel))
+        drawBoardEdge(request, in: ctx, board: box)
+        if request.dark { dim(ctx, box) }
+        drawLabel(request, in: ctx, width: w, at: CGPoint(x: w * 0.087, y: w * 0.31), labelWidth: w * (1 - 0.087 * 2))
+        ctx.restoreGState()
+    }
+
+    /// Darkens what is drawn from one height down to another.
+    private static func shade(_ ctx: CGContext, from top: CGFloat, to foot: CGFloat, alpha: CGFloat) {
+        guard let gradient = CGGradient(colorsSpace: nil, colors: [UIColor(white: 0, alpha: 0).cgColor, UIColor(white: 0, alpha: alpha).cgColor] as CFArray,
+                                        locations: [0, 1]) else { return }
+        ctx.drawLinearGradient(gradient, start: CGPoint(x: 0, y: top), end: CGPoint(x: 0, y: foot), options: [.drawsAfterEndLocation])
+    }
+
+    /// `scale` is the width the threads are spun for, when it isn't the piece of cloth's own.
+    private static func drawWeave(in ctx: CGContext, bounds: CGRect, scale: CGFloat? = nil) {
+        let w = scale ?? bounds.width
         let period = max(2, w * 0.023), line = max(0.5, w * 0.011)
         ctx.saveGState()
         ctx.setLineWidth(line)

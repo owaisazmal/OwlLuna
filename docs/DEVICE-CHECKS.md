@@ -405,6 +405,18 @@ Expect: backups are never greyed out solely because Files reports a generic type
 
 Expect: nothing in the library is ever replaced, a file that arrives while a notebook is open leaves it open, and the copy AirDrop hands over is gone from the app's inbox afterwards. Keep a screenshot of each slip.
 
+## Folders inside folders
+
+1. In the sidebar, hold a folder until it lifts and drop it on the one next to it, quickly and then slowly. Drop it on the top edge of a row at the top level to take it out again, and undo that.
+2. Open the folder. Drop a notebook on one of its cases, then one case on another.
+3. Hold New and choose New Folder Inside. Then use New Folder in the sidebar and choose a place under Inside.
+4. On an iPhone, do step 1 in the list of shelves, then go down through three cases and back up with the plate at the top left. On a folded Duo, open a folder and hold New.
+5. On a Mac, do steps 1 and 2 with the pointer.
+
+Expect: every drop lands. While a folder is held over a row, the row has a cobalt outline if the folder would go inside, or a dashed mustard line at the edge it would go beside. A case has the outline for what it would take. A new folder's case is in sight as soon as it is made, and Back returns through each folder to the list.
+
+The drags and Back have run on the iPad Pro 11-inch and iPhone 17 simulators (iOS 27.2). The Duo's New and the Mac haven't been tried.
+
 ## Face ID
 
 1. Touch and hold a notebook › Lock…, allowing Face ID.

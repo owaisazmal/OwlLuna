@@ -199,7 +199,7 @@ struct NotebookFiling: View {
 
 /// A row is touched across its whole width and darkens under the finger. Chosen, it is stitched in mustard, as a
 /// chosen cover is on the shelf.
-private struct CatalogueRowStyle: ButtonStyle {
+struct CatalogueRowStyle: ButtonStyle {
     let isSelected: Bool
 
     func makeBody(configuration: Configuration) -> some View {

@@ -18,6 +18,8 @@ struct ShelfView: View {
     let onCreate: () -> Void
     let onQuickNote: () -> Void
     let onWhiteboard: () -> Void
+    /// Opens a folder from the shelf: one inside the folder on show, or the one that is in.
+    let onShowFolder: (UUID) -> Void
     let isCovered: Bool
 
     @Environment(LibraryStore.self) private var store
@@ -59,6 +61,9 @@ struct ShelfView: View {
     @State private var dropping: ShelfDrop.Kind?
     @State private var addingFromEmpty = false
     @State private var addingFromNew = false
+    @State private var folderDesk = FolderDesk()
+    /// Counts the folders made inside the one on show, whose new case is then scrolled to.
+    @State private var newCases = 0
     @State private var scanning = false
     @State private var renaming: NotebookRecord?
     @State private var renameText = ""
@@ -199,7 +204,7 @@ struct ShelfView: View {
             }
         })
         .background(Color.paper)
-        .overlay { if visible.isEmpty, !showsTagPages, !searchPending { emptyState } }
+        .overlay { if visible.isEmpty, !showsTagPages, !searchPending, slipcases(visible).isEmpty { emptyState } }
         .overlay { if let dropping { dropHint(dropping) } }
         .onDrop(of: [.notebookReference, .pdf], delegate: ShelfDrop(takesPDFs: scope != .trash, dropping: $dropping,
                                                                      takesNotebook: takesNotebook, moveHere: moveHere) { providers in
@@ -275,6 +280,9 @@ struct ShelfView: View {
                 message: Text(errorMessage ?? store.lastError ?? flashcards.lastError ?? "")) {
             Button("OK", role: .cancel) {}
         }
+        .folderCards(folderDesk, folders: folders) { made in
+            if made.parentID == folder?.id { newCases += 1 } else { onShowFolder(made.id) }
+        }
         .onChange(of: scope) { _, _ in
             endSelection()
             tagPages = [:]
@@ -334,6 +342,11 @@ struct ShelfView: View {
             requests?.scan = false
             startScan()
         }
+        .onChange(of: requests?.newFolder ?? false) { _, asked in
+            guard asked else { return }
+            requests?.newFolder = false
+            folderDesk.create(inside: folder?.id)
+        }
         .onChange(of: requests?.incomingPDFs ?? [], initial: true) { _, urls in
             guard !urls.isEmpty else { return }
             requests?.incomingPDFs = []
@@ -391,13 +404,29 @@ struct ShelfView: View {
     private func shelves(_ visible: [NotebookRecord]) -> some View {
         scroller {
             LazyVStack(alignment: .leading, spacing: Space.x6) {
-                LibraryHeader(title: title, summary: subtitle(visible), showsRhythm: showsRhythm, onOpenPage: onOpenPage)
+                LibraryHeader(title: title, summary: subtitle(visible), inside: inside, showsRhythm: showsRhythm, onOpenPage: onOpenPage)
                 if let recent = continueCandidate {
                     OpenBookSpread(record: recent, zoomNamespace: zoomNamespace) { onOpenZoomed(recent, nil, $0) }
                         .id("spread-\(recent.id.uuidString)")
                 }
                 if scope == .all, searchText.isEmpty, !isSelecting { DeskCards(records: records, zoomNamespace: zoomNamespace, onOpen: onOpenZoomed) }
                 searchHits(visible)
+                if let shelfWidth {
+                    let metrics = ShelfMetrics.fit(width: shelfWidth)
+                    ForEach(slipcases(visible).chunked(into: metrics.columns), id: \.rowID) { row in
+                        ShelfRow(items: row, metrics: metrics) { slipcase in
+                            held(slipcase, outset: Space.x1) {
+                                Button { onShowFolder(slipcase.id) } label: {
+                                    SlipcaseCover(slipcase: slipcase, width: metrics.coverWidth, renderWidth: metrics.renderWidth)
+                                        .contentShape(Rectangle())
+                                        .hoverEffect(.lift)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.bottom, ShelfLedge.height + Space.x2)
+                    }
+                }
                 ForEach(groups(visible)) { shelf in
                     ShelfLabel(title: shelf.title, cloth: shelf.cloth)
                         .padding(.top, Space.x2)
@@ -427,8 +456,16 @@ struct ShelfView: View {
         let side = NotebookCatalogueRow.showsSide(width: listWidth, scale: textScale, isAccessibilitySize: isLarge)
         return scroller {
             LazyVStack(alignment: .leading, spacing: Space.x5) {
-                LibraryHeader(title: title, summary: subtitle(visible), showsRhythm: showsRhythm, onOpenPage: onOpenPage)
+                LibraryHeader(title: title, summary: subtitle(visible), inside: inside, showsRhythm: showsRhythm, onOpenPage: onOpenPage)
                 searchHits(visible)
+                let cases = slipcases(visible)
+                if !cases.isEmpty {
+                    LazyVStack(spacing: Space.x1) {
+                        ForEach(cases) { slipcase in
+                            held(slipcase) { SlipcaseRow(slipcase: slipcase, inLedger: false) { onShowFolder(slipcase.id) } }
+                        }
+                    }
+                }
                 // At the accessibility sizes the tabs would stand as tall as the screen; the bar's Sort menu does the same.
                 if !visible.isEmpty, !isLarge {
                     ShelfListSort(sort: $sort, reversed: $sortReversed)
@@ -454,14 +491,41 @@ struct ShelfView: View {
 
     /// The scroll view each layout sits in, which drops the keyboard and shows the bar's title once the header has gone by.
     private func scroller<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        ScrollView {
-            content()
-                .padding(.horizontal, Space.x8)
-                .padding(.vertical, Space.x6)
+        let content = content()
+        return ScrollViewReader { proxy in
+            ScrollView {
+                content
+                    .padding(.horizontal, Space.x8)
+                    .padding(.vertical, Space.x6)
+                    .id("top")
+            }
+            .onChange(of: newCases) {
+                withAnimation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion)) { proxy.scrollTo("top", anchor: .top) }
+            }
         }
         .scrollDismissesKeyboard(.immediately)
         .accessibilityIdentifier("library.scroll")
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 56 } action: { showsBarTitle = $1 }
+    }
+
+    /// The folders inside the open one. Not while searching or selecting, which are about notebooks.
+    private func slipcases(_ visible: [NotebookRecord]) -> [Slipcase] {
+        guard let folder, searchText.isEmpty, !isSelecting else { return [] }
+        return Slipcase.inside(folder.id, of: folders, holding: visible)
+    }
+
+    /// What a slipcase does in every layout, as `held` is for a notebook.
+    private func held<Content: View>(_ slipcase: Slipcase, outset: CGFloat = 0, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .accessibilityLabel(slipcase.accessibilityLabel)
+            .accessibilityIdentifier("case.\(slipcase.folder.name)")
+            .modifier(SlipcaseHandling(folder: slipcase.folder, tree: tree, folders: folders, records: records, desk: folderDesk, outset: outset))
+    }
+
+    /// Where the open folder is, when it is inside another.
+    private var inside: LibraryHeader.Place? {
+        guard let folder, !isSelecting, let parent = tree.parent(of: folder.id) else { return nil }
+        return LibraryHeader.Place(path: tree.path(of: parent), name: tree.name(of: parent)) { onShowFolder(parent) }
     }
 
     /// Pages whose writing matches the search, above the notebooks.
@@ -538,7 +602,7 @@ struct ShelfView: View {
     private func ledger(_ visible: [NotebookRecord]) -> some View {
         scroller {
             LazyVStack(alignment: .leading, spacing: Space.x5) {
-                LibraryHeader(title: title, summary: subtitle(visible), showsRhythm: false, onOpenPage: onOpenPage)
+                LibraryHeader(title: title, summary: subtitle(visible), inside: inside, showsRhythm: false, onOpenPage: onOpenPage)
                 Group(subviews: desk) { rows in
                     if !rows.isEmpty {
                         ShelfListBoard {
@@ -553,6 +617,15 @@ struct ShelfView: View {
                     }
                 }
                 if showsPageHits { pageBoard(visible, hits: pageHits.pages, more: pageHits.more, query: hitsQuery) }
+                let cases = slipcases(visible)
+                if !cases.isEmpty {
+                    ShelfListBoard {
+                        ForEach(cases) { slipcase in
+                            held(slipcase) { SlipcaseRow(slipcase: slipcase, inLedger: true) { onShowFolder(slipcase.id) } }
+                                .overlay(alignment: .top) { if slipcase.id != cases.first?.id { ShelfRule() } }
+                        }
+                    }
+                }
                 ForEach(groups(visible)) { shelf in
                     ShelfListBoard(title: shelf.title, cloth: shelf.cloth) {
                         ForEach(shelf.records) { record in
@@ -969,10 +1042,14 @@ struct ShelfView: View {
                         Button { requests.importNotebooks = true } label: { Label("Import Notebooks…", systemImage: "square.and.arrow.down") }
                             .accessibilityIdentifier("library.new.importNotebooks")
                     }
-                    if folder != nil {
+                    if let folder {
                         MenuBreak()
                         Button { addingFromNew = true } label: { Label("Add Notebooks…", systemImage: "books.vertical") }
                             .accessibilityIdentifier("library.new.addNotebooks")
+                        if tree.canAddFolder(inside: folder.id) {
+                            Button { folderDesk.create(inside: folder.id) } label: { Label("New Folder Inside", systemImage: "folder.badge.plus") }
+                                .accessibilityIdentifier("library.new.folderInside")
+                        }
                     }
                 } label: {
                     Label("New", systemImage: "plus").symbolOnly(cut != .worded)
@@ -1334,7 +1411,7 @@ struct ShelfDrop: DropDelegate {
     }
 }
 
-private extension NSItemProvider {
+extension NSItemProvider {
     @MainActor func notebookReference() async -> NotebookReference? {
         await withCheckedContinuation { done in
             _ = loadTransferable(type: NotebookReference.self) { done.resume(returning: try? $0.get()) }

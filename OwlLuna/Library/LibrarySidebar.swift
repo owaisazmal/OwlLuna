@@ -14,25 +14,17 @@ struct LibrarySidebar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \FolderRecord.sortIndex) private var folders: [FolderRecord]
     @Query(filter: #Predicate<NotebookRecord> { $0.deletedAt == nil }) private var notebooks: [NotebookRecord]
-    @State private var editingFolder: FolderRecord?
-    @State private var creatingFolder = false
-    @State private var creatingInside: FolderRecord?
-    @State private var folderName = ""
+    @State private var folderDesk = FolderDesk()
     @State private var shelfDraft: SmartShelfDraft?
     @State private var renamingTag: String?
     @State private var removingTag: String?
     @State private var tagName = ""
     @State private var hovering: UUID?
-    @State private var addingTo: UUID?
-    @AppStorage("sidebar.collapsedFolders") private var collapsedRaw = ""
+    /// Where a folder held over the rows would go.
+    @State private var landing: FolderLanding?
+    @AppStorage(SettingsKey.foldedFolders) private var folded = FoldedFolders()
 
-    private var collapsed: Set<UUID> { Set(collapsedRaw.split(separator: ",").compactMap { UUID(uuidString: String($0)) }) }
-
-    private func toggle(_ folder: FolderRecord) {
-        var ids = collapsed
-        if !ids.insert(folder.id).inserted { ids.remove(folder.id) }
-        collapsedRaw = ids.map(\.uuidString).sorted().joined(separator: ",")
-    }
+    private func toggle(_ folder: FolderRecord) { folded.ids.formSymmetricDifference([folder.id]) }
 
     /// One pass over the notebooks for every count, instead of one per folder.
     private var counts: (favorites: Int, byFolder: [UUID: Int]) {
@@ -49,7 +41,7 @@ struct LibrarySidebar: View {
         let counts = counts, tags = Tags.counts(notebooks)
         let tree = FolderTree(folders: folders)
         let byID = Dictionary(folders.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let rows = tree.rows(collapsed: collapsed).compactMap { row in byID[row.id].map { (row: row, folder: $0) } }
+        let rows = tree.rows(collapsed: folded.ids).compactMap { row in byID[row.id].map { (row: row, folder: $0) } }
         List(selection: $scope) {
             Section {
                 row(String(localized: "All notebooks"), icon: "books.vertical", count: notebooks.count).scoped(.all, chosen: scope)
@@ -59,24 +51,32 @@ struct LibrarySidebar: View {
             Section {
                 ForEach(rows, id: \.row.id) { row, folder in
                     folderRow(folder, row: row, tree: tree, count: tree.subtree(folder.id).reduce(0) { $0 + (counts.byFolder[$1] ?? 0) })
-                        .scoped(.folder(folder.id), chosen: scope)
+                        .scoped(.folder(folder.id), chosen: scope) {
+                            if let landing, landing.row == folder.id {
+                                FolderLandingMark(part: landing.part, depth: landing.place.parent == folder.id ? row.depth + 1 : row.depth,
+                                                  onCloth: scope == .folder(folder.id))
+                            }
+                        }
                         .dropDestination(for: NotebookReference.self) { items, _ in
                             let ids = Set(items.map(\.id))
                             let moved = notebooks.filter { ids.contains($0.id) }
                             changes.move(moved, to: folder, in: store, undoManager: undoManager)
                             return !moved.isEmpty
                         } isTargeted: { springLoad(folder.id, held: $0) }
-                        .heldMenu(Text(folder.name)) { folderMenu(folder, tree: tree) }
-                        .addToShelf(folder, isPresented: Binding(get: { addingTo == folder.id }, set: { if !$0 { addingTo = nil } })) {
-                            changes.move($0, to: folder, in: store, undoManager: undoManager)
-                        }
+                        .background(FolderRowDrop(row: folder.id, tree: tree, opened: !folded.ids.contains(folder.id), landing: $landing, move: move))
+                        .onDrag { NSItemProvider(folder: folder.id) } preview: { LiftedLabel(title: folder.name, cloth: folder.cloth) }
+                        .folderMenu(folder, tree: tree, folders: folders, desk: folderDesk) { if scope == .folder(folder.id) { scope = .all } }
                 }
-                .onMove { store.moveFolders(rows.map(\.folder), from: $0, to: $1) }
-                Button { folderName = ""; creatingInside = nil; creatingFolder = true } label: {
+                Button { folderDesk.create() } label: {
                     addLabel("New Folder", systemImage: "folder.badge.plus")
                 }
                 .background(CellFocusRing(shown: true))
-                .listRowBackground(Color.clear)
+                .background(FolderRowDrop(row: nil, tree: tree, opened: false, landing: $landing, move: move))
+                .listRowBackground(ZStack {
+                    Color.clear
+                    if let landing, landing.row == nil { FolderLandingMark(part: .top, depth: 0, onCloth: false) }
+                }
+                .padding(.horizontal, Space.x2))
             } header: {
                 Text("Shelves").metaStyle(.footnote).sidebarInset()
             }
@@ -126,24 +126,7 @@ struct LibrarySidebar: View {
             Button { showingSettings = true } label: { Label("Settings", systemImage: "gearshape") }
                 .keyboardShortcut(",", modifiers: .command)
         })
-        .notice("New Folder", isPresented: $creatingFolder, message: creatingInside.map { Text("Inside \($0.name)") }) {
-            TextField("Name", text: $folderName)
-        } actions: {
-            Button("Cancel", role: .cancel) {}
-            Button("Create") {
-                let cloth = creatingInside?.cloth ?? ClothColor.allCases[folders.count % ClothColor.allCases.count]
-                if let folder = store.createFolder(name: folderName, cloth: cloth, parent: creatingInside) {
-                    if let creatingInside, collapsed.contains(creatingInside.id) { toggle(creatingInside) }
-                    scope = .folder(folder.id)
-                }
-            }
-        }
-        .notice("Rename Folder", isPresented: Binding(isPresent: $editingFolder)) {
-            TextField("Name", text: $folderName)
-        } actions: {
-            Button("Cancel", role: .cancel) {}
-            Button("Save") { if let editingFolder { store.renameFolder(editingFolder, to: folderName) } }
-        }
+        .folderCards(folderDesk, folders: folders) { scope = .folder($0.id) }
         .notice("Rename Tag", isPresented: Binding(isPresent: $renamingTag),
                 message: Text("Every notebook and page carrying it takes the new name.")) {
             TextField("Name", text: $tagName)
@@ -172,6 +155,15 @@ struct LibrarySidebar: View {
             }
             .presentationCornerRadius(Radius.sheet)
             .appModels()
+        }
+    }
+
+    /// Puts a folder where it was dropped, and shows it there.
+    private func move(_ id: UUID, to place: FolderTree.Place) {
+        guard let folder = folders.first(where: { $0.id == id }) else { return }
+        withAnimation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion)) {
+            if let parent = place.parent { folded.ids.remove(parent) }
+            changes.moveFolder(folder, to: place, in: store, undoManager: undoManager)
         }
     }
 
@@ -259,7 +251,7 @@ struct LibrarySidebar: View {
 
     /// A folder inside another is indented under it; one that holds folders has a chevron that folds them away.
     private func folderRow(_ folder: FolderRecord, row: FolderTree.Row, tree: FolderTree, count: Int) -> some View {
-        let folded = collapsed.contains(folder.id)
+        let isFolded = folded.ids.contains(folder.id)
         return HStack(spacing: Space.x3) {
             SpineChip(cloth: folder.cloth)
             Text(folder.name).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
@@ -269,7 +261,7 @@ struct LibrarySidebar: View {
                 Button { withAnimation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion)) { toggle(folder) } } label: {
                     Image(systemName: "chevron.down")
                         .font(.footnote.weight(.semibold))
-                        .rotationEffect(.degrees(folded ? -90 : 0))
+                        .rotationEffect(.degrees(isFolded ? -90 : 0))
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -286,52 +278,27 @@ struct LibrarySidebar: View {
         .accessibilityValue(tree.parent(of: folder.id).map { String(localized: "Inside \(tree.name(of: $0))") } ?? "")
         .accessibilityAddTraits(.isButton)
         .accessibilityActions {
-            if row.hasChildren { Button(folded ? "Show Folders Inside" : "Hide Folders Inside") { toggle(folder) } }
+            if row.hasChildren { Button(isFolded ? "Show Folders Inside" : "Hide Folders Inside") { toggle(folder) } }
+            if let above = tree.place(for: folder.id, up: true) { Button("Move Up") { move(folder.id, to: above) } }
+            if let below = tree.place(for: folder.id, up: false) { Button("Move Down") { move(folder.id, to: below) } }
         }
         .accessibilityIdentifier("folder.\(folder.name)")
-    }
-
-    @ViewBuilder
-    private func folderMenu(_ folder: FolderRecord, tree: FolderTree) -> some View {
-        Button { addingTo = folder.id } label: { Label("Add Notebooks…", systemImage: "books.vertical") }
-        Button { folderName = folder.name; editingFolder = folder } label: { Label("Rename", systemImage: "pencil") }
-        if tree.canAddFolder(inside: folder.id) {
-            Button { folderName = ""; creatingInside = folder; creatingFolder = true } label: { Label("New Folder Inside", systemImage: "folder.badge.plus") }
-        }
-        let places = folders.filter { $0.id != folder.parentID && tree.canMove(folder.id, into: $0.id) }
-        if folder.parentID != nil || !places.isEmpty {
-            OwlLunaMenu {
-                if folder.parentID != nil {
-                    Button { store.moveFolder(folder, into: nil) } label: { Label("Top Level", systemImage: "arrow.up.to.line") }
-                }
-                ForEach(places) { place in
-                    Button(tree.path(of: place.id)) { store.moveFolder(folder, into: place) }
-                }
-            } label: { Label("Move Into", systemImage: "arrow.turn.down.right") }
-        }
-        Button { store.sortFoldersByName(folders) } label: { Label("Sort Shelves A to Z", systemImage: "textformat") }
-        OwlLunaMenu {
-            OwlLunaPicker(selection: Binding(get: { folder.cloth }, set: { store.setCloth($0, for: folder) })) {
-                ForEach(ClothColor.allCases) { cloth in
-                    Label { Text(cloth.displayName) } icon: { SpineChip(cloth: cloth, width: 12) }.tag(cloth)
-                }
-            }
-        } label: { Label("Spine Colour", systemImage: "paintpalette") }
-        Button(role: .destructive) {
-            if scope == .folder(folder.id) { scope = .all }
-            changes.deleteFolder(folder, in: store, undoManager: undoManager)
-        } label: { Label("Delete Folder", systemImage: "trash") }
     }
 }
 
 private extension View {
     /// Tags a row with its scope, and lays the one on show on cloth cut as square as the controls. The cloth stands in for the focus ring.
-    func scoped(_ value: LibraryScope, chosen: LibraryScope?) -> some View {
+    /// A `mark` is drawn over the cloth, across the whole row.
+    func scoped<Mark: View>(_ value: LibraryScope, chosen: LibraryScope?, @ViewBuilder mark: () -> Mark = { EmptyView() }) -> some View {
         sidebarInset()
             .tag(value)
             .environment(\.rowChosen, value == chosen)
             .background(CellFocusRing(shown: false))
-            .listRowBackground(RowCloth().opacity(value == chosen ? 1 : 0).padding(.horizontal, Space.x2))
+            .listRowBackground(ZStack {
+                RowCloth().opacity(value == chosen ? 1 : 0)
+                mark()
+            }
+            .padding(.horizontal, Space.x2))
     }
 
     /// A Mac's list sets a row's words on the edge of the chosen row's cloth; this keeps them inside it, as an iPad's margins do.

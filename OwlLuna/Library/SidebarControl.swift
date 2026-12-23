@@ -56,6 +56,8 @@ struct BoardSidebarToggle: ViewModifier {
 /// It goes back by clearing the chosen place, so the same place can be chosen again.
 struct PlateBack: ViewModifier {
     let shows: Bool
+    /// The folder it goes back to, when that isn't the list of places.
+    var folder: String?
     let action: () -> Void
 
     func body(content: Content) -> some View {
@@ -64,7 +66,7 @@ struct PlateBack: ViewModifier {
                 .navigationBarBackButtonHidden(true)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button(action: action) { Label("Shelves", systemImage: "chevron.backward") }
+                        Button(action: action) { Label { folder.map { Text($0) } ?? Text("Shelves") } icon: { Image(systemName: "chevron.backward") } }
                             .buttonStyle(.plateIcon)
                             .accessibilityIdentifier("library.back")
                     }

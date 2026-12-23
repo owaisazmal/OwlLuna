@@ -98,8 +98,6 @@ struct SettingsChoiceRow<Value: Hashable, Options: View>: View {
     @ViewBuilder var options: Options
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private let chip = RoundedRectangle.plate
-
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
                                                          : AnyLayout(HStackLayout(spacing: Space.x3))
@@ -108,20 +106,7 @@ struct SettingsChoiceRow<Value: Hashable, Options: View>: View {
             OwlLunaMenu(Text(title)) {
                 OwlLunaPicker(selection: $selection) { options }
             } label: {
-                HStack(spacing: Space.x2) {
-                    Text(value).multilineTextAlignment(.leading)
-                    Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(Color.textSecondary)
-                }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.ink)
-                .padding(.horizontal, Space.x3)
-                .padding(.vertical, Space.x1)
-                .frame(minHeight: 34)
-                .background(Color.well, in: chip)
-                .overlay { chip.strokeBorder(Color.hairline) }
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-                .contentShape(.hoverEffect, chip)
+                ChoiceChip { Text(value) }
             }
             .buttonStyle(.plain)
             .hoverEffect(.highlight)
@@ -129,6 +114,30 @@ struct SettingsChoiceRow<Value: Hashable, Options: View>: View {
             .accessibilityValue(Text(value))
         }
         .settingsRow()
+    }
+}
+
+/// What a choice is set to, on a small square well with the arrows that say it opens a card.
+struct ChoiceChip<Value: View>: View {
+    @ViewBuilder var value: Value
+
+    private let chip = RoundedRectangle.plate
+
+    var body: some View {
+        HStack(spacing: Space.x2) {
+            value.multilineTextAlignment(.leading)
+            Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(Color.textSecondary)
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(Color.ink)
+        .padding(.horizontal, Space.x3)
+        .padding(.vertical, Space.x1)
+        .frame(minHeight: 34)
+        .background(Color.well, in: chip)
+        .overlay { chip.strokeBorder(Color.hairline) }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .contentShape(.hoverEffect, chip)
     }
 }
 

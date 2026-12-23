@@ -136,7 +136,7 @@ struct TabStrip: View {
             provider.register(TabReference(id: id))
             return provider
         } preview: {
-            lifted(title, cloth: record?.cloth ?? .slate)
+            LiftedLabel(title: title, cloth: record?.cloth ?? .slate)
         }
         .onDrop(of: [.tabReference], delegate: TabDrop(tab: id, target: $dropTarget) { dragged in
             guard let destination = window.tabs.firstIndex(where: { $0.id == id }) else { return }
@@ -144,24 +144,6 @@ struct TabStrip: View {
         })
         .matchedGeometryEffect(id: id, in: thumb)
         .id(id)
-    }
-
-    /// A tab off the bar, while it is held or dragged: its label on a board of its own, as the tab on show has.
-    private func lifted(_ title: String, cloth: ClothColor) -> some View {
-        let shape = RoundedRectangle.plate
-        return HStack(spacing: Space.x2) {
-            SpineChip(cloth: cloth)
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.ink)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, Space.x4)
-        .frame(minWidth: 72, maxWidth: 220, minHeight: 36)
-        .fixedSize()
-        .background(Color.board)
-        .contentShape(.dragPreview, shape)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     @ViewBuilder

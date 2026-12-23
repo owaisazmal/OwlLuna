@@ -203,6 +203,42 @@ final class LibrarySafetyTests: XCTestCase {
         XCTAssertNil(store.restoreFolder(deleted), "a folder already back isn't made twice")
     }
 
+    func testUndoingAFolderMovePutsItBackWhereItStood() async throws {
+        let store = try makeStore()
+        let changes = LibraryChangeCenter()
+        let undoManager = makeUndoManager()
+        let science = try XCTUnwrap(store.createFolder(name: "Science", cloth: .jade))
+        let physics = try XCTUnwrap(store.createFolder(name: "Physics", cloth: .moss, parent: science))
+        let biology = try XCTUnwrap(store.createFolder(name: "Biology", cloth: .moss, parent: science))
+        let art = try XCTUnwrap(store.createFolder(name: "Art", cloth: .rose))
+        func inside(_ folder: FolderRecord?) -> [String] { let tree = store.folderTree(); return tree.children(of: folder?.id).map(tree.name) }
+
+        grouped(undoManager) { changes.moveFolder(physics, to: .init(parent: art.id), in: store, undoManager: undoManager) }
+        XCTAssertEqual(inside(art), ["Physics"])
+        XCTAssertEqual(changes.current?.message, "Moved “Physics” to Art")
+        undoManager.undo()
+        XCTAssertEqual(inside(science), ["Physics", "Biology"], "in front of the one it stood in front of")
+        undoManager.redo()
+        XCTAssertEqual(inside(art), ["Physics"])
+
+        grouped(undoManager) { changes.moveFolder(physics, to: .init(next: art.id), in: store, undoManager: undoManager) }
+        XCTAssertEqual(inside(nil), ["Science", "Physics", "Art"])
+        XCTAssertEqual(changes.current?.message, "Moved “Physics” to the top level")
+        store.deleteFolder(art)
+        undoManager.undo()
+        XCTAssertNil(store.folderTree().parent(of: physics.id), "what it was inside has gone, so it stays at the top level")
+        XCTAssertEqual(Set(inside(nil)), ["Science", "Physics"])
+        XCTAssertEqual(inside(science), ["Biology"])
+
+        changes.dismiss()
+        changes.moveFolder(physics, to: .init(next: science.id), in: store, undoManager: undoManager)
+        XCTAssertEqual(inside(nil), ["Physics", "Science"])
+        XCTAssertNil(changes.current, "changing places with the folder beside it needs no slip")
+        changes.moveFolder(science, to: .init(parent: biology.id), in: store, undoManager: undoManager)
+        XCTAssertEqual(inside(nil), ["Physics", "Science"], "nothing happens where a folder can't go")
+        XCTAssertNil(changes.current)
+    }
+
     func testUndoingAFavouriteRestoresEachPreviousValue() async throws {
         let store = try makeStore()
         let changes = LibraryChangeCenter()

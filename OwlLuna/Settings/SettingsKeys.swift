@@ -100,6 +100,7 @@ enum SettingsKey {
     static let librarySort = "librarySort"
     static let librarySortReversed = "librarySortReversed"
     static let libraryLayout = "libraryLayout"
+    static let foldedFolders = "sidebar.collapsedFolders"
     static let dailyJournalID = "dailyJournalID"
     static let whiteboardTipSeen = "whiteboardTipSeen"
     static let fingerDrawHintSeen = "fingerDrawHintSeen"

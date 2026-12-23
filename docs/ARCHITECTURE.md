@@ -256,6 +256,14 @@ A drag carries a `PageReference` whose `stack` lists every page lifted. A drag's
 
 The editor's `ResponderAnchor` stays first responder under a sheet, so SwiftUI shortcuts inside the sheet never fire. `PageSelectionKeys` takes first responder while selecting, for ⌘A, Delete, Escape and ⌘Z, and hands it back through `reclaimKeys()`. A Shift-click is read from the touch's `modifierFlags` by a recogniser on the window (`ShiftProbe`) that never takes a touch.
 
+## Folders inside folders
+
+`FolderTree` works out the levels, five at most, from each folder's `parentID`. A `FolderTree.Place` is where a folder stands: what it is inside, and the folder that comes after it. Every move, from a menu, a drag or VoiceOver, goes to such a place through `LibraryChangeCenter.moveFolder`, so Undo can put the folder back where it stood.
+
+A row of the sidebar takes a dropped folder through a `UIDropInteraction` on the list's cell (`FolderRowDrop`), because SwiftUI's own drops never hear a drag that began in the same list. The middle half of the row puts the folder inside, and a quarter at each edge puts it beside. The folder's ID travels in the item provider's `teamData`, which can be read before the drop. Remembering the folder lifted last named the wrong one: a list also asks the row under a moving finger for its drag.
+
+The folders inside the open one are slipcases (`Slipcase`), drawn by `CoverRenderer` and cached as covers are. `LibraryRootView.trail` holds the folders gone through by their cases, for an iPhone's Back.
+
 ## Tags and smart shelves
 
 Notebook tags are `library.tags` in the manifest and page tags are `tags` on the page, both extra fields so older builds keep them. Page tags aren't part of `appearanceKey`, so tagging never re-renders a thumbnail. `Tags.key` folds case and accents, so two spellings are one tag. There is no table of tags: the sidebar counts them from the index's `tagsRaw` and `pageTagsRaw`.
@@ -392,6 +400,8 @@ The v1 converter was removed on 2026-10-01. Notebooks it converted keep working,
 ## Background work and caches
 
 Thumbnails (`PageThumbnailer`), covers (`CoverRenderer`), PDF export (`NotebookExporter`, streamed a page at a time), handwriting OCR (`HandwritingIndexer`, per page by ink hash), library search (`PageSearch`) and PDF parsing all run off the main thread.
+
+Covers are drawn one at a time (`CoverPress`). Core Graphics mixes up the strokes of large drawings made on several threads at once. In a stress test about one cover in twenty came out with a seam in its cloth or a stray line in its print, and the disk cache would have kept it. In the simulator a shelf of twelve new covers takes 42 ms this way, and 7 ms all at once.
 
 A thumbnail's name doesn't say whether the page's pictures and voice notes were on the device when it was drawn. One drawn without such a file is kept apart in memory, and `PageThumbnailer.settled` saves a thumbnail only when no such file came while it was made, taking it back if one came during the saving. After a sync that pulled, the library lets go of the thumbnails in memory. What the index keeps of a first page (`firstPageThumbKey`) ends in how many of those files are there, so a cover that shows the page is drawn again when one arrives, in the library, the widget and Spotlight. All three draw the page first when its thumbnail isn't on disk, even while memory still holds it. A cover whose page still can't be read is a blank page: the library shows it without keeping it, the widget writes it again next time, and Spotlight is given no picture.
 

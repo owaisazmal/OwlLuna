@@ -6,6 +6,8 @@ import SwiftData
 final class ShelfRequests {
     var importPDF = false
     var scan = false
+    /// A new folder inside the one on show.
+    var newFolder = false
     /// Files of notebooks are chosen and brought in by the window, whichever shelf is on show.
     var importNotebooks = false
     /// PDFs shared from Files or dropped on the app's icon, for the shelf to import into the folder on show.
@@ -169,6 +171,10 @@ struct ThumbIndex: View {
                 MenuBreak()
                 Button { adding = true } label: { Label("Add Notebooks…", systemImage: "books.vertical") }
                     .accessibilityIdentifier("index.new.addNotebooks")
+                if FolderTree(folders: folders).canAddFolder(inside: folder?.id) {
+                    Button { requests.newFolder = true } label: { Label("New Folder Inside", systemImage: "folder.badge.plus") }
+                        .accessibilityIdentifier("index.new.folderInside")
+                }
             }
         } label: {
             Label("New", systemImage: "plus").labelStyle(.iconOnly)

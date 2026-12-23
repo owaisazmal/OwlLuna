@@ -2,8 +2,16 @@ import SwiftUI
 
 /// The library's heading: today's date over the Fraunces title and summary, with this week's writing beside or below.
 struct LibraryHeader: View {
+    /// What the open folder is inside, and the way there.
+    struct Place {
+        let path: String
+        let name: String
+        let open: () -> Void
+    }
+
     let title: String
     let summary: String
+    var inside: Place?
     let showsRhythm: Bool
     let onOpenPage: (NotebookRecord, UUID) -> Void
 
@@ -22,7 +30,21 @@ struct LibraryHeader: View {
                     .displayFont(40, relativeTo: .largeTitle)
                     .foregroundStyle(Color.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text(summary).metaStyle(.footnote)
+                if let inside {
+                    Button(action: inside.open) {
+                        Text(line(inside)).metaStyle(.footnote)
+                            .multilineTextAlignment(.leading)
+                            .hoverEffect(.highlight)
+                            .padding(.vertical, Space.x3)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.vertical, -Space.x3)
+                    .accessibilityHint(Text("Opens “\(inside.name)”"))
+                    .accessibilityIdentifier("library.inside")
+                } else {
+                    Text(summary).metaStyle(.footnote)
+                }
             }
             .frame(maxWidth: wide ? .infinity : nil, alignment: .leading)
             if showsRhythm, activity.isEnabled, activity.hasHistory {
@@ -32,6 +54,13 @@ struct LibraryHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    /// The summary after where the folder is, which stands out in cobalt as the way there.
+    private func line(_ inside: Place) -> AttributedString {
+        var place = AttributedString(String(localized: "Inside \(inside.path)"))
+        place.foregroundColor = .accentColor
+        return place + AttributedString(" · \(summary)")
     }
 
     private var eyebrow: some View {

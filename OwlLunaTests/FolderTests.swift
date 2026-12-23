@@ -1,5 +1,6 @@
 import XCTest
 import SwiftData
+import UniformTypeIdentifiers
 @testable import OwlLuna
 
 /// Folders inside folders: the tree, the store's changes, `folders.json`, and an index coming over from the flat schema.
@@ -121,13 +122,106 @@ final class FolderTests: XCTestCase {
         let tree = store.folderTree()
         XCTAssertEqual(tree.rows().map { tree.name(of: $0.id) }, ["Art", "Zoology", "Birds", "Reptiles"])
 
-        store.moveFolders([art, zoo, birds, reptiles], from: IndexSet(integer: 3), to: 2)
+        XCTAssertTrue(store.moveFolder(reptiles, into: zoo, before: birds.id))
         let moved = store.folderTree()
-        XCTAssertEqual(moved.rows().map { moved.name(of: $0.id) }, ["Art", "Zoology", "Reptiles", "Birds"], "dragging reorders a folder among its own siblings")
-        store.moveFolders([art, zoo, reptiles, birds], from: IndexSet(integer: 3), to: 0)
-        let kept = store.folderTree()
-        XCTAssertEqual(kept.parent(of: birds.id), zoo.id, "and never takes it out of its folder")
-        XCTAssertEqual(kept.rows().map { kept.name(of: $0.id) }, ["Art", "Zoology", "Birds", "Reptiles"])
+        XCTAssertEqual(moved.rows().map { moved.name(of: $0.id) }, ["Art", "Zoology", "Reptiles", "Birds"], "a folder changes places with the one beside it")
+        XCTAssertFalse(store.moveFolder(reptiles, into: zoo, before: birds.id), "it stands there already")
+    }
+
+    func testAFolderIsPutInFrontOfAnotherAtAnyLevel() async throws {
+        let store = try makeStore()
+        let art = try XCTUnwrap(store.createFolder(name: "Art", cloth: .jade))
+        let science = try XCTUnwrap(store.createFolder(name: "Science", cloth: .jade))
+        let biology = try XCTUnwrap(store.createFolder(name: "Biology", cloth: .jade, parent: science))
+        let physics = try XCTUnwrap(store.createFolder(name: "Physics", cloth: .jade, parent: science))
+        func names() -> [String] { let tree = store.folderTree(); return tree.rows().map { String(repeating: "-", count: $0.depth) + tree.name(of: $0.id) } }
+
+        XCTAssertTrue(store.moveFolder(art, into: science, before: physics.id))
+        XCTAssertEqual(names(), ["Science", "-Biology", "-Art", "-Physics"])
+        XCTAssertTrue(store.moveFolder(physics, into: nil, before: science.id))
+        XCTAssertEqual(names(), ["Physics", "Science", "-Biology", "-Art"], "out of its folder, in front of it")
+        XCTAssertTrue(store.moveFolder(biology, into: nil))
+        XCTAssertEqual(names(), ["Physics", "Science", "-Art", "Biology"], "with nothing named, after them all")
+        XCTAssertFalse(store.moveFolder(science, into: art, before: nil), "never inside a folder it holds")
+
+        await store.finishWritingShelves()
+        let file = FolderFile.read(store.root)
+        XCTAssertEqual(file.folders.map(\.name), ["Physics", "Science", "Art", "Biology"])
+        XCTAssertEqual(file.folders.map(\.parentID), [nil, nil, science.id, nil])
+    }
+
+    func testADraggedFolderCanBeToldBeforeItIsDropped() {
+        let id = UUID(), drag = NSItemProvider(folder: id)
+        XCTAssertEqual(drag.draggedFolder, id)
+        XCTAssertTrue(drag.hasItemConformingToTypeIdentifier(UTType.folderReference.identifier))
+        XCTAssertNil(NSItemProvider().draggedFolder)
+    }
+
+    func testWhereADroppedFolderGoesDependsOnThePartOfTheRow() {
+        let science = node("Science", 0), physics = node("Physics", 0, in: science), labs = node("Labs", 0, in: physics)
+        let biology = node("Biology", 1, in: science), art = node("Art", 1), music = node("Music", 2)
+        let tree = FolderTree([science, physics, labs, biology, art, music])
+        func place(_ lifted: FolderTree.Node, _ part: FolderTree.RowPart, _ row: FolderTree.Node, opened: Bool = false) -> FolderTree.Place? {
+            tree.place(for: lifted.id, on: part, of: row.id, opened: opened)
+        }
+        XCTAssertEqual(place(art, .middle, science), .init(parent: science.id), "onto a row, inside it, after the folders there")
+        XCTAssertEqual(place(art, .top, physics), .init(parent: science.id, next: physics.id), "over its top edge, in front of it")
+        XCTAssertEqual(place(art, .foot, physics), .init(parent: science.id, next: biology.id), "under it, behind it")
+        XCTAssertEqual(place(art, .foot, physics, opened: true), .init(parent: physics.id, next: labs.id), "with its own folders showing, first among them")
+        XCTAssertEqual(place(art, .foot, biology), .init(parent: science.id), "the last one has nothing after it")
+        XCTAssertEqual(place(physics, .foot, science, opened: true), .init(parent: science.id, next: biology.id), "the one lifted is not counted")
+
+        XCTAssertEqual(place(labs, .middle, physics), tree.place(of: labs.id), "already inside it")
+        XCTAssertEqual(place(biology, .foot, physics), tree.place(of: biology.id), "already behind it")
+        XCTAssertEqual(place(art, .middle, art), tree.place(of: art.id), "nor anywhere on its own row")
+        XCTAssertNil(place(science, .middle, labs), "never inside a folder it holds")
+        XCTAssertNil(place(science, .top, physics))
+        XCTAssertNil(tree.place(for: UUID(), on: .middle, of: art.id, opened: false))
+    }
+
+    func testAFolderStepsUpAndDownAmongTheOnesBesideIt() {
+        let science = node("Science", 0), a = node("A", 0, in: science), b = node("B", 1, in: science), c = node("C", 2, in: science), art = node("Art", 1)
+        let tree = FolderTree([science, a, b, c, art])
+        XCTAssertEqual(tree.place(for: b.id, up: true), .init(parent: science.id, next: a.id))
+        XCTAssertEqual(tree.place(for: b.id, up: false), .init(parent: science.id), "down past the last")
+        XCTAssertEqual(tree.place(for: a.id, up: false), .init(parent: science.id, next: c.id))
+        XCTAssertNil(tree.place(for: a.id, up: true), "the first can't go up, nor out of its folder")
+        XCTAssertNil(tree.place(for: c.id, up: false))
+    }
+
+    func testFoldedFoldersAreSavedAsTheyAlwaysWere() {
+        let a = UUID(), b = UUID()
+        var folded = FoldedFolders(rawValue: "\(a.uuidString),\(b.uuidString),not a folder")
+        XCTAssertEqual(folded.ids, [a, b])
+        folded.ids.remove(b)
+        XCTAssertEqual(folded.rawValue, a.uuidString)
+        XCTAssertEqual(FoldedFolders(rawValue: "").ids, [])
+        XCTAssertEqual(FoldedFolders().rawValue, "")
+    }
+
+    func testAnOpenFolderShowsACaseForEachFolderInIt() async throws {
+        let store = try makeStore()
+        let school = try XCTUnwrap(store.createFolder(name: "School", cloth: .oxblood))
+        let physics = try XCTUnwrap(store.createFolder(name: "Physics", cloth: .jade, parent: school))
+        let dynamics = try XCTUnwrap(store.createFolder(name: "Dynamics", cloth: .navy, parent: physics))
+        let math = try XCTUnwrap(store.createFolder(name: "Math", cloth: .slate, parent: school))
+        let studio = try XCTUnwrap(store.createFolder(name: "Studio", cloth: .rose))
+        var records: [NotebookRecord] = []
+        for (index, folder) in [physics, dynamics, dynamics, physics, school, studio].enumerated() {
+            let record = try await makeNotebook("\(index)", in: store, folder: folder)
+            record.clothRaw = ClothColor.allCases[index].rawValue
+            records.append(record)
+        }
+        let folders = [school, physics, dynamics, math, studio]
+
+        let cases = Slipcase.inside(school.id, of: folders, holding: records)
+        XCTAssertEqual(cases.map(\.folder.name), ["Physics", "Math"], "only the next level, in the sidebar's order")
+        XCTAssertEqual(cases.map(\.count), [4, 0], "counting the notebooks in the folders inside each")
+        XCTAssertEqual(cases[0].cloths, Array(ClothColor.allCases.prefix(3)), "the first three show over the case")
+        XCTAssertEqual(cases[0].countLine, "4 notebooks")
+        XCTAssertNil(cases[1].countLine, "an empty one says nothing, as in the sidebar")
+        XCTAssertEqual(cases[1].accessibilityLabel, "Math, folder, 0 notebooks")
+        XCTAssertEqual(Slipcase.inside(dynamics.id, of: folders, holding: records).count, 0)
     }
 
     func testAnIndexFromTheFlatSchemaMigratesAndLearnsItsParents() async throws {

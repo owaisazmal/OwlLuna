@@ -225,8 +225,84 @@ final class CoverRendererTests: XCTestCase {
         XCTAssertEqual(keys.count, variants.count + 1)
     }
 
+    private func slipcase(_ cloths: [ClothColor], cloth: ClothColor = .navy, dark: Bool = false, highContrast: Bool = false,
+                          width: CGFloat = 176, scale: CGFloat = 2) -> CoverRequest {
+        var request = request(.cloth, cloth: cloth, dark: dark, highContrast: highContrast, width: width)
+        request.title = "Physics"
+        request.meta = "3 notebooks"
+        request.scale = scale
+        request.slipcase = cloths
+        return request
+    }
+
+    /// The mean sRGB colour of a part of a rendered cover.
+    private func mean(_ image: UIImage, in part: CGRect) throws -> (r: Double, g: Double, b: Double) {
+        let crop = try XCTUnwrap(image.cgImage?.cropping(to: part.applying(CGAffineTransform(scaleX: image.scale, y: image.scale)).integral))
+        var data = [UInt8](repeating: 0, count: crop.width * crop.height * 4)
+        let context = try XCTUnwrap(CGContext(data: &data, width: crop.width, height: crop.height, bitsPerComponent: 8, bytesPerRow: crop.width * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(crop, in: CGRect(x: 0, y: 0, width: crop.width, height: crop.height))
+        func channel(_ offset: Int) -> Double { stride(from: offset, to: data.count, by: 4).reduce(0) { $0 + Double(data[$1]) } / Double(crop.width * crop.height) }
+        return (channel(0), channel(1), channel(2))
+    }
+
+    func testASlipcaseIsOpenAtTheTopWithItsNotebooksShowing() throws {
+        let image = CoverRenderer.render(slipcase([.tomato, .oat, .jade], highContrast: true)), w = image.size.width
+        XCTAssertEqual(image.size, CGSize(width: 176, height: 235), "as large as a cover")
+        let head = w * 0.13 - 4
+        XCTAssertTrue(isClose(try pixel(image, at: CGPoint(x: w * 0.02, y: head)), to: 0, tolerance: 0), "nothing beside them")
+        for (x, cloth) in [(0.2, ClothColor.tomato), (0.5, .oat), (0.8, .jade)] {
+            let (shown, drawn) = (try pixel(image, at: CGPoint(x: w * x, y: head)), try pixel(CoverRenderer.render(slipcase([cloth], highContrast: true)), at: CGPoint(x: w * x, y: head)))
+            XCTAssertTrue(shown == drawn, "\(cloth) shows at \(x)")
+        }
+        let empty = CoverRenderer.render(slipcase([], highContrast: true))
+        XCTAssertTrue(isClose(try pixel(empty, at: CGPoint(x: w / 2, y: head)), to: 0, tolerance: 0), "and nothing over an empty one")
+        XCTAssertTrue(isClose(try pixel(empty, at: CGPoint(x: w * 0.8, y: w * 0.5)), to: 0xF7F1E3), "its label")
+    }
+
+    func testASlipcasesClothIsWovenEvenlyFromTopToFoot() throws {
+        for width in [CoverWidth.row, CoverWidth.shelf, CoverWidth.spread] {
+            for scale: CGFloat in [1, 2, 3] {
+                for cloth in [ClothColor.navy, .mustard, .oat] {
+                    let image = CoverRenderer.render(slipcase([.tomato], cloth: cloth, width: width, scale: scale)), w = image.size.width
+                    // Clear of the label, the case's edges and the line along its top.
+                    let bands = try [0.24, 0.8, 0.91, 1.02, 1.13].map { try mean(image, in: CGRect(x: w * 0.1, y: w * $0, width: w * 0.8, height: w * 0.1)) }
+                    for (index, band) in bands.enumerated() {
+                        let gap = max(abs(band.r - bands[0].r), abs(band.g - bands[0].g), abs(band.b - bands[0].b))
+                        XCTAssertLessThan(gap, 2.5, "\(cloth) at \(Int(width))@\(Int(scale)), strip \(index)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Core Graphics mixes up the strokes of drawings made on several threads at once, and a cover saved like that stays wrong.
+    func testCoversAskedForTogetherComeOutAsTheyDoAlone() async {
+        let requests = ClothColor.allCases.flatMap { cloth in
+            [request(.cloth, cloth: cloth, width: 176), request(.print, id: UUID(), width: 176), slipcase([.tomato, .oat], cloth: cloth, scale: 3)]
+        }
+        let alone = requests.map { CoverRenderer.render($0).pngData() }
+        for _ in 0..<8 {
+            await withTaskGroup(of: Void.self) { group in
+                for (request, expected) in zip(requests, alone) {
+                    group.addTask {
+                        let drawn = await CoverCache.shared.image(for: request, persist: false)
+                        XCTAssertEqual(drawn?.pngData(), expected, "\(request.slipcase == nil ? request.spec.styleRaw : "case") in \(request.spec.clothRaw)")
+                    }
+                }
+            }
+        }
+    }
+
+    func testASlipcaseIsKeptApartFromACoverAndFromOneWithOtherNotebooks() {
+        let cases = [slipcase([]), slipcase([.navy]), slipcase([.navy, .oat]), slipcase([.oat, .navy]), slipcase([.navy], dark: true)]
+        var cover = cases[0]
+        cover.slipcase = nil
+        XCTAssertEqual(Set((cases + [cover]).map(\.key)).count, cases.count + 1)
+    }
+
     /// Renders a contact sheet of every style for visual review; attached to the test result.
-    /// The last four rows are shelf-size covers on their shadow plates, light and dark, each with Increase Contrast.
+    /// Then come shelf-size covers on their shadow plates, light and dark, each with Increase Contrast, and folders' slipcases.
     func testContactSheet() throws {
         let gap: CGFloat = 24
         let paper = UIColor(hex: 0xF1EDE4), night = UIColor(hex: 0x181613)
@@ -245,6 +321,10 @@ final class CoverRendererTests: XCTestCase {
                                             request(.firstPage, cloth: .oxblood, dark: dark, highContrast: highContrast, width: 176)]))
             }
         }
+        rows.append((paper, true, [[], [.tomato], [.jade, .oat], [.tomato, .navy, .mustard]].map { slipcase($0) }
+                     + [slipcase([.oat, .navy], cloth: .mustard), slipcase([.tomato, .jade, .plum], cloth: .oat, highContrast: true)]))
+        rows.append((night, true, [slipcase([.tomato, .navy, .mustard], dark: true), slipcase([.jade], cloth: .oat, dark: true),
+                                   slipcase([.tomato, .jade], cloth: .cobalt, dark: true, highContrast: true)]))
         let cell = CGSize(width: 176, height: 235)
         let columns = rows.map(\.covers.count).max() ?? 1
         let size = CGSize(width: gap + CGFloat(columns) * (cell.width + gap), height: gap + CGFloat(rows.count) * (cell.height + gap))
