@@ -139,12 +139,13 @@ At night the cover boards dim about 10% and labels stay light; paper and ink nev
 
 ## App icon
 
-A brown owl in round glasses on a crescent moon, with a pad and a pencil. `Shared/OwlLunaArt.swift` draws it without UIKit or AppKit, as layers in draw order (`OwlLunaLayer`), so the icons, the Settings previews and the About mark share one source.
+A brown owl in round black glasses on a red pencil, in front of a full moon. Flat shapes, no outlines, glow or shadow: the system adds its own light. `Shared/OwlLunaArt.swift` draws it without UIKit or AppKit, so the icons, the Settings previews and the About mark share one source. The splash and the top of the website have an owl of their own, writing on a pad (Launch, below).
 
-- Six skies in Settings › App Icon: Cobalt (the primary, violet `#4F2DD3` to `#3E20B5`), Tomato, Moss, Oxblood, Mustard and Print. The alternates are in `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`, checked by `AppIconTests`. The picker uses `IconPreview-*` tiles.
-- Light has the sky and a glow kept 80 px inside the edge, and no alpha. Dark is the same art on transparent. Tinted is greyscale with the moon dropped to mid-grey, so the owl stands off it.
-- To redraw: `swiftc -O Scripts/AppIcon/*.swift Shared/OwlLunaArt.swift -o .build/make-icon && .build/make-icon OwlLuna/Assets.xcassets .build`. It rewrites every icon set and the previews, which are committed and come out the same each time, and puts a sheet of every icon in `.build/icon-sheet.png`.
-- `OwlLunaMark` (`Design/OwlLunaMark.swift`) is the icon as a SwiftUI tile for Settings › About, built from `OwlLunaArt.parts` (`OwlLunaMarkGroups`). Violet by day, midnight navy-violet (`#1E1449` to `#140D33`) at night.
+- Six skies in Settings › App Icon: Cobalt (the primary, `#2747B8`), Tomato, Moss, Oxblood, Mustard and Print. Each has its own moon and pencil; the owl never changes. The alternates are in `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`, checked by `AppIconTests`. The picker uses `IconPreview-*` tiles.
+- Light has the sky and no alpha. Dark is the same art on transparent with a paler lead. Tinted is grey, each grey picked by hand, because the system tints by brightness and a true grey loses the pencil.
+- The sets are PNGs, not Icon Composer files. Those look the same on the Home Screen and would add about 30 MB to the app, because Xcode also stores every look of each icon as a full-size picture.
+- To redraw: `swiftc -O Scripts/AppIcon/*.swift Shared/OwlLunaArt.swift -o .build/make-icon && .build/make-icon OwlLuna/Assets.xcassets .build`. It rewrites every icon set and the previews, which are committed and come out the same each time, and puts a sheet of every icon in `.build/icon-sheet.png`. The README's and the website's icons are `AppIcon.png` scaled down.
+- `OwlLunaMark` (`Design/OwlLunaMark.swift`) is the icon as a SwiftUI tile for Settings › About, drawn by `OwlLunaArt`. Cobalt by day, midnight blue `#1A2F7A` at night.
 
 ## Launch
 

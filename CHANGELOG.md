@@ -18,6 +18,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Apple Pencil Pro ticks when you have rested it long enough at the end of a stroke for Straighten Shapes, or for Circle and Hold to Select, so you know you can lift. A line that will come out level or upright gives a second, lighter tick, and dragging the end of a straightened line with the Pencil ticks as it settles level, upright or at 45°. A stroke that would stay as drawn gives none. (Issue 67)
 - In the sidebar, drop a folder on another to put it inside, or on the edge of a row to put it beside that one, at any level. Undo puts it back. (Issue 75)
 
+### Changed
+
+- A new logo: an owl in round glasses on a red pencil, in front of a full moon. The app icon has it in all six colours, each with its own pencil, and Settings › About shows it too.
+
 ### Fixed
 
 - A cover or a page's thumbnail drawn at the same moment as others could come out partly in their colours, and was kept that way: a seam across a cover's cloth, or half a page's lines in another paper's colour. A PDF's slides with see-through shapes could look like that in the editor too. Each is now drawn apart from the rest, and thumbnails saved before are drawn again.

@@ -417,9 +417,7 @@ final class EditorModesUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["page.canvas.1"].waitForExistence(timeout: 20))
         app.buttons["Add"].firstMatch.tap()
         app.buttons["Picture on This Page…"].firstMatch.tap()
-        // The pens in the tool tray are images in a scroll view too: the photo picker's are the ones called photos.
-        let photo = app.scrollViews.images.matching(NSPredicate(format: "label CONTAINS[c] %@", "photo")).firstMatch
-        try XCTSkipUnless(photo.waitForExistence(timeout: 15), "this simulator's photo library is empty")
+        let photo = try app.firstPhotoInPicker()
         photo.tap()
         let picture = app.images["Picture"]
         if !picture.waitForExistence(timeout: 20), photo.exists { photo.tap() }
@@ -1013,8 +1011,7 @@ final class EditorModesUITests: XCTestCase {
         XCTAssertTrue(new.waitForExistence(timeout: 10))
         attach(app, "sticker-drawer-own-empty")
         new.tap()
-        let photo = app.scrollViews.images.matching(NSPredicate(format: "label CONTAINS[c] %@", "photo")).firstMatch
-        try XCTSkipUnless(photo.waitForExistence(timeout: 15), "this simulator's photo library is empty")
+        let photo = try app.firstPhotoInPicker()
         photo.tap()
         let mine = app.buttons["sticker.mine.1"]
         let whole = app.buttons["Use Whole Photo"]

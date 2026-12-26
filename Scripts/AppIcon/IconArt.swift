@@ -5,10 +5,10 @@ extension OwlLunaTheme {
     var setName: String { self == .cobalt ? "AppIcon" : "AppIcon-\(name)" }
 }
 
-/// The light icon is opaque with its sky; dark and tinted are the owl and moon alone, over the system's own backdrop.
+/// The light icon is opaque with its ground; dark and tinted are the logo alone, over the system's own backdrop.
 func icon(_ theme: OwlLunaTheme, _ appearance: OwlLunaAppearance, size: Int = 1024) -> CGImage {
     let ctx = bitmap(size, size, opaque: appearance == .light)
-    OwlLunaArt.draw(in: ctx, size: CGFloat(size), palette: .icon(theme, appearance), includesSky: appearance == .light)
+    OwlLunaArt.draw(in: ctx, size: CGFloat(size), palette: .icon(theme, appearance))
     return ctx.makeImage()!
 }
 

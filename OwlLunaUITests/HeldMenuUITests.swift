@@ -102,8 +102,7 @@ final class HeldMenuUITests: XCTestCase {
         let new = app.buttons["sticker.new"]
         XCTAssertTrue(new.waitForExistence(timeout: 10))
         new.tap()
-        let photo = app.scrollViews.images.matching(NSPredicate(format: "label CONTAINS[c] %@", "photo")).firstMatch
-        try XCTSkipUnless(photo.waitForExistence(timeout: 15), "this simulator's photo library is empty")
+        let photo = try app.firstPhotoInPicker()
         sleep(1)
         photo.tap()
         let mine = app.buttons["sticker.mine.1"]

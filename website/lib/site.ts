@@ -18,7 +18,7 @@ export const site = {
   contributing: `${repo}/blob/main/CONTRIBUTING.md`,
   security: `${repo}/blob/main/SECURITY.md`,
   author: { name: 'Owais Khan', url: 'https://github.com/owaisazmal' },
-  /** Who designed the owl of the app's icon. */
+  /** Who designed the first OwlLuna owl, which the app icon's is drawn from. */
   logoDesigner: { name: 'Safiya Sulaiman', url: 'https://www.linkedin.com/in/safiya-sulaiman-53920932a/' },
   /** The years in the footer's copyright line, as in LICENSE. */
   since: '2024–2026',

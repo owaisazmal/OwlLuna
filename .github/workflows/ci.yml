@@ -132,11 +132,7 @@ jobs:
           - name: iPhone 2
             device: iphone
             units: 2/2
-          # Its unit tests run in the nightly: on a push they found only timing failures that the iPhone's didn't.
-          - name: iPhone Duo
-            device: duo
-            smoke: true
-    steps:
+    steps: &test-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Before the simulator boots: its first boot keeps the runner busy, and the download and unpacking then take minutes.
@@ -187,6 +183,25 @@ jobs:
           path: |
             ${{ runner.temp }}/*.log
             ${{ runner.temp }}/*.xcresult
+
+  # Once the build is done, a push has six macOS jobs left and GitHub runs five at a time. This is the shortest, so it waits.
+  # Its unit tests run in the nightly: on a push they found only timing failures that the iPhone's didn't.
+  test-duo:
+    name: Tests (${{ matrix.name }})
+    needs: [build, release]
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name != 'schedule' }}
+    runs-on: xcode-27
+    timeout-minutes: 55
+    env:
+      NSUnbufferedIO: 'YES'
+    strategy:
+      matrix:
+        include:
+          - name: iPhone Duo
+            device: duo
+            units: ''
+            smoke: true
+    steps: *test-steps
 
   release:
     name: Release builds
@@ -323,9 +338,11 @@ jobs:
               -only-testing:OwlLunaUITests/AccessibilityAuditUITests/testAuditDarkIncreaseContrast
             allowance: 2700
             appearance: dark
-          - part: duo-units
+          - part: duo
             device: duo
-            runs: -only-testing:OwlLunaTests
+            runs: |
+              -only-testing:OwlLunaTests
+              -phone-only:OwlLunaUITests
             allowance: 600
             appearance: light
     steps:

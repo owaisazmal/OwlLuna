@@ -231,7 +231,7 @@ export const entries: Entry[] = [
   {
     id: 'owl',
     title: 'A name and an owl',
-    note: 'Here the app became OwlLuna and got its owl: brown, in round glasses, on a crescent moon, with a pad under one wing and a pencil in the other.',
+    note: 'Here the app became OwlLuna and got its owl: brown, in round glasses, on a crescent moon, with a pad under one wing and a pencil in the other. The icon has changed since: its owl sits on the pencil, in front of a full moon.',
     credit: { lead: 'The owl was designed by', ...site.logoDesigner },
     shots: [
       {

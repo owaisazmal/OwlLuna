@@ -18,6 +18,14 @@ extension XCUIApplication {
         return field
     }
 
+    /// The first photo in the photo picker, which can take a while to fill on a simulator that has just started.
+    func firstPhotoInPicker() throws -> XCUIElement {
+        // The pens in the tool tray are images in a scroll view too: the picker's are the ones called photos.
+        let photo = scrollViews.images.matching(NSPredicate(format: "label CONTAINS[c] %@", "photo")).firstMatch
+        return try XCTUnwrap(photo.waitForExistence(timeout: 120) ? photo : nil,
+                             "the picker shows no photo; add one to an empty simulator with `xcrun simctl addmedia`")
+    }
+
     /// Scrolls Settings on with a flick at its edge. A swipe from the middle can start on the Line Smoothness slip, where a finger that draws writes and the page stays put.
     func scrollSettings() {
         let page = scrollViews.containing(.any, identifier: "settings.pencil.smoothness").firstMatch

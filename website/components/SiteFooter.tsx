@@ -25,7 +25,7 @@ export function SiteFooter() {
             Built by <a href={site.author.url}>{site.author.name}</a>.
           </p>
           <p className={styles.line}>
-            Owl logo designed by <a href={site.logoDesigner.url}>{site.logoDesigner.name}</a>.
+            Original owl designed by <a href={site.logoDesigner.url}>{site.logoDesigner.name}</a>.
           </p>
         </div>
 

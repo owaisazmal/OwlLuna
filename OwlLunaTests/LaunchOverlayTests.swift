@@ -77,17 +77,6 @@ final class LaunchOverlayTests: XCTestCase {
         WindowMemory.remember(nil, beside: nil, in: scene)
         XCTAssertFalse(WindowMemory.reopens(in: scene, fallback: notebook.uuidString), "back in the library: what is kept here wins over an older note")
     }
-
-    func testEveryGroupHasPartsInBothLaunchPalettes() {
-        for (name, groups) in [("light", OwlLunaMarkGroups.launchLight), ("dark", .launchDark)] {
-            XCTAssertNotNil(groups.skyTop, "\(name) tile")
-            XCTAssertNotNil(groups.glow, "\(name) halo")
-            for group in OwlLunaMarkGroups.Group.allCases {
-                XCTAssertFalse(groups.parts(group).isEmpty, "\(name) \(group)")
-            }
-        }
-        XCTAssertNotEqual(OwlLunaMarkGroups.launchLight.skyTop, OwlLunaMarkGroups.launchDark.skyTop)
-    }
 }
 
 @MainActor
