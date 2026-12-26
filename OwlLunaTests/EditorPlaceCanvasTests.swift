@@ -6,10 +6,6 @@ import XCTest
 final class EditorPlaceCanvasTests: XCTestCase {
     private let portrait = CGSize(width: 834, height: 1194)
 
-    private func pause(_ seconds: Double) async {
-        try? await Task.sleep(for: .seconds(seconds))
-    }
-
     override func setUp() async throws {
         let saved = UserDefaults.standard.object(forKey: SettingsKey.pageFlow)
         addTeardownBlock { UserDefaults.standard.set(saved, forKey: SettingsKey.pageFlow) }

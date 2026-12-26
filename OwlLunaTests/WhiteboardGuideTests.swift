@@ -3,6 +3,7 @@ import UIKit
 @testable import OwlLuna
 
 /// The whiteboard guide names each control where the editor's layout keeps it.
+@MainActor
 final class WhiteboardGuideTests: XCTestCase {
     private let layouts: [WhiteboardGuide.Layout] = [.bar, .narrow, .rail, .band]
     private let strips: [WhiteboardGuide.Layout] = [.rail, .band]

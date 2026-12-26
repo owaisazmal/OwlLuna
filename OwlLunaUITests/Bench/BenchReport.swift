@@ -32,14 +32,6 @@ enum BenchReport {
         emit(line)
     }
 
-    static func value(_ area: Area, _ id: String, _ name: String, unit: String,
-                      samples: [Double], conditions: [String: String] = [:]) {
-        var line = base(area, id, name, kind: "value", conditions: conditions)
-        line["unit"] = unit
-        line.merge(stats(samples)) { _, new in new }
-        emit(line)
-    }
-
     static func check(_ area: Area, _ id: String, _ name: String, successes: Int, attempts: Int,
                       failures: [String] = [], conditions: [String: String] = [:]) {
         var line = base(area, id, name, kind: "check", conditions: conditions)

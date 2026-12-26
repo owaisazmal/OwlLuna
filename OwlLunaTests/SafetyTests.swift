@@ -567,11 +567,6 @@ final class LibraryStoreSafetyTests: XCTestCase {
         return manifest
     }
 
-    private func waitUntil(_ timeout: TimeInterval = 5, _ condition: () -> Bool) async {
-        let deadline = Date().addingTimeInterval(timeout)
-        while !condition(), Date() < deadline { try? await Task.sleep(for: .milliseconds(20)) }
-    }
-
     func testIndexingAnUnchangedManifestLeavesTheRecordAlone() async throws {
         let (store, _, _) = try makeStore()
         let manifest = try await makeNotebook(store)

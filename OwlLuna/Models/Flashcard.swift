@@ -8,8 +8,6 @@ struct CardSide: Codable, Equatable, Sendable {
     /// The words read from the clipping when it was cut. Older cards have none.
     var imageText: String?
 
-    var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && image == nil }
-
     init(text: String = "", image: String? = nil, imageText: String? = nil) {
         self.text = text
         self.image = image

@@ -5,7 +5,6 @@ import SwiftUI
 struct ExportChoices: View {
     @Bindable var job: ExportJob
     let cancel: () -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: 0) {

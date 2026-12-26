@@ -37,7 +37,6 @@ enum PresentationStage {
 final class ExternalDisplay {
     static let shared = ExternalDisplay()
 
-    private(set) var isConnected = false
     /// True while a presentation is on the second screen.
     private(set) var isShowing = false
     @ObservationIgnored private var scenes: [UIWindowScene] = []
@@ -48,13 +47,11 @@ final class ExternalDisplay {
     func connect(_ scene: UIWindowScene) {
         guard !scenes.contains(scene) else { return }
         scenes.append(scene)
-        isConnected = true
         if presenter != nil { open() }
     }
 
     func disconnect(_ scene: UIScene) {
         scenes.removeAll { $0 === scene }
-        isConnected = !scenes.isEmpty
         if window?.windowScene === scene || window?.windowScene == nil {
             close()
             if presenter != nil { open() }

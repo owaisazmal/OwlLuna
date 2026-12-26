@@ -26,8 +26,6 @@ struct PDFBenchPage: Equatable {
         return rotation == 90 || rotation == 270 ? CGSize(width: media.height, height: media.width) : media
     }
 
-    var isLandscape: Bool { displaySize.width > displaySize.height }
-
     static func layout(_ number: Int) -> PDFBenchPage {
         let kind: Kind
         if number % 29 == 5 { kind = .landscape }

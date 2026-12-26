@@ -3,8 +3,8 @@ import CoreGraphics
 import CoreText
 import ImageIO
 
-// Generates the app icon sets, the Settings previews and docs/icon-sheet.png from Shared/OwlLunaArt.swift.
-// swiftc -O Scripts/AppIcon/*.swift Shared/OwlLunaArt.swift -o .build/make-icon && .build/make-icon OwlLuna/Assets.xcassets docs
+// Generates the app icon sets and the Settings previews from Shared/OwlLunaArt.swift, and a sheet of every icon to look over.
+// swiftc -O Scripts/AppIcon/*.swift Shared/OwlLunaArt.swift -o .build/make-icon && .build/make-icon OwlLuna/Assets.xcassets .build
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("make-icon: \(message)\n".utf8))
@@ -147,9 +147,9 @@ func sheet(_ icons: [OwlLunaTheme: [OwlLunaAppearance: CGImage]]) -> CGImage {
 // MARK: Main
 
 let arguments = CommandLine.arguments
-guard arguments.count == 3 else { fail("usage: make-icon <Assets.xcassets> <docs folder>") }
+guard arguments.count == 3 else { fail("usage: make-icon <Assets.xcassets> <folder for the sheet>") }
 let catalog = URL(fileURLWithPath: arguments[1], isDirectory: true)
-let docs = URL(fileURLWithPath: arguments[2], isDirectory: true)
+let sheetFolder = URL(fileURLWithPath: arguments[2], isDirectory: true)
 
 let info: [String: Any] = ["author": "xcode", "version": 1]
 var rendered: [OwlLunaTheme: [OwlLunaAppearance: CGImage]] = [:]
@@ -175,5 +175,5 @@ for theme in OwlLunaTheme.allCases {
                           ["appearances": [["appearance": "luminosity", "value": "dark"]], "filename": "\(preview)-Dark.png", "idiom": "universal"]],
                "info": info], to: previews.appending(path: "Contents.json"))
 }
-write(sheet(rendered), to: folder(docs).appending(path: "icon-sheet.png"))
-print("make-icon: wrote \(OwlLunaTheme.allCases.count) icon sets, previews and \(docs.lastPathComponent)/icon-sheet.png")
+write(sheet(rendered), to: folder(sheetFolder).appending(path: "icon-sheet.png"))
+print("make-icon: wrote \(OwlLunaTheme.allCases.count) icon sets, previews and \(sheetFolder.lastPathComponent)/icon-sheet.png")

@@ -15,7 +15,7 @@ Names are spelt as the app spells them. In the editor, ⋯ is More, + is Add, th
 
 ## Before you start
 
-TestFlight is a Release build: no launch arguments, no profiling, and Console hides IDs and errors as `<private>`. Run from Xcode (Debug) for launch arguments and full logs in Xcode's console, after setting up signing ([README › Getting started](../README.md#getting-started)). Product › Profile builds Release into Instruments. Use one build per section.
+TestFlight is a Release build: no launch arguments, no profiling, and Console hides IDs and errors as `<private>`. Run from Xcode (Debug) for launch arguments and full logs in Xcode's console, after setting up signing ([README › Build from source](../README.md#build-from-source)). Product › Profile builds Release into Instruments. Use one build per section.
 
 Evidence:
 
@@ -366,7 +366,7 @@ Expect: OwlLuna is offered where PDFs are shared. A shared PDF, or one dropped o
 
 Sharing from Files to OwlLuna on the iPad Pro 11-inch simulator (iOS 27.0) made the notebook, emptied the inbox and left the file in Files. The card has only had a stand-in share (`-sharePDF`) on the simulator. The drops haven't been tried outside unit tests.
 
-For [issue 26](https://github.com/owaisazmal/OwlLuna/issues/26), also run the checks in [PDF-IMPORT-26.md](PDF-IMPORT-26.md#device-checks-still-needed): an iCloud PDF whose download was removed, the same offline, and a retry once it can be reached.
+For [issue 26](https://github.com/owaisazmal/OwlLuna/issues/26), also try an iCloud PDF whose download was removed, the same offline, and a retry once it can be reached.
 
 ## SVG export
 

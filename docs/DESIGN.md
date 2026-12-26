@@ -143,7 +143,7 @@ A brown owl in round glasses on a crescent moon, with a pad and a pencil. `Share
 
 - Six skies in Settings › App Icon: Cobalt (the primary, violet `#4F2DD3` to `#3E20B5`), Tomato, Moss, Oxblood, Mustard and Print. The alternates are in `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`, checked by `AppIconTests`. The picker uses `IconPreview-*` tiles.
 - Light has the sky and a glow kept 80 px inside the edge, and no alpha. Dark is the same art on transparent. Tinted is greyscale with the moon dropped to mid-grey, so the owl stands off it.
-- To redraw: `swiftc -O Scripts/AppIcon/*.swift Shared/OwlLunaArt.swift -o .build/make-icon && .build/make-icon OwlLuna/Assets.xcassets docs`. It rewrites every icon set, the previews and `docs/icon-sheet.png`. The output is deterministic and committed.
+- To redraw: `swiftc -O Scripts/AppIcon/*.swift Shared/OwlLunaArt.swift -o .build/make-icon && .build/make-icon OwlLuna/Assets.xcassets .build`. It rewrites every icon set and the previews, which are committed and come out the same each time, and puts a sheet of every icon in `.build/icon-sheet.png`.
 - `OwlLunaMark` (`Design/OwlLunaMark.swift`) is the icon as a SwiftUI tile for Settings › About, built from `OwlLunaArt.parts` (`OwlLunaMarkGroups`). Violet by day, midnight navy-violet (`#1E1449` to `#140D33`) at night.
 
 ## Launch

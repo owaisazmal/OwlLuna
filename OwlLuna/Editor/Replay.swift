@@ -40,14 +40,12 @@ struct ReplayTimeline: Sendable, Equatable {
         let stroke: Int
     }
 
-    let recording: UUID
     let duration: TimeInterval
     /// In the order they were written.
     private(set) var marks: [Mark] = []
     private var byPage: [UUID: [Mark]] = [:]
 
     init(recording: RecordingEntry, drawings: [UUID: PKDrawing]) {
-        self.recording = recording.id
         duration = recording.duration
         let start = recording.startedAt
         for (page, drawing) in drawings {

@@ -2,8 +2,7 @@ import SwiftUI
 
 /// Studying flashcards: the desk, one index card on a small pile, and the answer buttons under it.
 struct CardReview: View {
-    /// What is due, and everything there is for when nothing is due.
-    let due: [DeckCard]
+    /// Everything there is, for when nothing is due.
     let all: [DeckCard]
     /// Opens the page a card was made on, once this has closed.
     var openPage: ((UUID, UUID) -> Void)?
@@ -24,7 +23,6 @@ struct CardReview: View {
     @AccessibilityFocusState private var focusOnCard: Bool
 
     init(due: [DeckCard], all: [DeckCard], openPage: ((UUID, UUID) -> Void)? = nil) {
-        self.due = due
         self.all = all
         self.openPage = openPage
         _session = State(initialValue: ReviewSession(cards: due))

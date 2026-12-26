@@ -10,11 +10,6 @@ struct FolderEntry: Sendable, Hashable, Identifiable {
     var parentID: UUID?
     var extra: [String: JSONValue] = [:]
     var undecoded: [String: UndecodedField] = [:]
-
-    var cloth: ClothColor {
-        get { ClothColor(rawValue: clothRaw) ?? .slate }
-        set { clothRaw = newValue.rawValue }
-    }
 }
 
 extension FolderEntry {

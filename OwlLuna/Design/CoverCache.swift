@@ -110,9 +110,4 @@ final class CoverCache: Sendable {
             }
         }
     }
-
-    func removeAll() {
-        memory.withLock { $0 = Memory() }
-        try? FileManager.default.removeItem(at: directory)
-    }
 }

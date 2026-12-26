@@ -45,7 +45,6 @@ protocol EditorCanvasControlling: AnyObject {
     func deleteInkSelection()
     func copyInkSelection()
     func cutInkSelection()
-    var canPasteInk: Bool { get }
     @discardableResult func pasteInk(at point: CGPoint?) -> Bool
     @discardableResult func pastePicture(at point: CGPoint, placing: PicturePlacing) -> Bool
     func selectedInk() -> [PKDrawing]

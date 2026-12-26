@@ -49,7 +49,6 @@ struct TranscriptView: View {
     /// Picked for this recording alone; until then it is the first of `languages`, the one Settings has.
     @State private var language = ""
     @State private var languages = Transcription.languages
-    @State private var copied = false
 
     private var recording: RecordingEntry? { recorder.recordings.first { $0.id == recordingID } }
     private var locale: Locale { languages.first { $0.identifier(.bcp47) == language } ?? languages[0] }
