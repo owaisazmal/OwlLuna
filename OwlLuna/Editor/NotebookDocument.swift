@@ -45,6 +45,8 @@ final class NotebookDocument {
     @ObservationIgnored weak var recorder: NotebookRecorder?
     /// Called after any change to the page list or a page's appearance, including undo and redo.
     @ObservationIgnored var onStructureChange: (() -> Void)?
+    /// Called after any change to a page's ink, including undo and redo.
+    @ObservationIgnored var onInkChange: ((UUID) -> Void)?
     /// Called after a save that changed what the library shows while the notebook is open (title, pages,
     /// cover, favourite, trash, folder, tags). Ink-only saves skip it; closing the editor indexes everything.
     @ObservationIgnored var onSaved: ((NotebookManifest) -> Void)?
@@ -184,6 +186,9 @@ final class NotebookDocument {
         inks[pageID]?.drawing
     }
 
+    /// Counts the changes to a page's ink while it is in memory.
+    func inkVersion(_ pageID: UUID) -> Int { inks[pageID]?.version ?? 0 }
+
     /// Loads a page's ink off the main thread. Damaged files are quarantined and the page starts empty.
     func ink(_ pageID: UUID) async -> PKDrawing {
         while true {
@@ -300,6 +305,7 @@ final class NotebookDocument {
         ink.version &+= 1
         inks[pageID] = ink
         touch(pageID)
+        onInkChange?(pageID)
     }
 
     /// Ink edits date the notebook when they're saved, without touching the observed manifest on every stroke.

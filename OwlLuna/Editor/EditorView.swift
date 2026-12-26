@@ -172,6 +172,7 @@ fileprivate struct EditorContent: View {
     @State private var tagging: TagTarget?
     @AppStorage(SettingsKey.whiteboardTipSeen) private var boardTipSeen = false
     @AppStorage(SettingsKey.leftHanded) private var leftHanded = false
+    @AppStorage(SettingsKey.secondScreen) private var secondScreen = SecondScreen.mirror
     @State private var highlightColor = HighlightColor.last
     @State private var findText = ""
     @FocusState private var findFocused: Bool
@@ -555,6 +556,7 @@ fileprivate struct EditorContent: View {
             Button("OK", role: .cancel) {}
         }
         .onChange(of: isPresentingModal) { _, presenting in session.canvas?.setModalShowing(presenting) }
+        .onChange(of: isCovered, initial: true) { session.isCovered = isCovered }
         .onChange(of: session.recorder.isRecording) { _, recording in
             announce(recording ? String(localized: "Recording started") : String(localized: "Recording saved"))
         }
@@ -1636,14 +1638,23 @@ fileprivate struct EditorContent: View {
         }
     }
 
-    /// Presenting and the notes for it share a card. Where no notes can be written, presenting stays a row of More.
+    /// Presenting, the notes for it and what a second screen shows share a card. A Mac's other displays are only more
+    /// desk, so there presenting stays a row of More when no notes can be written.
     @ViewBuilder
     private var presentRows: some View {
         let start = Button { enter(.presenting) } label: { Label("Start Presenting", systemImage: "play.rectangle") }
-        if let current = session.shownPage, !document.isReadOnly {
+        let noted = document.isReadOnly ? nil : session.shownPage?.id
+        if noted != nil || !Device.isMac {
             OwlLunaMenu {
                 start
-                Button { editingNotes = NotesTarget(id: current.id) } label: { Label("Presenter Notes…", systemImage: "note.text") }
+                if let noted {
+                    Button { editingNotes = NotesTarget(id: noted) } label: { Label("Presenter Notes…", systemImage: "note.text") }
+                }
+                if !Device.isMac {
+                    OwlLunaPicker("Second Screen", selection: $secondScreen) {
+                        ForEach(SecondScreen.allCases) { Text($0.displayName).tag($0) }
+                    }
+                }
             } label: { Label("Present", systemImage: "play.rectangle") }
         } else {
             start

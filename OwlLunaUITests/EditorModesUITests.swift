@@ -1044,6 +1044,46 @@ final class EditorModesUITests: XCTestCase {
         attach(app, "sticker-own-on-page")
     }
 
+    func testTheSecondScreenShowsOnlyThePageWhileWriting() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-storageRoot", "modes", "-resetStorage", "-seedLibrary", "3", "-drawingInput", "anyInput", "-secondScreenInset"]
+        app.launch()
+        let notebook = app.buttons["notebook.Physics II 3"]
+        XCTAssertTrue(notebook.waitForExistence(timeout: 30))
+        notebook.tap()
+        let canvas = app.descendants(matching: .any)["page.canvas.1"]
+        XCTAssertTrue(canvas.waitForExistence(timeout: 20))
+
+        app.chooseFromMore("Whole Page", in: "Present")
+        let stage = app.images["presentation.stage.page"]
+        XCTAssertTrue(stage.waitForExistence(timeout: 10), "the page goes up on the second screen")
+        XCTAssertTrue(app.buttons["editor.ribbon"].exists, "the editor stays as it is")
+        XCTAssertFalse(app.buttons["editor.present.done"].exists)
+        XCTAssertEqual(stage.frame.height, 270, accuracy: 2, "the whole page, as tall as the screen")
+
+        let strokes = strokeCount(canvas)
+        drag(on: canvas, y: 0.5)
+        XCTAssertEqual(strokeCount(canvas), strokes + 1, "and is written on as ever")
+        canvas.pinch(withScale: 2, velocity: 1.5)
+        sleep(1)
+        XCTAssertEqual(stage.frame.height, 270, accuracy: 2, "zooming in doesn't show")
+        attach(app, "second-screen-writing")
+
+        app.chooseFromMore("Page as I See It", in: "Present")
+        sleep(1)
+        XCTAssertGreaterThan(stage.frame.height, 270 * 1.08, "until the page is shown as it is seen here")
+        attach(app, "second-screen-as-seen")
+
+        app.chooseFromMore("Mirror iPad", in: "Present")
+        XCTAssertTrue(stage.waitForNonExistence(timeout: 5), "the second screen is handed back")
+
+        app.chooseFromMore("Whole Page", in: "Present")
+        XCTAssertTrue(stage.waitForExistence(timeout: 10))
+        app.buttons["editor.back"].tap()
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
+        XCTAssertTrue(stage.waitForNonExistence(timeout: 5), "and when the notebook is closed")
+    }
+
     func testPresentingTakesOverASecondScreen() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-storageRoot", "modes", "-resetStorage", "-seedLibrary", "3", "-drawingInput", "anyInput", "-secondScreenInset"]

@@ -400,7 +400,8 @@ export default function PrivacyPolicy() {
                 page comes in from another app.
               </li>
               <li>
-                <strong>Present.</strong> While you present, the page is shown on the second screen you connected.
+                <strong>Second screen.</strong> While you present, or choose to show only the page, the page is shown on
+                the second screen you connected.
               </li>
               <li>
                 <strong>Open a link.</strong> A web link you placed on a page opens in your browser, and Settings ›

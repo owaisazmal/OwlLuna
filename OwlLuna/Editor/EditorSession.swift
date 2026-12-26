@@ -12,6 +12,8 @@ protocol EditorCanvasControlling: AnyObject {
     func setDrawingPolicy(_ policy: PKCanvasViewDrawingPolicy)
     func fit(_ fit: PageFit)
     func setPresenting(_ presenting: Bool)
+    /// The notebook was covered by its lock, or uncovered.
+    func coverDidChange()
     func present(page index: Int)
     func setPageFlow(_ flow: PageFlow)
     func setLaserColor(_ color: LaserColor)
@@ -107,6 +109,10 @@ final class EditorSession {
     /// The picture, sticker, text box or link being arranged. The canvas owns it; it's mirrored here for the chrome.
     var selection: ItemSelection?
     var isEditingText = false
+    /// The notebook is behind its lock, so nothing of it is shown on a second screen either.
+    @ObservationIgnored var isCovered: Bool {
+        didSet { if isCovered != oldValue { canvas?.coverDidChange() } }
+    }
     /// What is kept of the selected picture while it is being cropped. The canvas owns it; it's mirrored here for the chrome.
     var crop: CGRect?
     /// The whiteboard that is open on its own, if one is. The canvas owns it; it's mirrored here for the chrome.
@@ -193,6 +199,7 @@ final class EditorSession {
 
     init(document: NotebookDocument, initialPageID: UUID? = nil, initialPlace: EditorPlace? = nil) {
         self.document = document
+        isCovered = document.manifest.library.isLocked
         recorder = NotebookRecorder(document: document)
         finder = NotebookFinder(document: document)
         let saved = document.manifest.library.currentPage

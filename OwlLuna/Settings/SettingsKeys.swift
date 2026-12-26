@@ -49,6 +49,20 @@ enum PageFlow: String, CaseIterable, Identifiable {
     }
 }
 
+/// What a second screen shows while a notebook is open. Presenting puts the page there whichever is chosen.
+enum SecondScreen: String, CaseIterable, Identifiable {
+    case mirror, seen, whole
+    var id: String { rawValue }
+
+    @MainActor var displayName: String {
+        switch self {
+        case .mirror: Device.isPhone ? String(localized: "Mirror iPhone") : String(localized: "Mirror iPad")
+        case .seen: String(localized: "Page as I See It")
+        case .whole: String(localized: "Whole Page")
+        }
+    }
+}
+
 /// The notice for a finger that dragged on a page and drew nothing because only the Pencil draws: once per install.
 enum FingerDrawHint {
     /// UI tests drag fingers on Pencil-only pages all the time, so there it is off unless one asks for it fresh with `-freshFingerDrawHint`.
@@ -91,6 +105,7 @@ enum FingerDrawHint {
 enum SettingsKey {
     static let drawingInput = "drawingInput"
     static let pageFlow = "pageFlow"
+    static let secondScreen = "secondScreen"
     static let defaultTemplate = "defaultTemplate"
     static let defaultPaperColor = "defaultPaperColor"
     static let defaultPageSize = "defaultPageSize"
@@ -154,6 +169,7 @@ extension UserDefaults {
     func bool(forKey key: String, default value: Bool) -> Bool { object(forKey: key) as? Bool ?? value }
 
     var pageFlow: PageFlow { string(forKey: SettingsKey.pageFlow).flatMap(PageFlow.init(rawValue:)) ?? .continuous }
+    var secondScreen: SecondScreen { string(forKey: SettingsKey.secondScreen).flatMap(SecondScreen.init(rawValue:)) ?? .mirror }
 
     /// The paper Settings chose for new notebooks.
     var defaultTemplate: PaperTemplate { string(forKey: SettingsKey.defaultTemplate).flatMap(PaperTemplate.init(rawValue:)) ?? .narrowRuled }

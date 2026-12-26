@@ -13,6 +13,8 @@ struct PageStack: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: PageStackController, context: Context) {}
+
+    static func dismantleUIViewController(_ controller: PageStackController, coordinator: ()) { controller.leaveSecondScreen() }
 }
 
 private extension UIView {
@@ -178,6 +180,14 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private var typingMarkers: TextMarkersView?
     private var keyboardOverlap: CGFloat = 0
     private var mirrored: String?
+    /// A picture for the second screen is being drawn. What changes meanwhile is drawn once it is up.
+    private var isMirroring = false
+    private var secondScreen = UserDefaults.standard.secondScreen
+    /// Between appearing and going away. The camera or another cover of the editor's own over the pages doesn't count as going.
+    private var isOnShow = false
+    /// Follows what draws, to show its line on the second screen before PencilKit hands over the ink.
+    private let inkTrail = TouchTrail()
+    private var traced: (touch: ObjectIdentifier, isPencil: Bool, page: UUID)?
     private var fingersDraw = false
     let strokeHold = StrokeHoldRecognizer()
     private lazy var itemTap = UITapGestureRecognizer(target: self, action: #selector(tappedPage))
@@ -230,6 +240,10 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         openInterval = signposter.beginInterval("Open to first ink")
         document.inkObserver = self
         document.onStructureChange = { [weak self] in self?.pagesDidChange() }
+        document.onInkChange = { [weak self] pageID in
+            guard let self, let index = mirroredPage, pages[index].id == pageID else { return }
+            mirrorPage()
+        }
         session.recorder.onNotesChange = { [weak self] in self?.notesDidChange() }
         pages = document.pages
         linkTitles = LinkTitles(pages: pages, notebooks: session.notebookTitles)
@@ -310,7 +324,14 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             recognizer.delegate = self
             scrollView.addGestureRecognizer(recognizer)
         }
-        strokeHold.onTouchDown = { [weak self] in self?.session.onTouchDown?() }
+        strokeHold.onTouchDown = { [weak self] in
+            guard let self else { return }
+            session.onTouchDown?()
+            if secondScreen != .mirror { updateSecondScreen() }
+        }
+        inkTrail.isEnabled = false
+        inkTrail.onTouch = { [weak self] in self?.traceInk($0) }
+        view.addGestureRecognizer(inkTrail)
         strokeHold.fingersDraw = { [weak self] in self?.effectivePolicy == .anyInput }
         strokeHold.onPencilDown = { FingerDrawHint.pencilTouched() }
         strokeHold.onFingerDrag = { [weak self] in self?.fingerDragged() }
@@ -361,6 +382,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         BenchProbes.shownSomething()
         opening = nil
         keepsAnchor = true
+        isOnShow = true
+        updateSecondScreen()
         toolTrayDidChange()
         keepNoteTime()
     }
@@ -385,9 +408,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         dropInkTrial()
         typingTimer?.cancel()
         session.dish = nil
-        ExternalDisplay.shared.end(for: self)
+        if !isModalShowing { leaveSecondScreen() }
         anchor.resignFirstResponder()
-        IdleTimer.shared.hold(false, by: self)
         noteClock?.invalidate()
         noteClock = nil
     }
@@ -927,7 +949,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         if pendingPage == nil, page != session.currentPage { session.pageDidChange(page) }
         updateInkAppearance()
         dimOtherPages()
-        mirrorPresentation()
+        mirrorPage()
     }
 
     /// While presenting, the pages either side of the one being shown step back.
@@ -955,6 +977,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             self?.zoomPanel?.isLeftHanded = UserDefaults.standard.bool(forKey: SettingsKey.leftHanded)
             self?.updateTopTap()
             self?.updateEvenHighlights()
+            self?.secondScreenChosen()
         }
     }
 
@@ -966,7 +989,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         evensShown = evens
         for canvas in allCanvases + pool where canvas.evens != evens { applyingDrawing { canvas.evens = evens } }
         for slot in slots.values where slot.card != nil { drawCard(in: slot) }
-        mirrorPresentation()
+        mirrorPage()
     }
 
     /// A tap aimed at the bar often lands on the status bar, so that tap scrolls to the first page only where Settings asks.
@@ -1188,6 +1211,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         canvas.strokeCount = nil
         // Ink written in the zoom window renumbers the strokes the lasso holds on that page.
         if inkSelection[id] != nil { setInkSelection([:]) }
+        ExternalDisplay.shared.trace(.landed, on: id, by: self)
         let before = document.loadedInk(id)
         let rest = canvas === zoomCanvas ? nil : strokeHold.takeHold(for: canvasView.drawing.strokes.last)
         let drawn = addedStroke(on: canvas, since: before)
@@ -1521,6 +1545,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         pages = updated
         refreshItems(all: renamed)
         refreshZoomWindow()
+        mirrorPage()
     }
 
     // MARK: Pictures, stickers, text and links
@@ -1532,7 +1557,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         linkTitles = titles
         mirrored = nil
         refreshItems(all: true)
-        mirrorPresentation()
+        mirrorPage()
     }
 
     private func syncItems(in slot: PageSlotView) {
@@ -1743,7 +1768,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     func tapesDidChange() {
         for slot in slots.values where slot.page.hasItems { slot.showLifted(session.liftedTapes, links: linkTitles) }
         mirrored = nil
-        mirrorPresentation()
+        mirrorPage()
     }
 
     // MARK: Voice notes
@@ -1998,6 +2023,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         }
         layoutTextEditor()
         revealTextEditor()
+        mirrorPage()
     }
 
     /// The line of the checklist being typed in whose box is at a point in its text view. Its words start where the box's
@@ -2337,11 +2363,6 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         Whiteboard.frame(of: pages[index], ink: document.loadedInk(pages[index].id) ?? PKDrawing())
     }
 
-    /// The part of the stack a presented page takes up.
-    private func presentedFrame(_ index: Int) -> CGRect {
-        layout.solo == index ? boardFrame(index) : layout.frames[index]
-    }
-
     /// Keeps where the open whiteboard was left, or the zoom the pages were at, for coming back to.
     private func rememberView(evenPresenting: Bool = false) {
         guard lastBounds != .zero, effectiveScale > 0, evenPresenting || !isPresenting else { return }
@@ -2549,6 +2570,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     /// This editor's pane was touched while another had the keyboard: key commands and undo come here now.
     func paneBecameActive() {
+        updateSecondScreen()
         if textView == nil, !isModalShowing { anchor.becomeFirstResponder() }
     }
 
@@ -3975,6 +3997,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             applyingDrawing { canvas.ink = replayed(ink, on: id) }
         }
         if replay == nil { replayPages = [:] }
+        mirrorPage()
     }
 
     private func replayed(_ ink: PKDrawing, on pageID: UUID?) -> PKDrawing {
@@ -4265,11 +4288,9 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     func setPresenting(_ presenting: Bool) {
         guard presenting != isPresenting else { return }
         isPresenting = presenting
-        IdleTimer.shared.hold(presenting, by: self)
         laserGesture.isEnabled = presenting
         laser.clear()
-        mirrored = nil
-        if presenting { ExternalDisplay.shared.begin(for: self) } else { ExternalDisplay.shared.end(for: self) }
+        updateSecondScreen()
         if presenting { select(nil) }
         undoProxy.isSuspended = presenting || replay != nil
         lockDidChange()
@@ -4320,56 +4341,156 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     // MARK: The second screen
 
-    private var presentedPage: Int? {
-        let index = pendingPage ?? session.currentPage
-        return isPresenting && pages.indices.contains(index) ? index : nil
+    /// Takes the second screen while presenting, or while Second Screen is set to the page. Of two notebooks side by
+    /// side, the one being worked in has it.
+    private func updateSecondScreen() {
+        if isOnShow, isPresenting || secondScreen != .mirror && session.isActivePane() {
+            if ExternalDisplay.shared.pixelSize(for: self) == nil { mirrored = nil }
+            ExternalDisplay.shared.begin(for: self, presenting: isPresenting)
+            ExternalDisplay.shared.setBlank(session.isCovered, by: self)
+            mirrorPage()
+        } else if !isOnShow || secondScreen == .mirror {
+            ExternalDisplay.shared.end(for: self)
+        }
+        holdAwake()
     }
 
-    /// A point in the laser's view as a fraction of the presented page.
+    fileprivate func leaveSecondScreen() {
+        isOnShow = false
+        ExternalDisplay.shared.end(for: self, lingering: true)
+        holdAwake()
+    }
+
+    /// The iPad stays awake for as long as it presents or has its page on a second screen.
+    private func holdAwake() {
+        let shows = ExternalDisplay.shared.pixelSize(for: self) != nil
+        IdleTimer.shared.hold(isOnShow && isPresenting || shows, by: self)
+        inkTrail.isEnabled = shows && !isPresenting
+        if !inkTrail.isEnabled { traced = nil }
+    }
+
+    private func secondScreenChosen() {
+        let chosen = UserDefaults.standard.secondScreen
+        guard chosen != secondScreen else { return }
+        secondScreen = chosen
+        updateSecondScreen()
+    }
+
+    @objc private func secondScreenChanged() {
+        mirrored = nil
+        if ExternalDisplay.shared.isFree { return updateSecondScreen() }
+        mirrorPage()
+        holdAwake()
+    }
+
+    func coverDidChange() {
+        ExternalDisplay.shared.setBlank(session.isCovered, by: self)
+    }
+
+    /// The page a second screen shows, or would.
+    private var mirroredPage: Int? {
+        let index = pendingPage ?? session.currentPage
+        return pages.indices.contains(index) ? index : nil
+    }
+
+    /// Where a page's own points start in the stack. An open whiteboard is laid out at its own.
+    private func pageOrigin(_ index: Int) -> CGPoint { layout.solo == index ? .zero : layout.frames[index].origin }
+
+    /// A point in the laser's view in the points of the presented page.
     private func onPresentedPage(_ point: CGPoint) -> CGPoint {
-        guard let index = presentedPage, effectiveScale > 0 else { return .zero }
-        let frame = presentedFrame(index), local = contentView.convert(point, from: laser)
-        return CGPoint(x: (local.x / bakedScale - frame.minX) / frame.width, y: (local.y / bakedScale - frame.minY) / frame.height)
+        guard let index = mirroredPage, bakedScale > 0 else { return .zero }
+        let local = contentView.convert(point, from: laser), origin = pageOrigin(index)
+        return CGPoint(x: local.x / bakedScale - origin.x, y: local.y / bakedScale - origin.y)
     }
 
     private func mirrorLaser(_ event: LaserEvent) {
         ExternalDisplay.shared.laser(event, color: laser.color, by: self)
     }
 
-    @objc private func secondScreenChanged() {
-        mirrored = nil
-        mirrorPresentation()
-    }
-
-    /// Keeps a second screen on the page being presented, and on the part of it the iPad is zoomed in on.
-    private func mirrorPresentation() {
-        guard let index = presentedPage, effectiveScale > 0, let pixels = ExternalDisplay.shared.pixelSize(for: self) else { return }
-        let frame = presentedFrame(index), area = readableArea
+    /// Keeps a second screen on the page being shown: all of it, or the part of it the iPad is zoomed in on.
+    private func mirrorPage() {
+        guard let index = mirroredPage, effectiveScale > 0, let pixels = ExternalDisplay.shared.pixelSize(for: self) else { return }
         // A whiteboard is shown as the part of it that has something on it.
-        let page = layout.solo == index ? Whiteboard.piece(of: pages[index], in: frame) : pages[index]
-        let visible = CGRect(x: (scrollView.contentOffset.x + area.minX) / effectiveScale, y: (scrollView.contentOffset.y + area.minY) / effectiveScale,
-                             width: area.width / effectiveScale, height: area.height / effectiveScale).intersection(frame)
-        let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
-        ExternalDisplay.shared.setViewport(visible.isNull || visible.isEmpty ? whole : CGRect(
-            x: (visible.minX - frame.minX) / frame.width, y: (visible.minY - frame.minY) / frame.height,
-            width: visible.width / frame.width, height: visible.height / frame.height), by: self)
+        let isBoard = pages[index].isBoard, id = pages[index].id
+        let rect = isBoard ? boardFrame(index) : CGRect(origin: .zero, size: pages[index].size)
+        let whole = secondScreen == .whole || isBoard && layout.solo != index
+        let area = readableArea, origin = pageOrigin(index)
+        let seen = CGRect(x: (scrollView.contentOffset.x + area.minX) / effectiveScale - origin.x,
+                          y: (scrollView.contentOffset.y + area.minY) / effectiveScale - origin.y,
+                          width: area.width / effectiveScale, height: area.height / effectiveScale)
+        ExternalDisplay.shared.setViewport(whole ? nil : PresentationStage.part(of: rect, seen: seen), of: id, by: self)
+        let typedIn = withTypedWords(pages[index]), page = isBoard ? Whiteboard.piece(of: typedIn, in: rect) : typedIn
         let lifted = session.liftedTapes
         let liftedKey = page.hasItems ? page.items.filter { lifted.contains($0.id) }.map(\.id.uuidString).joined() : ""
         let even = EvenHighlights.isOn
-        let key = "\(page.id)-\(page.thumbnailKey)-\(Int(pixels.width))x\(Int(pixels.height))-\(liftedKey)-\(page.inkRect)-\(even)"
+        let width = PresentationStage.renderWidth(pageSize: page.size, pixels: pixels, zooms: !whole)
+        let written = replayPages[id].map { "\($0.written)" } ?? ""
+        let key = "\(id)-\(page.appearanceKey)-\(document.inkVersion(id))-\(written)-\(Int(width))-\(liftedKey)-\(page.inkRect)-\(even)"
         guard key != mirrored else { return }
         mirrored = key
+        guard !isMirroring else { return }
+        isMirroring = true
         let assets = document.package.assetsDirectory, titles = linkTitles
-        let width = PresentationStage.renderWidth(pageSize: page.size, pixels: pixels)
         Task { [weak self] in
             guard let self else { return }
-            let ink = await self.document.ink(page.id)
+            let kept = await document.ink(id)
+            let ink = replayPages[id] == nil ? kept : canvases[id]?.ink ?? kept
+            let landed = ExternalDisplay.shared.landedTrace(for: self)
             let image = await Task.detached(priority: .userInitiated) {
                 PageRenderer.image(of: page, ink: ink, assets: assets, width: width, links: titles, lifted: lifted, evenHighlights: even)
             }.value
-            guard self.mirrored == key else { return }
-            ExternalDisplay.shared.show(image, pageSize: page.size, by: self)
+            isMirroring = false
+            if let now = mirroredPage, pages[now].id == id { ExternalDisplay.shared.show(image, of: id, rect: rect, landed: landed, by: self) }
+            guard mirrored != key else { return }
+            mirrored = nil
+            mirrorPage()
         }
+    }
+
+    /// The page with the words being typed in a text box, which the document gets once the box is put down.
+    private func withTypedWords(_ page: NotebookPage) -> NotebookPage {
+        guard let typing, let typed, typing.pageID == page.id, let index = page.items.firstIndex(where: { $0.id == typing.itemID }) else { return page }
+        var page = page
+        page.items[index].content = .text(typed)
+        page.items[index] = page.items[index].fittedToText()
+        return page
+    }
+
+    /// Shows the line a pen is drawing on the second screen's page as it goes.
+    private func traceInk(_ touch: UITouch) {
+        let id = ObjectIdentifier(touch), isPencil = touch.type == .pencil
+        if let traced {
+            // Another touch makes a finger's line a scroll or a pinch. Beside the Pencil it is a resting hand.
+            let isIt = traced.touch == id, isOver = isIt ? touch.phase != .moved : !traced.isPencil
+            if isIt, touch.phase == .moved || touch.phase == .ended { drawTrace(touch, on: traced.page) }
+            guard isOver else { return }
+            self.traced = nil
+            return ExternalDisplay.shared.trace(isIt && touch.phase == .ended ? .ended : .dropped, on: traced.page, by: self)
+        }
+        guard touch.phase == .moved, isPencil || effectivePolicy == .anyInput && inkTrail.touchesDown == 1,
+              let canvas = inkCanvas(under: touch), let tool = canvas.tool as? PKInkingTool, let page = canvas.owner.pageID,
+              [.began, .changed].contains(canvas.drawingGestureRecognizer.state),
+              let index = mirroredPage, pages[index].id == page else { return }
+        traced = (id, isPencil, page)
+        let color = pages[index].inkAppearance(night: false) == .dark ? PKInkingTool.convertColor(tool.color, from: .light, to: .dark) : tool.color
+        ExternalDisplay.shared.trace(.began(color: tool.inkType == .marker ? color.withAlphaComponent(0.4) : color, width: ShapeSnap.drawnWidth(for: tool)),
+                                     on: page, by: self)
+        drawTrace(touch, on: page)
+    }
+
+    private func drawTrace(_ touch: UITouch, on page: UUID) {
+        guard let canvas = inkCanvas(under: touch), canvas.zoomScale > 0 else { return }
+        let points = inkTrail.take(near: touch.location(in: view)).map { point in
+            let local = canvas.convert(point, from: view)
+            return CGPoint(x: local.x / canvas.zoomScale, y: local.y / canvas.zoomScale)
+        }
+        ExternalDisplay.shared.trace(.moved(points), on: page, by: self)
+    }
+
+    private func inkCanvas(under touch: UITouch) -> PageCanvasView? {
+        var view = touch.view
+        while let here = view, !(here is PageCanvasView) { view = here.superview }
+        return view as? PageCanvasView
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {

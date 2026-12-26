@@ -1,7 +1,7 @@
 import XCTest
 @testable import OwlLuna
 
-/// Where the page is put on a second screen while presenting.
+/// Where the page is put on a second screen.
 final class SecondScreenTests: XCTestCase {
     private let letter = CGSize(width: 612, height: 792)
     private let screen = CGSize(width: 1920, height: 1080)
@@ -29,6 +29,20 @@ final class SecondScreenTests: XCTestCase {
         XCTAssertEqual(PresentationStage.pageFrame(pageSize: letter, viewport: .zero, in: screen),
                        PresentationStage.pageFrame(pageSize: letter, viewport: whole, in: screen), "nothing sensible to zoom to shows the whole page")
         XCTAssertEqual(PresentationStage.pageFrame(pageSize: .zero, viewport: whole, in: screen), .zero)
+    }
+
+    func testThePartShownStaysOnThePageAndKeepsItsSizeAsThePagesScroll() {
+        let page = CGRect(origin: .zero, size: letter)
+        func part(_ y: CGFloat, height: CGFloat = 400) -> CGRect { PresentationStage.part(of: page, seen: CGRect(x: -20, y: y, width: 652, height: height)) }
+        XCTAssertEqual(part(100), CGRect(x: 0, y: 100, width: 612, height: 400), "the desk beside the page is left out")
+        XCTAssertEqual(part(-150), CGRect(x: 0, y: 0, width: 612, height: 400), "between two pages it stops at the edge instead of zooming in")
+        XCTAssertEqual(part(700), CGRect(x: 0, y: 392, width: 612, height: 400))
+        XCTAssertEqual(part(-60, height: 900), page, "a page seen whole is shown whole")
+        XCTAssertEqual(PresentationStage.part(of: page, seen: CGRect(x: 500, y: 0, width: 200, height: 100)), CGRect(x: 412, y: 0, width: 200, height: 100))
+    }
+
+    func testAPageThatIsNeverZoomedIsRenderedAtTheScreensOwnSize() {
+        XCTAssertEqual(PresentationStage.renderWidth(pageSize: letter, pixels: screen, zooms: false), (612.0 * 1080 / 792).rounded())
     }
 
     func testThePageIsRenderedSharpEnoughToZoomWithoutRunningAway() {

@@ -80,6 +80,7 @@ The whole list, area by area:
 
 - Present one page at a time (⌥⌘↩), with a laser pointer.
 - On a second screen the audience sees only the page. The iPad keeps the controls, presenter notes, the next page and a timer.
+- Or go on writing with every tool while the second screen shows only the page, as you see it or always whole.
 
 </details>
 

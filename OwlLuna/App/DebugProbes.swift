@@ -170,8 +170,10 @@ enum AnimationProbe {
 /// `-secondScreenInset` stands a small window in for a second screen, so UI tests can see what one would show.
 @MainActor
 enum SecondScreenInset {
+    static var isOn = LaunchOptions.arguments.contains("-secondScreenInset")
+
     static func window() -> UIWindow? {
-        guard LaunchOptions.arguments.contains("-secondScreenInset"), let scene = UIApplication.shared.appWindowScenes.first else { return nil }
+        guard isOn, let scene = UIApplication.shared.appWindowScenes.first else { return nil }
         let window = PassThroughWindow.overlay(on: scene)
         window.frame = CGRect(x: window.bounds.width - 496, y: 110, width: 480, height: 270)
         window.layer.borderColor = UIColor.white.cgColor

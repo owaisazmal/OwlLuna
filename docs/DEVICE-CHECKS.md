@@ -573,8 +573,12 @@ So far only checked with a stand-in window. Connect a display (mirroring, Stage 
 3. Hide and show the panel with Notes and Next Page. Tap Done.
 4. Present, then unplug and replug the display.
 5. With Stage Manager on, try step 1 again and write down what happens.
+6. ⋯ › Present › Whole Page. Without presenting, write a few lines with the Pencil, highlight, erase, undo, type in a text box and zoom in. Do the same with Page as I See It, scrolling from one page to the next.
+7. Switch to another notebook's tab, take a photo with Add › Take Photos…, then go back to the library.
+8. Lock the notebook, open it, then pull down Control Center and go to the Home Screen and back.
+9. Leave the iPad alone for longer than its Auto-Lock time.
 
-Expect: the display shows only the page, on black, centred, following zoom and lifted tape, with a smooth laser and fading tail. Notes, the next page and the clock stay on the iPad. After Done it mirrors again, and unplugging doesn't stop the presentation or crash.
+Expect: the display shows only the page, on black, centred, following zoom and lifted tape, with a smooth laser and fading tail. Notes, the next page and the clock stay on the iPad. After Done it mirrors again, and unplugging doesn't stop the presentation or crash. In step 6 each line follows the Pencil and doesn't blink as it lands, writing feels as quick as with no display, and Whole Page never zooms. The tabs and the camera don't show on the display, the library does. A locked notebook leaves it black until it is unlocked, and the iPad stays awake.
 
 ## One page at a time
 
