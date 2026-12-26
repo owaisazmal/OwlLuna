@@ -142,7 +142,10 @@ enum PencilGestures {
 
     /// The outline `stroke` draws, in the page's points, if it is a loop with ink of `drawing` inside it.
     static func outline(of stroke: PKStroke, roundInkIn drawing: PKDrawing) -> [CGPoint]? {
-        let path = points(of: stroke)
+        outline(through: points(of: stroke), roundInkIn: drawing)
+    }
+
+    static func outline(through path: [CGPoint], roundInkIn drawing: PKDrawing) -> [CGPoint]? {
         let scripted = isScripted ? InkLasso.outline(from: path) : []
         guard let outline = LoopRecognizer.outline(path) ?? (scripted.count == 4 ? scripted : nil),
               !InkLasso.strokes(in: drawing, inside: outline).isEmpty else { return nil }
@@ -155,6 +158,13 @@ enum PencilGestures {
         guard case .polygon(let corners)? = shape else { return false }
         return corners.count <= 4
     }
+}
+
+/// What a stroke that ends in a hold turns into as the pen lifts.
+enum HeldStroke: Equatable {
+    case straightens(SnappedShape)
+    /// It goes round ink, which it selects.
+    case selects
 }
 
 /// What a double-tap or a squeeze of the Pencil, or a tap of fingers on the pages, does.

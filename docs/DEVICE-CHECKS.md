@@ -291,6 +291,20 @@ Expect: only rested shapes straighten, into the kind drawn. Undo gives your stro
 
 Tunable (`ShapeSnap`, `TouchRests`, `ShapeRecognizer`): rest 0.45 s within 6 pt, taken within 2 s of lifting. Smallest shape 24 pt. A closed stroke that runs on past its start is cut there, if the rest stays within a quarter of its size. Three or four sides must fit at least as well as an ellipse. An arrow's hook is up to a third of the line, or barbs up to half, turned back 10° to 65°.
 
+### Ticks in an Apple Pencil Pro
+
+Needs an Apple Pencil Pro and an iPad that supports it, with Straighten Shapes and Circle and Hold to Select on. The ticks have never been felt: the simulator has no Pencil.
+
+1. Draw a slanted line, a circle and a rectangle, and lift as soon as each ticks. Do each 20 times.
+2. Draw a line nearly level, then one nearly upright, and rest.
+3. Loop round two words and rest until it ticks, then lift.
+4. Rest at the end of a wavy line, a shape under 24 pt and a stroke along the ruler. Rest with the eraser, and with Straighten Shapes off. Write a page with your usual pauses.
+5. Lasso a straightened line and drag one end slowly all the way round.
+
+Expect: one tick about half a second into the rest, felt before you lift, and every stroke that ticked straightens or selects. Level and upright lines give a second, lighter tick just after the first. Step 4 is silent, apart from a pause on a stroke that would straighten if lifted there. The dragged end ticks once each time it settles level, upright or at 45°. Count strokes that ticked and stayed as drawn, and the other way round. Note whether the two ticks can be told apart, and whether a quick flick away after the tick loses the hold.
+
+Tunable (`ShapeSnap.holdDuration`, `PageStackController.pencilRested`): the tick comes at 0.45 s, the second 0.12 s after it.
+
 ## Zoom window
 
 In a ruled notebook, ⋯ › View › Zoom Window.

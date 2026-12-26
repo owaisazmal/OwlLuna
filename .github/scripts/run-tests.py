@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-# Usage: run-tests.py <name> [--beautify] --select "<-only-testing and -skip-testing flags>" [-- <more xcodebuild flags>]
+# Usage: run-tests.py <name> [--beautify] [--shard <part>/<parts>] --select "<-only-testing and -skip-testing flags>" [-- <more xcodebuild flags>]
 # Runs the selection on $SIMULATOR_UDID from $XCTESTRUN. A run that fails has its failed tests run once more in a fresh
 # test runner on a rebooted simulator, and fails the step only if they fail again. Leaves <name>-1 and <name>-2 in $RUNNER_TEMP.
+# --shard runs one part of the selected target, whose classes are dealt out by length to even out the time.
 
 import os
 import re
@@ -13,8 +14,40 @@ from pathlib import Path
 from simctl import simctl
 
 TEST_CASE = re.compile(r"Test Case '-\[(\w+)\.(\w+) (\w+)\]' (started|passed|failed|skipped)")
+TEST_CLASS = re.compile(r"(?:@\w+ |final |public |open )*class (\w+): *XCTestCase")
 # Past this many, something other than a slow runner is wrong, and the whole selection is run again.
 MOST = 40
+
+
+def class_lengths(target):
+    lengths = {}
+    for file in sorted((Path(__file__).resolve().parents[2] / target).rglob("*.swift")):
+        current = None
+        for line in file.read_text(encoding="utf-8").splitlines():
+            if match := TEST_CLASS.match(line):
+                current = match.group(1)
+            if current:
+                lengths[current] = lengths.get(current, 0) + 1
+    return lengths
+
+
+def shard(selection, part):
+    index, count = (int(number) for number in part.split("/"))
+    target = next(flag for flag in selection if flag.startswith("-only-testing:")).split(":", 1)[1]
+    skips = [flag for flag in selection if flag.startswith("-skip-testing:")]
+    lengths = {name: length for name, length in class_lengths(target).items() if f"-skip-testing:{target}/{name}" not in skips}
+    if not 1 <= index <= count <= len(lengths):
+        sys.exit(f"::error::Can't take part {part} of the {len(lengths)} test classes in {target}.")
+    parts = [[] for _ in range(count)]
+    totals = [0] * count
+    for name in sorted(lengths, key=lambda name: (-lengths[name], name)):
+        least = totals.index(min(totals))
+        parts[least].append(name)
+        totals[least] += lengths[name]
+    if index < count:
+        return [f"-only-testing:{target}/{name}" for name in parts[index - 1]] + skips
+    # The last part is all that the others leave, so a class the search above misses still runs.
+    return [f"-only-testing:{target}", *skips] + [f"-skip-testing:{target}/{name}" for other in parts[:-1] for name in other]
 
 
 def run(name, attempt, selection, options, beautify):
@@ -58,6 +91,8 @@ def main():
         arguments, options = arguments[:cut], arguments[cut + 1:]
     name, beautify = arguments[0], "--beautify" in arguments
     selection = shlex.split(arguments[arguments.index("--select") + 1])
+    if "--shard" in arguments:
+        selection = shard(selection, arguments[arguments.index("--shard") + 1])
 
     passed, log = run(name, 1, selection, options, beautify)
     if passed:

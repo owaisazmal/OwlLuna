@@ -128,6 +128,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private var reshaping: ShapeReshaping?
     /// Clicks as a dragged line's end settles level, upright or on a diagonal.
     private let snapFeedback = UISelectionFeedbackGenerator()
+    /// Ticks in an Apple Pencil Pro as a hold is long enough, and as a line comes out or settles level, upright or on a diagonal.
+    private lazy var pencilFeedback = UICanvasFeedbackGenerator(view: scrollView)
     /// Whether the touch now on a handle is a finger, which could be a resting hand.
     private var inkGripIsFinger = false
     /// The held loop that started the selection, while Keep Circle can still put it back as the circle it reads as.
@@ -335,6 +337,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         strokeHold.fingersDraw = { [weak self] in self?.effectivePolicy == .anyInput }
         strokeHold.onPencilDown = { FingerDrawHint.pencilTouched() }
         strokeHold.onFingerDrag = { [weak self] in self?.fingerDragged() }
+        strokeHold.onPencilRest = { [weak self] in self?.pencilRested(along: $0) }
         for pan in [lassoPan, textPan, inkGrip] {
             pan.maximumNumberOfTouches = 1
             pan.allowedTouchTypes = Self.scrollTouchTypes + [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
@@ -1395,8 +1398,39 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     /// Draw and hold: the line, circle or figure a stroke that ended with the pen at rest looks like, judged as it was drawn.
     private func shape(of drawn: PKStroke?, on canvas: PageCanvasView, rest: TimeInterval?) -> (stroke: PKStroke, shape: SnappedShape)? {
-        guard let rest, rest >= ShapeSnap.holdDuration, ShapeSnap.isEnabled, canvas.tool is PKInkingTool, !canvas.rulerIsOut, let drawn else { return nil }
+        guard let rest, rest >= ShapeSnap.holdDuration, straightensHeld(on: canvas), let drawn else { return nil }
         return ShapeSnap.snapped(drawn)
+    }
+
+    private func straightensHeld(on canvas: PageCanvasView) -> Bool {
+        ShapeSnap.isEnabled && canvas.tool is PKInkingTool && !canvas.rulerIsOut
+    }
+
+    /// The Pencil has rested long enough: it ticks if lifting it now straightens the stroke or selects what it goes round,
+    /// and again, lighter, if the line comes out level or upright. `path` is in the scroll view's points.
+    private func pencilRested(along path: [CGPoint]) {
+        guard let end = path.last, let canvas = canvases.values.first(where: \.isInUse), canvas.zoomScale > 0 else { return }
+        let points = path.map { point in
+            let local = canvas.convert(point, from: scrollView)
+            return CGPoint(x: local.x / canvas.zoomScale, y: local.y / canvas.zoomScale)
+        }
+        guard let held = heldStroke(through: points, on: canvas) else { return }
+        pencilFeedback.pathCompleted(at: end)
+        guard case .straightens(let shape) = held, shape.isSquared else { return }
+        Task { [weak self, weak canvas] in
+            try? await Task.sleep(for: .seconds(0.12))
+            guard canvas?.isInUse == true else { return }
+            self?.pencilFeedback.alignmentOccurred(at: end)
+        }
+    }
+
+    /// What a stroke through `points`, in the page's points, turns into if the pen lifts from a hold now, judged as it is on landing.
+    func heldStroke(through points: [CGPoint], on canvas: PageCanvasView) -> HeldStroke? {
+        let points = ShapeRecognizer.evenly(points), writes = PencilGestures.writes(canvas.tool)
+        let shape = straightensHeld(on: canvas) && !(toolbox.typesHandwriting && writes) ? ShapeRecognizer.recognize(points) : nil
+        if writes, PencilGestures.circleSelects, !canvas.rulerIsOut, !PencilGestures.keepsFigure(shape), let ink = canvas.pageID.flatMap(document.loadedInk),
+           PencilGestures.outline(through: points, roundInkIn: ink) != nil { return .selects }
+        return shape.map(HeldStroke.straightens)
     }
 
     /// A highlighter stroke drawn along a line of a PDF page's own text is laid over that line: straight, and as tall
@@ -2983,7 +3017,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         reshaping = ShapeReshaping(handle: handle, shape: held.shape, page: held.page, index: held.index, stroke: stroke, start: start,
                                    color: ShapeReshaping.color(of: stroke, dark: page.inkAppearance(night: night) == .dark),
                                    bounds: CGRect(origin: .zero, size: page.size))
-        snapFeedback.prepare()
+        if inkGripIsFinger { snapFeedback.prepare() } else { pencilFeedback.prepare() }
         liftInk(pictured: false)
         trackReshape(to: start)
     }
@@ -2992,7 +3026,9 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     func trackReshape(to point: CGPoint) {
         guard var shaping = reshaping, let overlay = inkLasso, let frame = stackFrames[shaping.page], bakedScale > 0 else { return }
         let snapped = shaping.follow(point)
-        if snapped { snapFeedback.selectionChanged() }
+        if snapped {
+            if inkGripIsFinger { snapFeedback.selectionChanged() } else { pencilFeedback.alignmentOccurred(at: inkGrip.location(in: scrollView)) }
+        }
         reshaping = shaping
         let shape = shaping.latest, origin = frame.origin
         let outline = shape.controlPoints(startingNear: .zero).map { CGPoint(x: $0.x + origin.x, y: $0.y + origin.y) }

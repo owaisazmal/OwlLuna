@@ -14,6 +14,7 @@ on:
       - '.github/dependabot.yml'
       - '.github/workflows/lint.yml'
       - '.github/actionlint.yaml'
+      - 'Scripts/**'
       - 'LICENSE'
   pull_request:
     paths-ignore:
@@ -27,13 +28,14 @@ on:
       - '.github/dependabot.yml'
       - '.github/workflows/lint.yml'
       - '.github/actionlint.yaml'
+      - 'Scripts/**'
       - 'LICENSE'
   schedule:
     - cron: '30 11 * * *'
   workflow_dispatch:
     inputs:
       ui-suite:
-        description: Run the whole UI suite
+        description: Run the nightly's tests too
         type: boolean
         default: true
 
@@ -108,7 +110,7 @@ jobs:
     # A nightly's commit already ran these when it was pushed.
     if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name != 'schedule' }}
     runs-on: xcode-27
-    timeout-minutes: 75
+    timeout-minutes: 55
     env:
       # So the log of a run that is stopped keeps its last lines.
       NSUnbufferedIO: 'YES'
@@ -116,28 +118,40 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: iPad
+          - name: iPad 1
             device: ipad
+            units: 1/2
+            smoke: true
+          - name: iPad 2
+            device: ipad
+            units: 2/2
+          - name: iPhone 1
+            device: iphone
+            units: 1/2
+            smoke: true
+          - name: iPhone 2
+            device: iphone
+            units: 2/2
+          # Its unit tests run in the nightly: on a push they found only timing failures that the iPhone's didn't.
           - name: iPhone Duo
             device: duo
-          - name: iPhone
-            device: iphone
+            smoke: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Before the simulator boots: its first boot keeps the runner busy, and the download then takes minutes.
+      # Before the simulator boots: its first boot keeps the runner busy, and the download and unpacking then take minutes.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: products
           path: ${{ runner.temp }}
 
-      - name: Boot the simulator
-        run: python3 .github/scripts/boot-simulator.py ${{ matrix.device }}
-
       - name: Unpack the products
         run: |
           tar -xf "$RUNNER_TEMP/products.tar" -C "$RUNNER_TEMP"
           echo "XCTESTRUN=$(ls "$RUNNER_TEMP"/Products/*.xctestrun)" >> "$GITHUB_ENV"
+
+      - name: Boot the simulator
+        run: python3 .github/scripts/boot-simulator.py ${{ matrix.device }}
 
       - name: Wait for the simulator
         id: ready
@@ -146,14 +160,15 @@ jobs:
       # On a slow runner a different test misses a deadline each time, so a test fails the job only if it fails twice:
       # run-tests.py runs what failed once more in a fresh test runner, and the report lists it as a warning.
       - name: Unit tests
-        timeout-minutes: 50
+        if: matrix.units
+        timeout-minutes: 30
         run: |
-          python3 .github/scripts/run-tests.py Unit --select "-only-testing:OwlLunaTests" -- \
+          python3 .github/scripts/run-tests.py Unit --shard ${{ matrix.units }} --select "-only-testing:OwlLunaTests" -- \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 600
 
       - name: UI smoke test
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        timeout-minutes: 30
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.smoke }}
+        timeout-minutes: 20
         run: |
           python3 .github/scripts/run-tests.py Smoke --beautify --select "-only-testing:OwlLunaUITests/SliceUITests/testVerticalSlice" -- \
             -retry-tests-on-failure -test-iterations 2 \
@@ -167,7 +182,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: test-results-${{ matrix.device }}
+          name: test-results-${{ matrix.device }}-${{ strategy.job-index }}
           retention-days: 14
           path: |
             ${{ runner.temp }}/*.log
@@ -197,7 +212,8 @@ jobs:
             2>&1 | tee "$RUNNER_TEMP/release-ios.log" \
             | xcbeautify --renderer github-actions
 
-      # The Mac version is the same app built with Mac Catalyst; this catches code that only breaks there.
+      # The Mac version is the same app built with Mac Catalyst; this catches code that only breaks there. It is compiled
+      # for both kinds of Mac, and optimising it, which the build above has done for this code, takes twice as long.
       - name: Build for the Mac
         if: ${{ !cancelled() }}
         run: |
@@ -208,6 +224,7 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=macOS,variant=Mac Catalyst' \
             CODE_SIGNING_ALLOWED=NO \
+            SWIFT_OPTIMIZATION_LEVEL=-Onone \
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
             GCC_TREAT_WARNINGS_AS_ERRORS=YES \
             2>&1 | tee "$RUNNER_TEMP/release-mac.log" \
@@ -244,7 +261,7 @@ jobs:
               | jq -r --arg since "$since" '.workflow_runs[] | select(.created_at >= $since) | .id') || ids=
             for id in $ids; do
               nightly=$(get "runs/$id/jobs?filter=latest&per_page=100" | jq -r '
-                [.jobs[] | select(.name | startswith("UI suite")) | .conclusion]
+                [.jobs[] | select(.name | startswith("Nightly (")) | .conclusion]
                 | if all(. == "skipped") then "skipped" elif all(. == "success") then "passed" else "failed" end') || break
               [ "$nightly" = skipped ] && continue
               if [ "$nightly" = passed ]; then
@@ -256,39 +273,61 @@ jobs:
           fi
           echo "nightly=$run" >> "$GITHUB_OUTPUT"
 
-  ui-suite:
-    name: UI suite (${{ matrix.part }})
+  nightly:
+    name: Nightly (${{ matrix.part }})
     needs: [build, nightly-check]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.nightly-check.outputs.nightly == 'true' }}
     runs-on: xcode-27
-    timeout-minutes: 300
+    timeout-minutes: 180
     env:
       NSUnbufferedIO: 'YES'
     strategy:
       fail-fast: false
+      # GitHub runs five macOS jobs at a time; two are left for a push.
+      max-parallel: 3
       matrix:
+        # Longest first. Each line of `runs` is one xcodebuild run. The tests that fail in it are run once more in a fresh
+        # test runner on a rebooted simulator: a runner session that has gone slow waits a minute for the app to go idle on
+        # every step. The simulator ignores XCUIDevice's appearance switch, so each part sets it before the tests start.
         include:
-          # Each line of `runs` is one xcodebuild run. The tests that fail in it are run once more in a fresh test runner on
-          # a rebooted simulator: a runner session that has gone slow waits a minute for the app to go idle on every step.
-          - part: tests
-            runs: |
-              -only-testing:OwlLunaUITests -skip-testing:OwlLunaUITests/AccessibilityAuditUITests
-            allowance: 900
-            appearance: light
-          # The simulator ignores XCUIDevice's appearance switch, so each part sets it before the tests start.
           - part: audits-light
+            device: ipad
             runs: |
               -only-testing:OwlLunaUITests/AccessibilityAuditUITests/testAuditLight
               -only-testing:OwlLunaUITests/AccessibilityAuditUITests/testAuditLightIncreaseContrast
               -only-testing:OwlLunaUITests/AccessibilityAuditUITests/testAuditLargeText
             allowance: 2700
             appearance: light
+          - part: ui-1
+            device: ipad
+            shard: 1/3
+            runs: -only-testing:OwlLunaUITests -skip-testing:OwlLunaUITests/AccessibilityAuditUITests
+            allowance: 900
+            appearance: light
+          - part: ui-2
+            device: ipad
+            shard: 2/3
+            runs: -only-testing:OwlLunaUITests -skip-testing:OwlLunaUITests/AccessibilityAuditUITests
+            allowance: 900
+            appearance: light
+          - part: ui-3
+            device: ipad
+            shard: 3/3
+            runs: -only-testing:OwlLunaUITests -skip-testing:OwlLunaUITests/AccessibilityAuditUITests
+            allowance: 900
+            appearance: light
           - part: audits-dark
+            device: ipad
             runs: |
               -only-testing:OwlLunaUITests/AccessibilityAuditUITests/testAuditDark
               -only-testing:OwlLunaUITests/AccessibilityAuditUITests/testAuditDarkIncreaseContrast
             allowance: 2700
             appearance: dark
+          - part: duo-units
+            device: duo
+            runs: -only-testing:OwlLunaTests
+            allowance: 600
+            appearance: light
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -297,13 +336,13 @@ jobs:
           name: products
           path: ${{ runner.temp }}
 
-      - name: Boot the simulator
-        run: python3 .github/scripts/boot-simulator.py ipad
-
       - name: Unpack the products
         run: |
           tar -xf "$RUNNER_TEMP/products.tar" -C "$RUNNER_TEMP"
           echo "XCTESTRUN=$(ls "$RUNNER_TEMP"/Products/*.xctestrun)" >> "$GITHUB_ENV"
+
+      - name: Boot the simulator
+        run: python3 .github/scripts/boot-simulator.py ${{ matrix.device }}
 
       - name: Wait for the simulator
         run: python3 .github/scripts/simctl.py bootstatus "$SIMULATOR_UDID"
@@ -311,9 +350,10 @@ jobs:
       - name: Set the appearance
         run: python3 .github/scripts/simctl.py ui "$SIMULATOR_UDID" appearance ${{ matrix.appearance }}
 
-      - name: UI tests
+      - name: Tests
         env:
           RUNS: ${{ matrix.runs }}
+          SHARD: ${{ matrix.shard }}
           ALLOWANCE: ${{ matrix.allowance }}
           APPEARANCE: ${{ matrix.appearance }}
         run: |
@@ -322,7 +362,7 @@ jobs:
           while IFS= read -r selection; do
             [ -n "$selection" ] || continue
             number=$((number + 1))
-            python3 .github/scripts/run-tests.py "UI-$number" --beautify --select "$selection" -- \
+            python3 .github/scripts/run-tests.py "Nightly-$number" --beautify ${SHARD:+--shard "$SHARD"} --select "$selection" -- \
               -retry-tests-on-failure -test-iterations 2 \
               -test-timeouts-enabled YES -default-test-execution-time-allowance "$ALLOWANCE" < /dev/null || failed=1
           done <<< "$RUNS"
@@ -336,7 +376,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: ui-${{ matrix.part }}-results
+          name: nightly-${{ matrix.part }}-results
           retention-days: 14
           path: |
             ${{ runner.temp }}/*.log

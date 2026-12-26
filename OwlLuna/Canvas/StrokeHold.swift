@@ -15,6 +15,8 @@ struct TouchRests {
         var restingSince: TimeInterval
         let isPencil: Bool
         var counts: Bool
+        /// Its rest where it is now has been told of.
+        var isTold = false
     }
 
     private var down: [AnyHashable: Touch] = [:]
@@ -45,6 +47,19 @@ struct TouchRests {
         guard let anchor = down[touch]?.anchor, hypot(point.x - anchor.x, point.y - anchor.y) > Self.slop else { return }
         down[touch]?.anchor = point
         down[touch]?.restingSince = time
+        down[touch]?.isTold = false
+    }
+
+    /// Whether the Pencil has now lain still for `hold`: true once for each rest.
+    mutating func pencilRested(for hold: TimeInterval, at now: TimeInterval) -> Bool {
+        guard let (key, touch) = down.first(where: \.value.isPencil), !touch.isTold, now - touch.restingSince >= hold else { return false }
+        down[key]?.isTold = true
+        return true
+    }
+
+    /// The soonest the Pencil can next have rested for `hold`, counted from `now`, or nil while it is off the pages.
+    func pencilRestDue(for hold: TimeInterval, at now: TimeInterval) -> TimeInterval? {
+        down.values.first(where: \.isPencil).map { $0.isTold ? hold : max($0.restingSince + hold - now, 0) }
     }
 
     mutating func ended(_ touch: AnyHashable, time: TimeInterval) {
@@ -108,6 +123,10 @@ final class StrokeHoldRecognizer: UIGestureRecognizer {
     var onPencilDown: (() -> Void)?
     /// Called when one finger alone on the pages has dragged and lifted.
     var onFingerDrag: (() -> Void)?
+    /// Called once the Pencil, still down, has rested long enough to hold, with the way it has come in this view's points.
+    var onPencilRest: (([CGPoint]) -> Void)?
+    private var pencilPath: [CGPoint] = []
+    private var restWatch: Task<Void, Never>?
     /// Whether a finger draws as well as the Pencil, asked as each touch lands.
     var fingersDraw: () -> Bool = { false }
 
@@ -137,18 +156,46 @@ final class StrokeHoldRecognizer: UIGestureRecognizer {
             if isPencil { onPencilDown?() }
             drag.began(isPencil: isPencil, at: touch.location(in: nil))
             rests.began(ObjectIdentifier(touch), isPencil: isPencil, fingersDraw: fingersDraw, at: touch.location(in: view), time: touch.timestamp)
+            guard isPencil else { continue }
+            pencilPath = [touch.location(in: view)]
+            watchForRest()
         }
+    }
+
+    /// Waits for the Pencil to have rested long enough to hold, for as long as it is down.
+    private func watchForRest() {
+        restWatch?.cancel()
+        guard let wait = rests.pencilRestDue(for: ShapeSnap.holdDuration, at: ProcessInfo.processInfo.systemUptime) else { return }
+        restWatch = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait), tolerance: .milliseconds(5))
+            guard !Task.isCancelled, let self else { return }
+            if rests.pencilRested(for: ShapeSnap.holdDuration, at: ProcessInfo.processInfo.systemUptime) { onPencilRest?(pencilPath) }
+            watchForRest()
+        }
+    }
+
+    private func pencilLifted() {
+        restWatch?.cancel()
+        restWatch = nil
+        pencilPath = []
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
         for touch in touches {
             rests.moved(ObjectIdentifier(touch), to: touch.location(in: view), time: touch.timestamp)
             drag.moved(to: touch.location(in: nil))
+            guard touch.type == .pencil else { continue }
+            for part in event.coalescedTouches(for: touch) ?? [touch] {
+                let point = part.location(in: view)
+                if let last = pencilPath.last, ShapeRecognizer.distance(last, point) < 1 { continue }
+                pencilPath.append(point)
+            }
         }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         for touch in touches { rests.ended(ObjectIdentifier(touch), time: touch.timestamp) }
+        if touches.contains(where: { $0.type == .pencil }) { pencilLifted() }
         guard rests.isEmpty else { return }
         if drag.lifted() { onFingerDrag?() }
         state = .failed
@@ -156,12 +203,14 @@ final class StrokeHoldRecognizer: UIGestureRecognizer {
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
         for touch in touches { rests.cancelled(ObjectIdentifier(touch), time: touch.timestamp) }
+        if touches.contains(where: { $0.type == .pencil }) { pencilLifted() }
         drag.cancelled()
         if rests.isEmpty { state = .failed }
     }
 
     override func reset() {
         rests.lift()
+        pencilLifted()
         drag = FingerDrag()
     }
 

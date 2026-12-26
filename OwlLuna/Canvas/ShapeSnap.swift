@@ -23,6 +23,14 @@ enum SnappedShape: Equatable {
         case .ellipse(_, let radii, _): abs(radii.width - radii.height) < 0.5 ? String(localized: "circle") : String(localized: "ellipse")
         }
     }
+
+    /// A line or an arrow lying exactly level or upright, as `ShapeRecognizer.squared` leaves one drawn nearly so.
+    var isSquared: Bool {
+        switch self {
+        case .line(let a, let b), .arrow(let a, let b, _): a.x == b.x || a.y == b.y
+        default: false
+        }
+    }
 }
 
 /// Reads a shape out of the points of one stroke. Pure geometry, so it can be tested without a canvas.
@@ -117,6 +125,25 @@ enum ShapeRecognizer {
             sxy += (point.x - mean.x) * (point.y - mean.y)
         }
         return (mean, 0.5 * atan2(2 * sxy, sxx - syy))
+    }
+
+    /// The path through a touch's points at steps of `step`, as a stroke's own is read, so a slow hand or a rest weighs no more than the rest of it.
+    static func evenly(_ points: [CGPoint], step: CGFloat = 3) -> [CGPoint] {
+        guard var from = points.first, let last = points.last else { return points }
+        var even = [from], left = step
+        for point in points.dropFirst() {
+            var span = distance(from, point)
+            while span >= left {
+                from = CGPoint(x: from.x + (point.x - from.x) * left / span, y: from.y + (point.y - from.y) * left / span)
+                even.append(from)
+                span = distance(from, point)
+                left = step
+            }
+            left -= span
+            from = point
+        }
+        if even.last != last { even.append(last) }
+        return even
     }
 
     private static func resampled(_ points: [CGPoint], limit: Int) -> [CGPoint] {
