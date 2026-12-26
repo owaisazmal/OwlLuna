@@ -210,7 +210,7 @@ final class AppActionTests: XCTestCase {
         let biology = try XCTUnwrap(store.record(biologyID)), chemistry = try XCTUnwrap(store.record(chemistryID))
         var updates = 0
         let parameters = ShortcutParameters(isLive: true, delay: .milliseconds(20)) { updates += 1 }
-        func settle() async throws { try await Task.sleep(for: .milliseconds(200)) }
+        func settle(_ told: Int) async { await waitUntil(after: 0.2) { updates >= told } }
 
         parameters.start(store)
         XCTAssertEqual(updates, 1, "once the library is ready")
@@ -219,28 +219,28 @@ final class AppActionTests: XCTestCase {
 
         store.setTags(["exam"], for: [biology])
         store.setCover(CoverSpec(style: .cloth, cloth: .plum, inks: (.teal, .pink), seed: 2), for: chemistry)
-        try await settle()
+        await settle(1)
         XCTAssertEqual(updates, 1, "a save that leaves the names alone isn't passed on")
 
         store.rename(biology, to: "Cell Biology")
         store.rename(chemistry, to: "Organic Chemistry")
         store.setLocked(true, for: [biology])
-        try await settle()
+        await settle(2)
         XCTAssertEqual(updates, 2, "changes made together are told once")
 
         store.moveToTrash([chemistry])
-        try await settle()
+        await settle(3)
         XCTAssertEqual(updates, 3)
 
         try await Task.sleep(for: .milliseconds(20))
         _ = try await NotebookPackage(root: store.root, id: physics).updateManifest { $0.title = "Astrophysics"; $0.modifiedAt = .now }
         await store.reloadFromDisk()
-        try await settle()
+        await settle(4)
         XCTAssertEqual(updates, 4, "a name changed on another device")
         XCTAssertEqual(NotebookQuery.suggested(store).map(\.title), ["Astrophysics"])
 
         await store.reloadFromDisk()
-        try await settle()
+        await settle(4)
         XCTAssertEqual(updates, 4, "a sync that changed nothing")
     }
 

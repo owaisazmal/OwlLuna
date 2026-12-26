@@ -641,7 +641,7 @@ final class PageSelectionTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: page)?.isLoaded != true { try? await Task.sleep(for: .seconds(0.05)) }
+        await waitUntil { controller.canvas(forPage: page)?.isLoaded == true }
         XCTAssertEqual(session.currentPage, page, "\(flow): the notebook opens on its page")
         XCTAssertEqual(controller.currentPage, page, "\(flow): and shows it")
         return (session, controller)

@@ -16,11 +16,6 @@ final class RecordingsTests: XCTestCase {
         return entry
     }
 
-    private func waitUntil(_ timeout: TimeInterval = 5, _ condition: () -> Bool) async {
-        let deadline = Date.now.addingTimeInterval(timeout)
-        while !condition(), Date.now < deadline { try? await Task.sleep(for: .milliseconds(20)) }
-    }
-
     private func defaults() -> UserDefaults {
         let name = "recordings-tests-\(UUID().uuidString)"
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: name) }
@@ -359,7 +354,7 @@ final class RecordingsTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where !(controller.canvas(forPage: 0)?.isLoaded ?? false) { try await Task.sleep(for: .milliseconds(50)) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
 
         XCTAssertEqual(PlaybackSpeed.saved(in: store), 1, "a recording plays as it was made until another speed is chosen")
         session.recorder.setSpeed(2)
@@ -544,7 +539,7 @@ final class RecordingsTests: XCTestCase {
 
         let before = document.manifest.modifiedAt
         document.beginRecording(entry)
-        await waitUntil(2) { !document.hasUnsavedChanges }
+        await waitUntil { !document.hasUnsavedChanges }
         XCTAssertFalse(document.hasUnsavedChanges, "saved at once, not after the usual pause")
         XCTAssertGreaterThan(document.manifest.modifiedAt, before, "a change of its own, so a sync never takes another version over it unseen")
         for file in [audio, stray] {
@@ -795,7 +790,7 @@ final class RecordingsTests: XCTestCase {
         document.setTranscript(file, forRecording: lecture.id)
 
         let job = ExportJob(document: document)
-        await waitUntil(10) { if case .finished = job.state { true } else { false } }
+        await waitUntil { if case .finished = job.state { true } else { false } }
         guard case .finished(let urls) = job.state, let pdf = urls.first else { return XCTFail("\(job.state)") }
         XCTAssertEqual(job.recordingCount, 2)
         XCTAssertFalse(job.includesRecordings, "off unless asked")
@@ -804,7 +799,7 @@ final class RecordingsTests: XCTestCase {
         job.includeRecordings(true)
         XCTAssertEqual(job.bundle, .making)
         XCTAssertEqual(job.shared, [], "nothing to share until the zip is made")
-        await waitUntil(10) { if case .made = job.bundle { true } else { false } }
+        await waitUntil { if case .made = job.bundle { true } else { false } }
         guard case .made(let zip) = job.bundle else { return XCTFail("\(String(describing: job.bundle))") }
         XCTAssertEqual(job.shared, [zip])
         XCTAssertEqual(zip.lastPathComponent, "Biology.zip")

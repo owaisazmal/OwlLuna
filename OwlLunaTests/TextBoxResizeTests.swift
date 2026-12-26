@@ -138,7 +138,7 @@ final class TextBoxResizeTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: 0)?.isLoaded != true { try? await Task.sleep(for: .seconds(0.05)) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
 
         controller.select(ItemSelection(pageID: document.pages[0].id, itemID: placed.id))
         let outline = try XCTUnwrap(window.descendants(ItemSelectionView.self).first)

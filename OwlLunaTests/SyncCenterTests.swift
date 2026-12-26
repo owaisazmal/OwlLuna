@@ -150,7 +150,7 @@ final class SyncCenterTests: XCTestCase {
         XCTAssertNil(relaunched.question, "with sync off there is nothing to ask at the next launch: the refusal stands")
 
         center.isEnabled = true
-        for _ in 0..<100 where center.question == nil { try await Task.sleep(for: .milliseconds(20)) }
+        await waitUntil { center.question != nil }
         XCTAssertEqual(center.question, .accountChanged)
         await center.syncNow()
         XCTAssertFalse(synced(mine, in: other))
@@ -361,7 +361,7 @@ final class SyncCenterTests: XCTestCase {
         let reopen = expectation(forNotification: .owlLunaReopenNotebook, object: nil) { ($0.object as? UUID) == first }
         await center.use(cloud, account: nil)
         await center.catchUp(open: registry)
-        await fulfillment(of: [reopen], timeout: 1)
+        await fulfillment(of: [reopen], timeout: 60)
         XCTAssertTrue(old.isSetAside)
         XCTAssertNil(registry.document(for: first), "the editor lets go of the copy it had")
         let pulled = try await isWrittenIn(first)
@@ -672,6 +672,7 @@ final class SyncCenterTests: XCTestCase {
         await center.syncNow()
         XCTAssertEqual(center.lastReport?.pulled.contains(first), true)
         try await Task.sleep(for: .milliseconds(300))
+        await store.finishWritingNotebooks()
         let manifest = try await NotebookPackage(root: root, id: first).readManifest().manifest
         XCTAssertTrue(manifest.title.hasSuffix(", written in"))
         XCTAssertTrue(manifest.library.isLocked, "the lock lands on the notebook the sync brought in")

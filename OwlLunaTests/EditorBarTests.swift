@@ -8,10 +8,6 @@ import SwiftData
 final class EditorBarTests: XCTestCase {
     private var container: ModelContainer?
 
-    private func pause(_ seconds: Double) async {
-        try? await Task.sleep(for: .seconds(seconds))
-    }
-
     /// A notebook open in the editor, in a window the size of the screen.
     private func showEditor() async throws -> UIWindow {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -32,7 +28,7 @@ final class EditorBarTests: XCTestCase {
         let document = try await NotebookDocument.open(manifest.id, root: root)
         window.rootViewController = UIHostingController(rootView: EditorView(document: document) {}
             .environment(store).environment(flashcards).environment(EditorWindow()))
-        for _ in 0..<100 where document.inkObserver == nil { await pause(0.05) }
+        await waitUntil { document.inkObserver != nil }
         XCTAssertNotNil(document.inkObserver, "the editor's pages are on screen")
         return window
     }
@@ -46,9 +42,9 @@ final class EditorBarTests: XCTestCase {
         guard #available(iOS 27.0, *) else { throw XCTSkip("Bars shrink as what is under them scrolls from iOS 27") }
         let window = try await showEditor()
         var bar: UINavigationItem?
-        for _ in 0..<100 where bar?.navigationBarMinimization.minimizationBehavior != .never {
+        await waitUntil {
             bar = navigationControllers(under: window.rootViewController).first?.navigationBar.topItem
-            await pause(0.05)
+            return bar?.navigationBarMinimization.minimizationBehavior == .never
         }
         let item = try XCTUnwrap(bar, "the editor has a bar")
         XCTAssertEqual(item.navigationBarMinimization.minimizationBehavior, .never,

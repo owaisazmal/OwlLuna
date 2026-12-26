@@ -49,7 +49,7 @@ final class PageResizeTests: XCTestCase {
         window.overrideUserInterfaceStyle = .light
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         await pause(0.2)
         return (session, controller, window)
     }
@@ -183,7 +183,7 @@ final class PageResizeTests: XCTestCase {
         let scroll = try scrollView(of: controller)
         XCTAssertNotEqual(scroll.zoomScale, 1, accuracy: 0.01, "in between, what was laid out is magnified")
 
-        for _ in 0..<60 where scroll.zoomScale != 1 { await pause(0.05) }
+        await waitUntil { scroll.zoomScale == 1 }
         XCTAssertEqual(controller.bakeCount - bakes, 2, "once the width rests the pages are laid out again, once")
         XCTAssertEqual(scroll.zoomScale, 1)
         assertNear(try place(of: point, onPage: 2, controller), CGPoint(x: 310, y: portrait.height / 2), 2, "and nothing moves as they are")

@@ -12,10 +12,6 @@ final class ReusedCanvasTests: XCTestCase {
         addTeardownBlock { UserDefaults.standard.set(saved, forKey: SettingsKey.pageFlow) }
     }
 
-    private func pause(_ seconds: Double) async {
-        try? await Task.sleep(for: .seconds(seconds))
-    }
-
     private func letter() -> NotebookPage { .template(.blank, color: .white, size: .letter) }
 
     /// A blank page as tall as a scanned A4 sheet is on a page of letter width.
@@ -42,7 +38,7 @@ final class ReusedCanvasTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: page)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: page)?.isLoaded == true }
         return (document, session, controller, window)
     }
 
@@ -102,12 +98,12 @@ final class ReusedCanvasTests: XCTestCase {
         return (stray, missing)
     }
 
-    /// Waits up to five seconds for the page to show `strokes` whole and nothing else, and returns what it shows then.
+    /// Waits for the page to show `strokes` whole and nothing else, and returns what it shows then.
     private func settled(_ strokes: [PKStroke], on canvas: PageCanvasView, in window: UIWindow) async throws -> (stray: Int, missing: Int) {
-        var shown = try screen(strokes, on: canvas, in: window)
-        for _ in 0..<50 where shown.stray > 0 || shown.missing > 0 {
-            await pause(0.1)
+        var shown = (stray: Int.max, missing: Int.max)
+        try await waitUntil(every: 0.1) {
             shown = try screen(strokes, on: canvas, in: window)
+            return shown.stray == 0 && shown.missing == 0
         }
         return shown
     }
@@ -123,9 +119,9 @@ final class ReusedCanvasTests: XCTestCase {
         }
     }
 
-    /// Waits up to three seconds for PencilKit to drop those pictures, and returns how many are left.
+    /// Waits for PencilKit to drop those pictures, and returns how many are left.
     private func staleTiles(_ canvases: [PageCanvasView]) async -> Int {
-        for _ in 0..<30 where canvases.contains(where: { staleTiles($0) > 0 }) { await pause(0.1) }
+        await waitUntil { canvases.allSatisfy { staleTiles($0) == 0 } }
         return canvases.reduce(0) { $0 + staleTiles($1) }
     }
 

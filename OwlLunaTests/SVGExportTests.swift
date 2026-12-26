@@ -26,8 +26,7 @@ final class SVGExportTests: XCTestCase {
     }
 
     private func finish(_ job: ExportJob) async throws -> [URL] {
-        let deadline = Date().addingTimeInterval(60)
-        while job.state == .running || job.state == .choosing, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        await waitUntil { job.state != .running && job.state != .choosing }
         guard case .finished(let urls) = job.state else { XCTFail("the export finishes: \(job.state)"); return [] }
         if let folder = urls.first?.deletingLastPathComponent() { addTeardownBlock { try? FileManager.default.removeItem(at: folder) } }
         return urls
@@ -222,8 +221,7 @@ final class SVGExportTests: XCTestCase {
         let folder = urls[0].deletingLastPathComponent()
 
         job.close()
-        let deadline = Date().addingTimeInterval(30)
-        while exists(folder), Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        await waitUntil { !exists(folder) }
         XCTAssertFalse(exists(folder), "the folder goes when the sheet closes")
     }
 
@@ -241,9 +239,7 @@ final class SVGExportTests: XCTestCase {
         let job = ExportJob(input: try await input("Long", pages: newPages(40)), format: .svg)
         job.close()
         XCTAssertEqual(job.state, .cancelled)
-        try await Task.sleep(for: .seconds(1))
-        let deadline = Date().addingTimeInterval(20)
-        while !exportFolders().subtracting(before).isEmpty, Date() < deadline { try await Task.sleep(for: .milliseconds(50)) }
+        await waitUntil(after: 1) { exportFolders().subtracting(before).isEmpty }
         XCTAssertTrue(exportFolders().subtracting(before).isEmpty, "a job closed while it runs leaves no new folder")
     }
 }

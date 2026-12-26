@@ -275,12 +275,12 @@ final class LibraryShelfTests: XCTestCase {
     }
 
     private func finished(_ job: ExportJob) async throws -> [URL] {
-        for _ in 0..<300 {
-            if case .finished(let urls) = job.state { return urls }
-            if case .failed(let message) = job.state { XCTFail(message); return [] }
-            try await Task.sleep(for: .milliseconds(30))
+        await waitUntil { job.state != .running }
+        switch job.state {
+        case .finished(let urls): return urls
+        case .failed(let message): XCTFail(message)
+        default: XCTFail("the export didn't finish")
         }
-        XCTFail("the export didn't finish")
         return []
     }
 

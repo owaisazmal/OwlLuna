@@ -320,7 +320,7 @@ final class NotebookFileTests: XCTestCase {
         let desk = IncomingPDFDesk()
         desk.bringIn([one], shelf: nil, store: fresh)
         desk.bringIn([two], shelf: nil, store: fresh)
-        for _ in 0..<400 where desk.added == nil { try await Task.sleep(for: .milliseconds(50)) }
+        await waitUntil { desk.added != nil }
         XCTAssertEqual(desk.added?.message, "Added 2 notebooks.")
         XCTAssertNil(desk.added?.notebook, "with two there is no one notebook to open")
         XCTAssertEqual(desk.added?.stays, false)
@@ -417,7 +417,7 @@ final class NotebookFileTests: XCTestCase {
         XCTAssertEqual(job.notebookCount, 1)
         XCTAssertEqual(job.skipped, 1)
         XCTAssertTrue(job.isSeveral)
-        for _ in 0..<200 where job.state == .running { try await Task.sleep(for: .milliseconds(50)) }
+        await waitUntil { job.state != .running }
         guard case .finished(let files) = job.state else { return XCTFail("\(job.state)") }
         XCTAssertEqual(files.map(\.lastPathComponent), ["Mechanics.owllunanotebook"])
         let fresh = try makeStore()
@@ -432,7 +432,7 @@ final class NotebookFileTests: XCTestCase {
         lock.authenticator = ScriptedAuthenticator(passes: nil)
         let unlocked = await ExportJob.notebookFile(of: records, store: store)
         XCTAssertEqual(unlocked.notebookCount, 2)
-        for _ in 0..<200 where unlocked.state == .running { try await Task.sleep(for: .milliseconds(50)) }
+        await waitUntil { unlocked.state != .running }
         guard case .finished(let both) = unlocked.state else { return XCTFail("\(unlocked.state)") }
         XCTAssertEqual(both.map(\.lastPathComponent), ["2 Notebooks.owllunanotebook"])
         unlocked.close()

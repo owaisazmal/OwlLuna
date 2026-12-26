@@ -32,7 +32,7 @@ final class PlacedPictureTextTests: XCTestCase {
     }
 
     private func finish(_ finder: NotebookFinder) async {
-        for _ in 0..<400 where finder.isSearching { try? await Task.sleep(for: .milliseconds(25)) }
+        await waitUntil { !finder.isSearching }
     }
 
     func testWordsInAPlacedPictureAreSearchable() async throws {

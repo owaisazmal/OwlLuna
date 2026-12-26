@@ -86,11 +86,6 @@ final class PDFIntoNotebookTests: XCTestCase {
         }
     }
 
-    private func waitUntil(_ timeout: TimeInterval = 5, _ condition: () -> Bool) async {
-        let deadline = Date().addingTimeInterval(timeout)
-        while !condition(), Date() < deadline { try? await Task.sleep(for: .milliseconds(10)) }
-    }
-
     private func assertRefused<Failure: Error & Equatable>(_ expected: Failure, _ work: @MainActor () async throws -> [UUID],
                                                            file: StaticString = #filePath, line: UInt = #line) async {
         do {

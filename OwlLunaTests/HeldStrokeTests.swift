@@ -75,18 +75,20 @@ final class HeldStrokeTests: XCTestCase {
     func testThePencilTellsWhileItIsStillDownWithTheWayItCame() async throws {
         let view = UIView(frame: CGRect(x: 0, y: 0, width: 600, height: 600)), hold = StrokeHoldRecognizer()
         view.addGestureRecognizer(hold)
-        var told: [[CGPoint]] = []
-        hold.onPencilRest = { told.append($0) }
+        var told: [[CGPoint]] = [], toldAt = Date.distantPast
+        hold.onPencilRest = {
+            told.append($0)
+            toldAt = .now
+        }
 
-        let pencil = PencilTouch(at: CGPoint(x: 100, y: 100))
+        let pencil = PencilTouch(at: CGPoint(x: 100, y: 100)), began = Date.now
         hold.touchesBegan([pencil], with: UIEvent())
         for x in stride(from: 110, through: 300, by: 10) {
             pencil.point.x = CGFloat(x)
             hold.touchesMoved([pencil], with: UIEvent())
         }
-        try await Task.sleep(for: .seconds(0.3))
-        XCTAssertTrue(told.isEmpty)
-        try await Task.sleep(for: .seconds(0.4))
+        await waitUntil { !told.isEmpty }
+        XCTAssertGreaterThan(toldAt.timeIntervalSince(began), 0.3)
         XCTAssertEqual(told.count, 1)
         XCTAssertEqual(told.first?.first, CGPoint(x: 100, y: 100))
         XCTAssertEqual(told.first?.last, CGPoint(x: 300, y: 100))

@@ -18,10 +18,6 @@ final class MemoryTests: XCTestCase {
         return window
     }
 
-    private func pause(_ seconds: Double) async {
-        try? await Task.sleep(for: .seconds(seconds))
-    }
-
     private func warnOfLowMemory() {
         NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: UIApplication.shared)
     }
@@ -39,7 +35,7 @@ final class MemoryTests: XCTestCase {
         let document = try await NotebookDocument.open(manifest.id, root: root)
         window.rootViewController = UIHostingController(rootView: EditorView(document: document) {}
             .environment(store).environment(flashcards).environment(EditorWindow()))
-        for _ in 0..<100 where document.recorder?.onTranscriptChange == nil || document.inkObserver == nil { await pause(0.05) }
+        await waitUntil { document.recorder?.onTranscriptChange != nil && document.inkObserver != nil }
         XCTAssertNotNil(document.recorder?.onTranscriptChange, "the editor appeared and wired up its session")
         XCTAssertNotNil(document.inkObserver, "with its pages on screen")
         return document
@@ -64,7 +60,7 @@ final class MemoryTests: XCTestCase {
             XCTAssertTrue(view.subviews.isEmpty)
         }
         let picture = try XCTUnwrap(view.layer.sublayers?.first)
-        for _ in 0..<100 where picture.contents == nil { await pause(0.05) }
+        await waitUntil { picture.contents != nil }
         XCTAssertNotNil(picture.contents, "the picture is shown by its own layer")
         XCTAssertEqual(picture.frame, view.bounds)
         XCTAssertEqual(view.accessibilityLabel, "Picture")
@@ -115,7 +111,7 @@ final class MemoryTests: XCTestCase {
         laser.move(to: CGPoint(x: 60, y: 40))
         laser.end()
         XCTAssertFalse(laser.isHidden, "the tail fades first")
-        for _ in 0..<60 where !laser.isHidden { await pause(0.05) }
+        await waitUntil { laser.isHidden }
         XCTAssertTrue(laser.isHidden, "then the view steps aside")
         XCTAssertNil(laser.layer.contents)
     }
@@ -168,7 +164,7 @@ final class MemoryTests: XCTestCase {
             canvas = opened.inkObserver
             window.rootViewController = nil
         }
-        for _ in 0..<100 where document != nil || recorder != nil || canvas != nil { await pause(0.05) }
+        await waitUntil { document == nil && recorder == nil && canvas == nil }
         XCTAssertNil(canvas, "the pages go with the editor")
         XCTAssertNil(recorder, "and so does its recorder")
         XCTAssertNil(document, "the session holds its notebook, so the notebook going means the session has gone too")

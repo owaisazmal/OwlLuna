@@ -27,20 +27,13 @@ final class TagTests: XCTestCase {
         return try XCTUnwrap(store.record(manifest.id))
     }
 
-    private func manifest(_ id: UUID, in store: LibraryStore, until condition: (NotebookManifest) -> Bool) async throws -> NotebookManifest {
-        let package = NotebookPackage(root: store.root, id: id)
-        let deadline = Date().addingTimeInterval(5)
-        var manifest = try await package.readManifest().manifest
-        while !condition(manifest), Date() < deadline {
-            try await Task.sleep(for: .milliseconds(20))
-            manifest = try await package.readManifest().manifest
-        }
-        return manifest
+    private func manifest(_ id: UUID, in store: LibraryStore) async throws -> NotebookManifest {
+        await store.finishWritingNotebooks()
+        return try await NotebookPackage(root: store.root, id: id).readManifest().manifest
     }
 
-    private func savedShelves(_ store: LibraryStore, until condition: ([SmartShelf]) -> Bool) async throws -> [SmartShelf] {
-        let deadline = Date().addingTimeInterval(5)
-        while !condition(SmartShelfFile.read(store.root).shelves), Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+    private func savedShelves(_ store: LibraryStore) async -> [SmartShelf] {
+        await store.finishWritingShelves()
         return SmartShelfFile.read(store.root).shelves
     }
 
@@ -178,7 +171,7 @@ final class TagTests: XCTestCase {
         store.setTags(["Finals", "finals"], for: [recipes])
         XCTAssertEqual(recipes.tags, ["Finals"])
         XCTAssertEqual(store.searchVersion, version + 1, "a search under way is redone")
-        let saved = try await manifest(recipes.id, in: store) { !$0.library.tags.isEmpty }
+        let saved = try await manifest(recipes.id, in: store)
         XCTAssertEqual(saved.library.tags, ["Finals"])
 
         let fresh = try ModelContainer(for: LibraryIndex.schema, configurations: ModelConfiguration(schema: LibraryIndex.schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
@@ -335,7 +328,7 @@ final class TagTests: XCTestCase {
         store.updateSmartShelf(revision.id, name: "Finals", tags: ["exam"], match: .any)
         store.deleteSmartShelf(unnamed.id)
         XCTAssertEqual(store.smartShelves.map(\.name), ["Finals"])
-        let saved = try await savedShelves(store) { $0.map(\.name) == ["Finals"] }
+        let saved = await savedShelves(store)
         XCTAssertEqual(saved.first?.rule, TagRule(tags: ["exam"]))
         XCTAssertEqual(saved.first?.id, revision.id)
 
@@ -371,7 +364,7 @@ final class TagTests: XCTestCase {
         XCTAssertEqual(document.manifest.pages[0].tags, ["Finals", "lab"], "an open notebook is changed through its document")
         XCTAssertEqual(store.smartShelves.first?.tags, ["Finals", "lab"], "a smart shelf goes on looking for the tag under its new name")
 
-        let closed = try await manifest(biology.id, in: store) { $0.library.tags == ["Finals", "term 1"] }
+        let closed = try await manifest(biology.id, in: store)
         XCTAssertEqual(closed.library.tags, ["Finals", "term 1"])
         XCTAssertEqual(closed.pages.map(\.tags), [["Finals"], ["lab"]])
         let flushed = await document.flush()
@@ -385,9 +378,9 @@ final class TagTests: XCTestCase {
         XCTAssertEqual(document.manifest.pages[0].tags, ["Finals"])
         XCTAssertEqual(store.tagCounts().map(\.name), ["Finals", "home", "term 1"])
         XCTAssertEqual(store.smartShelves.first?.tags, ["Finals"])
-        let removed = try await manifest(biology.id, in: store) { $0.pages[1].tags.isEmpty }
+        let removed = try await manifest(biology.id, in: store)
         XCTAssertEqual(removed.pages.map(\.tags), [["Finals"], []])
-        let shelves = try await savedShelves(store) { $0.first?.tags == ["Finals"] }
+        let shelves = await savedShelves(store)
         XCTAssertEqual(shelves.map(\.id), [shelf.id])
         XCTAssertNil(store.lastError)
     }
@@ -404,13 +397,13 @@ final class TagTests: XCTestCase {
         undoManager.endUndoGrouping()
         XCTAssertEqual(record.tags, ["exam", "Term 1"])
         XCTAssertEqual(changes.current?.message, "Changed the tags of “Physics”")
-        var onDisk = try await manifest(record.id, in: store) { $0.library.tags.count == 2 }
+        var onDisk = try await manifest(record.id, in: store)
         XCTAssertEqual(onDisk.library.tags, ["exam", "Term 1"])
 
         changes.current?.undo()
         XCTAssertEqual(record.tags, ["term 1"])
         XCTAssertNil(changes.current, "undoing takes the slip away")
-        onDisk = try await manifest(record.id, in: store) { $0.library.tags == ["term 1"] }
+        onDisk = try await manifest(record.id, in: store)
         XCTAssertEqual(onDisk.library.tags, ["term 1"])
         undoManager.redo()
         XCTAssertEqual(record.tags, ["exam", "Term 1"])

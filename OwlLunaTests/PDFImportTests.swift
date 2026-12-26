@@ -159,11 +159,7 @@ final class PDFImportTests: XCTestCase {
         Task { @MainActor in
             var asked: [PDFImportRun.Asking] = []
             for answer in answers {
-                var tries = 0
-                while run.asking == nil, tries < 1000 {
-                    tries += 1
-                    try? await Task.sleep(for: .milliseconds(10))
-                }
+                await waitUntil { run.asking != nil }
                 guard let asking = run.asking else { break }
                 asked.append(asking)
                 run.answer(answer)

@@ -111,7 +111,7 @@ final class PageEndPullGestureTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: index)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: index)?.isLoaded == true }
         return (session, controller, window)
     }
 
@@ -173,7 +173,7 @@ final class PageEndPullGestureTests: XCTestCase {
         XCTAssertTrue(view.isArmed)
         XCTAssertEqual(controller.bakeCount, bakes, "nothing is laid out while pulling")
         controller.scrollViewDidEndDragging(scroll, willDecelerate: true)
-        await pause(0.6)
+        await waitUntil(after: 0.6) { pullView(in: scroll) == nil }
         XCTAssertNil(pullView(in: scroll), "the view goes once it has settled")
         XCTAssertEqual(session.document.pages.count, 3)
         let added = try XCTUnwrap(session.document.pages.last)
@@ -199,7 +199,7 @@ final class PageEndPullGestureTests: XCTestCase {
         try pull(controller, past: reach * 2, lettingGo: false)
         XCTAssertTrue(pullView(in: scroll)?.isArmed ?? false)
         try letGo(controller, at: PageEndPullGesture.flingSpeed + 200)
-        await pause(0.6)
+        await waitUntil(after: 0.6) { pullView(in: scroll) == nil }
         XCTAssertEqual(session.document.pages.count, 2, "a fling at the foot only bounces")
         XCTAssertNil(pullView(in: scroll), "and the view falls back as for a short pull")
 
@@ -213,7 +213,7 @@ final class PageEndPullGestureTests: XCTestCase {
         let (session, controller, _) = try await open([letter(), letter()])
         let scroll = try scrollView(of: controller)
         try pull(controller, past: reach * 0.8)
-        await pause(0.6)
+        await waitUntil(after: 0.6) { pullView(in: scroll) == nil }
         XCTAssertEqual(session.document.pages.count, 2)
         XCTAssertNil(pullView(in: scroll))
     }
@@ -239,7 +239,7 @@ final class PageEndPullGestureTests: XCTestCase {
         XCTAssertNotNil(pullView(in: scroll))
         controller.scrollViewWillBeginZooming(scroll, with: nil)
         controller.scrollViewDidEndDragging(scroll, willDecelerate: true)
-        await pause(0.6)
+        await waitUntil(after: 0.6) { pullView(in: scroll) == nil }
         XCTAssertNil(pullView(in: scroll))
         XCTAssertEqual(session.document.pages.count, 1)
     }
@@ -279,7 +279,7 @@ final class PageEndPullGestureTests: XCTestCase {
         XCTAssertEqual(session.document.pages.count, 3)
         XCTAssertEqual(session.document.pages[2].template, .dotted)
         XCTAssertEqual(session.currentPage, 2)
-        await pause(0.5)
+        await waitUntil(after: 0.5) { controller.canvas(forPage: 2)?.accessibilityCustomActions?.contains { $0.name == "Add Page" } == true }
         XCTAssertFalse(controller.canvas(forPage: 1)?.accessibilityCustomActions?.contains { $0.name == "Add Page" } ?? false, "the old last page gives it up")
         XCTAssertTrue(controller.canvas(forPage: 2)?.accessibilityCustomActions?.contains { $0.name == "Add Page" } ?? false)
     }
@@ -313,7 +313,7 @@ final class PageEndPullGestureTests: XCTestCase {
         XCTAssertEqual(session.document.pages.count, 2, "short of the reach it falls back, with no flick to shortcut it")
 
         try swipe(controller, past: reach * 1.2)
-        await pause(0.5)
+        await waitUntil(after: 0.5) { controller.currentPage == 2 && controller.canvas(forPage: 1) == nil }
         XCTAssertEqual(session.document.pages.count, 3)
         XCTAssertEqual(session.document.pages[2].template, .grid)
         XCTAssertEqual(session.currentPage, 2)
@@ -338,7 +338,7 @@ final class PageEndPullGestureTests: XCTestCase {
     func testOnePageAtATimeOnlyTheLastPageAdds() async throws {
         let (session, controller, _) = try await open((0..<3).map { _ in letter() }, flow: .single, at: 0)
         try swipe(controller, past: reach * 1.2)
-        await pause(0.5)
+        await waitUntil(after: 0.5) { session.currentPage == 1 }
         XCTAssertEqual(session.document.pages.count, 3, "a swipe past any other page turns it")
         XCTAssertEqual(session.currentPage, 1)
         XCTAssertTrue(controller.canvas(forPage: 1)?.accessibilityCustomActions?.contains { $0.name == "Next Page" } ?? false)

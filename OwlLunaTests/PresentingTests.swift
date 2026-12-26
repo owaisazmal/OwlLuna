@@ -25,7 +25,7 @@ final class PresentingTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         let page = document.pages[0].id
         let canvas = try XCTUnwrap(controller.canvas(forPage: 0))
         let anchor = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? ResponderAnchor }.first)

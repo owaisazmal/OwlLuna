@@ -97,7 +97,7 @@ final class PagePaperTests: XCTestCase {
         let whole = paper.bounds
         func pixels(_ density: CGFloat) -> Int { Int((whole.width * density).rounded(.up)) * Int((whole.height * density).rounded(.up)) }
         func draw() async {
-            for _ in 0..<100 where !paper.isDrawn { await pause(0.05) }
+            await waitUntil { paper.isDrawn }
             XCTAssertTrue(paper.isDrawn)
         }
         paper.show(near: whole, density: 4)
@@ -137,7 +137,7 @@ final class PagePaperTests: XCTestCase {
         controller.view.layoutIfNeeded()
 
         func drawn() async -> Bool {
-            for _ in 0..<100 where !controller.isPaperDrawn { await pause(0.05) }
+            await waitUntil { controller.isPaperDrawn }
             return controller.isPaperDrawn
         }
         let viewport = Int(834 * 1194 * window.screen.scale * window.screen.scale)

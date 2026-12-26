@@ -99,7 +99,7 @@ final class InkArrivalTests: XCTestCase {
             let page = document.pages[0].id
             // Each wait goes to the back of the main queue, so this runs before the canvas hears that the page has loaded.
             let start = CACurrentMediaTime()
-            while document.loadedInk(page) == nil, CACurrentMediaTime() - start < 5 { await Task.yield() }
+            while document.loadedInk(page) == nil, CACurrentMediaTime() - start < 60 { await Task.yield() }
             let ink = try XCTUnwrap(document.loadedInk(page))
             let added = shapes()
             XCTAssertTrue(document.updateInk([page: PKDrawing(strokes: ink.strokes + added)], actionName: "Draw Shape"))
@@ -131,7 +131,8 @@ final class InkArrivalTests: XCTestCase {
         XCTAssertTrue(canvas.hasBlankInkTile)
         XCTAssertFalse(try missing(added, on: canvas, in: window).isEmpty, "the lost tile shows as missing ink")
 
-        canvas.tileChecks = 1
+        // As many renders looked over as a page gets when its ink is put on: the repair's own can lose a tile too.
+        canvas.tileChecks = 2
         controller.canvasViewDidFinishRendering(canvas)
         let missed = try await drawn(added, on: canvas, in: window)
         XCTAssertTrue(missed.isEmpty, "\(missed.count) points still missing, e.g. \(missed.prefix(3))")

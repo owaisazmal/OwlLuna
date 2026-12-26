@@ -30,7 +30,7 @@ final class ShapeReshapeCanvasTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: 0)?.isLoaded != true { try? await Task.sleep(for: .seconds(0.05)) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         toolbox.take(.lasso)
         controller.catchInk(inside: everything)
         session.document.undoManager.groupsByEvent = false

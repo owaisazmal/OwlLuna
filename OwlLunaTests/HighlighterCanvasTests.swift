@@ -151,12 +151,10 @@ final class HighlighterCanvasTests: XCTestCase {
             let places = [CGPoint(x: 200, y: 100), CGPoint(x: 200, y: 160), CGPoint(x: 250, y: 220), CGPoint(x: 140, y: 220), CGPoint(x: 200, y: 60)]
             func seen() async -> [[Int]] {
                 var last: [[Int]] = []
-                for _ in 0..<20 {
-                    await pause(0.3)
-                    let screen = Screen(window)
-                    let now = places.map { screen.color(at: canvas.convert(CGPoint(x: $0.x * scale, y: $0.y * scale), to: window)) }
-                    if now == last { break }
-                    last = now
+                await waitUntil(after: 0.3, every: 0.3) {
+                    let screen = Screen(window), before = last
+                    last = places.map { screen.color(at: canvas.convert(CGPoint(x: $0.x * scale, y: $0.y * scale), to: window)) }
+                    return last == before && last[0] != last[4] && last[1] != last[4] && (!marked || last[2] != last[4])
                 }
                 return last
             }
@@ -173,7 +171,7 @@ final class HighlighterCanvasTests: XCTestCase {
             if marked { XCTAssertNotEqual(written[2], written[4], "the highlight shows too") }
 
             canvas.take(PKEraserTool(.vector), ruler: false, highlighterOnly: false)
-            for _ in 0..<50 where even && !canvas.drawing.strokes.isEmpty { await pause(0.1) }
+            if even { await waitUntil { canvas.drawing.strokes.isEmpty } }
             await pause()
             if even {
                 XCTAssertEqual(stamps(canvas.drawing), [], "kept even, the ink is on the canvas under the page's")
@@ -183,7 +181,7 @@ final class HighlighterCanvasTests: XCTestCase {
             }
             await assertSeen(written, "with an eraser in hand")
             canvas.take(PKInkingTool(.pen, color: .black, width: 3), ruler: false, highlighterOnly: false)
-            for _ in 0..<50 where canvas.drawing.strokes.count != pens.count { await pause(0.1) }
+            await waitUntil { canvas.drawing.strokes.count == pens.count }
             await assertSeen(written, "and with a pen again")
             window.isHidden = true
         }
@@ -239,7 +237,7 @@ final class HighlighterCanvasTests: XCTestCase {
             Screen(window).color(at: ground.convert(CGPoint(x: x * scale, y: y * scale), to: window))
         }
         canvas.take(PKEraserTool(.bitmap), ruler: false, highlighterOnly: false)
-        await pause()
+        await waitUntil(after: 0.6, every: 0.2) { color(250, 200) != [255, 255, 255] && color(250, 102.5) != [255, 255, 255] }
         // The lower highlight, and the upper one clear of the pen's line along it.
         let marked = color(250, 200), upper = color(250, 102.5)
         XCTAssertNotEqual(marked, [255, 255, 255])
@@ -263,7 +261,7 @@ final class HighlighterCanvasTests: XCTestCase {
             canvas.drawing = canvas.drawing.erasingPath(rub(x: 200, from: 170, to: 230))
             XCTAssertEqual(stamps(ground.drawing), [2, 3, 3])
             XCTAssertNotNil(ground.layer.mask, "cut until what is left has been drawn")
-            await pause()
+            await waitUntil(after: 0.6, every: 0.2) { ground.layer.mask == nil && color(200, 200) == [255, 255, 255] }
             XCTAssertNil(ground.layer.mask)
             XCTAssertEqual(color(250, 200), marked)
             XCTAssertEqual(color(200, 200), [255, 255, 255])
@@ -275,7 +273,7 @@ final class HighlighterCanvasTests: XCTestCase {
             XCTAssertNil(ground.layer.mask)
             open.document.undoManager.undo()
             open.document.undoManager.undo()
-            await pause()
+            await waitUntil(after: 0.6, every: 0.2) { color(200, 200) == marked }
             XCTAssertEqual(color(200, 200), marked, "undone, the highlight is whole")
         }
 
@@ -286,13 +284,13 @@ final class HighlighterCanvasTests: XCTestCase {
         canvas.rubGround(from: CGPoint(x: 150, y: 84), to: CGPoint(x: 150, y: 100), width: nil)
         XCTAssertEqual(stamps(ground.drawing), [3])
         XCTAssertEqual(stamps(canvas.ink), [1, 2, 3], "the page has it until PencilKit says")
-        await pause()
+        await waitUntil(after: 0.6, every: 0.2) { color(250, 102.5) == [255, 255, 255] }
         XCTAssertEqual(color(250, 102.5), [255, 255, 255])
         XCTAssertEqual(color(250, 200), marked)
         // PencilKit took nothing after all: the highlight is given back.
         canvas.drawing = PKDrawing(strokes: canvas.drawing.strokes)
         XCTAssertEqual(stamps(ground.drawing), [2, 3])
-        await pause()
+        await waitUntil(after: 0.6, every: 0.2) { color(250, 102.5) == upper }
         XCTAssertEqual(color(250, 102.5), upper)
         XCTAssertEqual(stamps(PKDrawing(strokes: open.ink)), [1, 2, 3])
     }
@@ -313,7 +311,7 @@ final class HighlighterCanvasTests: XCTestCase {
         // The eraser is 20 points wide on the screen, so it reaches `half` each side of its way on the page.
         let half = 10 / scale
         canvas.take(PKEraserTool(.fixedWidthBitmap, width: 20), ruler: false, highlighterOnly: false)
-        await pause()
+        await waitUntil(after: 0.6, every: 0.2) { color(200, 200) != paper }
         let marked = color(200, 200)
         XCTAssertNotEqual(marked, paper)
 
@@ -326,7 +324,7 @@ final class HighlighterCanvasTests: XCTestCase {
         XCTAssertEqual(color(200 + half + 2, 200), marked, "as wide as the eraser")
         touch(finger, .ended)
         XCTAssertEqual(color(200, 200), paper, "PencilKit says what it took in a moment")
-        await pause()
+        await waitUntil(after: 0.6) { ground.layer.mask == nil }
         XCTAssertEqual(color(200, 200), marked, "it took nothing, so the highlight is whole")
         XCTAssertNil(ground.layer.mask)
 
@@ -390,7 +388,7 @@ final class HighlighterCanvasTests: XCTestCase {
         func color() -> [Int] { Screen(window).color(at: ground.convert(CGPoint(x: 250 * scale, y: 200 * scale), to: window)) }
         let pen = PKInkingTool(.pen, color: .black, width: 3), lasso = PKLassoTool(), eraser = PKEraserTool(.bitmap)
         canvas.take(pen, ruler: false, highlighterOnly: false)
-        await pause()
+        await waitUntil(after: 0.6, every: 0.2) { color() != [255, 255, 255] }
         let marked = color()
         XCTAssertNotEqual(marked, [255, 255, 255])
         let turns: [(String, PKTool)] = [
@@ -399,9 +397,13 @@ final class HighlighterCanvasTests: XCTestCase {
         ]
         for (turn, (name, tool)) in turns.enumerated() {
             canvas.take(tool, ruler: false, highlighterOnly: false)
-            await pause()
-            let seen = color()
-            XCTAssertTrue(zip(seen, marked).allSatisfy { abs($0 - $1) <= 3 }, "turn \(turn), the \(name): \(seen) against \(marked)")
+            var seen: [Int] = []
+            func isMarked() -> Bool { zip(seen, marked).allSatisfy { abs($0 - $1) <= 3 } }
+            await waitUntil(20, after: 0.6, every: 0.2) {
+                seen = color()
+                return isMarked()
+            }
+            XCTAssertTrue(isMarked(), "turn \(turn), the \(name): \(seen) against \(marked)")
             XCTAssertEqual(stamps(canvas.ink), [1, 2])
             XCTAssertFalse(open.ink.contains(where: UnseenInk.isUnseen))
             guard tool is PKEraserTool else { continue }

@@ -22,6 +22,11 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         try? await Task.sleep(for: .seconds(seconds))
     }
 
+    /// Waits until the canvas shows what the page holds, which it puts off while PencilKit is still drawing.
+    private func catchUp(_ canvas: PageCanvasView, after pause: Double = 0.3) async {
+        await waitUntil(after: pause) { !canvas.isHolding && !canvas.canvasRest.isWaiting }
+    }
+
     /// A stroke as a hand writes it: straight legs between `corners`, a point every two points of line.
     private func written(_ corners: [CGPoint], stamp: TimeInterval, ink: PKInkingTool.InkType = .pen, size: CGFloat = 3.2) -> PKStroke {
         var points: [PKStrokePoint] = []
@@ -83,7 +88,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
             XCTAssertEqual(open.ink.last?.randomSeed, drawn.randomSeed)
             XCTAssertEqual(open.ink.last?.path.last?.timeOffset ?? -1, drawn.path.last?.timeOffset ?? 0, accuracy: 0.0001, "it took as long to write")
 
-            await pause()
+            await catchUp(canvas)
             assertSame(canvas.drawing.strokes.last, wanted, "\(level): at rest the canvas shows it reshaped")
             XCTAssertEqual(canvas.drawing.strokes.count, 1)
             XCTAssertFalse(canvas.isHolding)
@@ -100,10 +105,10 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         let first = zigzag(at: CGPoint(x: 100, y: 100), stamp: 1), second = zigzag(at: CGPoint(x: 160, y: 100), stamp: 2)
         let wanted = [try reshaped(first, on: canvas), try reshaped(second, on: canvas)]
         land(first, on: open)
-        await pause()
+        await catchUp(canvas)
         let name = undo.undoActionName
         land(second, on: open)
-        await pause()
+        await catchUp(canvas)
         XCTAssertEqual(undo.undoActionName, name, "a reshaped stroke is the same one step as any stroke")
 
         undo.undo()
@@ -225,7 +230,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         land(loop, on: open, resting: 0.6)
         assertSame(open.ink.last, loop, "a stroke Draw and Hold is about to redraw reaches the page as drawn")
         XCTAssertFalse(canvas.isHolding)
-        await pause()
+        await waitUntil(after: 0.3) { undo.undoActionName == "Straighten Shape" }
         XCTAssertEqual(undo.undoActionName, "Straighten Shape")
         assertSame(open.ink.last, shape.stroke, "the shape is the one the stroke as drawn looks like, and is not reshaped")
         assertSame(canvas.drawing.strokes.last, shape.stroke, "on the canvas too")
@@ -243,7 +248,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         XCTAssertNil(ShapeSnap.snapped(wave), "the wave reads as no shape")
         land(wave, on: open, resting: 0.6)
         assertSame(open.ink.last, try reshaped(wave, on: canvas), "so it is reshaped")
-        await pause()
+        await catchUp(canvas)
         XCTAssertEqual(open.ink.count, 1)
         assertSame(canvas.drawing.strokes.last, open.ink.last, "and stays so")
     }
@@ -276,7 +281,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
 
         let loop = written(roughLoop(centre: CGPoint(x: 416, y: 514), width: 150, height: 110), stamp: 5)
         land(loop, on: open, resting: 0.6)
-        await pause()
+        await waitUntil(after: 0.3) { open.session.mode == .selecting }
         XCTAssertEqual(open.session.mode, .selecting, "a held loop round ink selects it")
         XCTAssertEqual(open.session.inkSelectionCount, 1)
         XCTAssertEqual(open.ink.count, 1, "and leaves no ink")
@@ -336,7 +341,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         assertSame(open.ink.last, try reshaped(first, on: canvas), "while the page holds it reshaped")
         under.touchesEnded([finger], with: UIEvent())
         land(second, on: open)
-        await pause()
+        await catchUp(canvas)
         XCTAssertFalse(canvas.isHolding, "the stroke landing for that touch brings both")
         assertSame(canvas.drawing.strokes.first, try reshaped(first, on: canvas), "reshaped, to the canvas")
         assertSame(canvas.drawing.strokes.last, try reshaped(second, on: canvas), "reshaped, to the canvas")
@@ -348,7 +353,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         await pause()
         XCTAssertTrue(canvas.isHolding)
         over.touchesEnded([finger], with: UIEvent())
-        await pause(CanvasRest.liftPause + 0.3)
+        await catchUp(canvas, after: CanvasRest.liftPause + 0.3)
         XCTAssertFalse(canvas.isHolding)
         assertSame(canvas.drawing.strokes.last, try reshaped(third, on: canvas), "shown once the touch has gone")
 
@@ -358,7 +363,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         land(fourth, on: open)
         over.touchesBegan([finger], with: UIEvent())
         XCTAssertFalse(rest.isTouched)
-        await pause()
+        await catchUp(canvas)
         XCTAssertFalse(canvas.isHolding, "a resting palm does not keep the page as drawn")
         over.touchesEnded([finger], with: UIEvent())
         XCTAssertEqual(open.ink.count, 4)
@@ -371,7 +376,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         XCTAssertTrue(canvas.isHolding)
         open.session.enter(.presenting)
         XCTAssertEqual(open.session.mode, .presenting)
-        await pause()
+        await catchUp(canvas)
         XCTAssertFalse(canvas.isHolding, "presenting locks the page against writing, not against showing its ink")
         assertSame(canvas.ink.strokes.last, wanted, "the canvas shows the stroke as the page holds it")
         XCTAssertEqual(canvas.both.map { $0.drawing.strokes.count }.reduce(0, +), 1)
@@ -392,7 +397,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
             views += view.subviews
         }
         let strip = try XCTUnwrap(found)
-        for _ in 0..<100 where !strip.isLoaded { await pause(0.05) }
+        await waitUntil { strip.isLoaded }
         XCTAssertGreaterThan(strip.zoomScale, canvas.zoomScale * 1.3, "the strip is the page enlarged")
         let drawn = zigzag(at: CGPoint(x: 100, y: 100), stamp: 1)
         let wanted = try XCTUnwrap(LineSmoothing.reshaped(drawn, .roundest, zoom: strip.zoomScale))
@@ -403,7 +408,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         assertSame(strip.drawing.strokes.last, drawn, "the strip, where it was written, shows it as drawn for now")
         XCTAssertTrue(strip.isHolding)
         XCTAssertFalse(canvas.isHolding)
-        await pause()
+        await catchUp(strip)
         assertSame(strip.drawing.strokes.last, wanted, "and at rest both show the same ink")
         XCTAssertFalse(strip.isHolding)
 
@@ -411,7 +416,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         let below = zigzag(at: CGPoint(x: 100, y: 400), stamp: 2), reshapedBelow = try reshaped(below, on: canvas)
         land(below, on: open)
         assertSame(strip.drawing.strokes.last, reshapedBelow, "the strip mirrors the page's ink")
-        await pause()
+        await catchUp(canvas)
         assertSame(canvas.drawing.strokes.last, reshapedBelow, "and the page's canvas shows it at rest")
         XCTAssertEqual(open.ink.count, 2)
         open.session.setZoomWindow(false)
@@ -436,7 +441,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         let canvas = try XCTUnwrap(controller.canvas(forPage: 0))
         canvas.tool = PKInkingTool(.pen, color: .black, width: 3)
 
@@ -448,7 +453,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         let moved = zip(places(held), places(held).dropFirst()).map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 0
         XCTAssertLessThan(moved, 4, "20,000 points from the corner its points are still as close together as they were drawn")
         XCTAssertLessThan(abs((held?.renderBounds.midX ?? 0) - drawn.renderBounds.midX), 2, "and it lies where it was drawn")
-        await pause()
+        await catchUp(canvas)
         assertSame(canvas.drawing.strokes.last, wanted, "its canvas shows it at rest")
     }
 
@@ -465,7 +470,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         let drawn = zigzag(at: CGPoint(x: 100, y: 100), stamp: 2), wanted = try reshaped(drawn, on: canvas)
         land(drawn, on: open)
         XCTAssertTrue(canvas.isHolding)
-        await pause()
+        await catchUp(canvas)
         assertSame(canvas.drawing.strokes.last, wanted, "the pen's stroke is shown reshaped")
         XCTAssertEqual(open.ink.count, 2)
         XCTAssertEqual(open.ink.map { $0.ink.inkType }, [.marker, .pen], "in the order the page keeps its ink")
@@ -501,15 +506,20 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         return view.subviews.flatMap { holder in (holder.layer.sublayers ?? []).filter { $0.delegate == nil } }
     }
 
-    /// What PencilKit leaves when memory runs short between drawing a tile and showing it: the tile at a page point loses its picture.
-    private func loseTile(at point: CGPoint, of canvas: PageCanvasView) async throws {
+    /// The tile at a page point, once PencilKit has drawn it.
+    private func drawnTile(at point: CGPoint, of canvas: PageCanvasView) async throws -> CALayer {
         let scale = canvas.zoomScale, place = CGPoint(x: point.x * scale, y: point.y * scale)
         var tile: CALayer?
-        for _ in 0..<60 where tile == nil {
+        await waitUntil {
             tile = tileLayers(in: canvas).first { $0.contents != nil && $0.convert($0.bounds, to: canvas.layer).contains(place) }
-            if tile == nil { await pause(0.05) }
+            return tile != nil
         }
-        try XCTUnwrap(tile, "the canvas has drawn a tile there").contents = nil
+        return try XCTUnwrap(tile, "the canvas has drawn a tile there")
+    }
+
+    /// What PencilKit leaves when memory runs short between drawing a tile and showing it: the tile at a page point loses its picture.
+    private func loseTile(at point: CGPoint, of canvas: PageCanvasView) async throws {
+        try await drawnTile(at: point, of: canvas).contents = nil
         XCTAssertTrue(canvas.hasBlankInkTile)
     }
 
@@ -523,7 +533,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         let open = try await OpenPage.open(self, ink: ink)
         let canvas = open.canvas, watch = try touchWatch(on: canvas), finger = UITouch()
         canvas.drawingPolicy = .anyInput
-        await pause(0.6)
+        await waitUntil(after: 0.6) { !canvas.hasBlankInkTile }
         try await loseTile(at: CGPoint(x: 108, y: 128), of: canvas)
 
         // The render that finds it comes with a finger down: the next stroke has begun.
@@ -543,7 +553,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         XCTAssertTrue(canvas.canvasRest.isWaiting)
 
         watch.touchesEnded([finger], with: UIEvent())
-        for _ in 0..<80 where canvas.hasBlankInkTile || canvas.awaitsRedraw { await pause(0.05) }
+        await waitUntil { !canvas.hasBlankInkTile && !canvas.awaitsRedraw }
         XCTAssertFalse(canvas.hasBlankInkTile, "once the touch has lifted the tile is drawn again")
         XCTAssertFalse(canvas.awaitsRedraw)
         XCTAssertEqual(canvas.drawing.strokes.count, 2)
@@ -557,17 +567,17 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         let ink = [zigzag(at: CGPoint(x: 100, y: 100), stamp: 1)]
         let open = try await OpenPage.open(self, ink: ink)
         let canvas = open.canvas
-        await pause(0.6)
+        await waitUntil(after: 0.6) { !canvas.hasBlankInkTile }
         try await loseTile(at: CGPoint(x: 108, y: 128), of: canvas)
         canvas.tileChecks = 2
         open.controller.canvasViewDidFinishRendering(canvas)
         XCTAssertTrue(canvas.hasBlankInkTile, "a canvas given a drawing from inside the render's callback is never told it was drawn, so the repair waits a moment")
         XCTAssertTrue(canvas.awaitsRedraw)
         XCTAssertEqual(canvas.tileChecks, 1, "and the render after the repair is looked over too")
-        for _ in 0..<80 where canvas.hasBlankInkTile || canvas.awaitsRedraw { await pause(0.05) }
+        await waitUntil { !canvas.hasBlankInkTile && !canvas.awaitsRedraw }
         XCTAssertFalse(canvas.hasBlankInkTile)
         XCTAssertFalse(canvas.awaitsRedraw)
-        await pause(0.4)
+        await waitUntil(after: 0.4) { canvas.tileChecks == 0 }
         XCTAssertEqual(canvas.tileChecks, 0, "the repair's own render found nothing more to do")
         XCTAssertFalse(canvas.canvasRest.isWaiting)
 
@@ -595,8 +605,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         let drawn = zigzag(at: CGPoint(x: 100, y: 100), stamp: 1), wanted = try reshaped(drawn, on: canvas)
         land(drawn, on: open)
         await pause(0.4)
-        let scale = canvas.zoomScale, place = CGPoint(x: 108 * scale, y: 128 * scale)
-        let tile = try XCTUnwrap(tileLayers(in: canvas).first { $0.contents != nil && $0.convert($0.bounds, to: canvas.layer).contains(place) })
+        let tile = try await drawnTile(at: CGPoint(x: 108, y: 128), of: canvas)
         let picture = tile.contents
         tile.contents = nil
         XCTAssertFalse(canvas.isReadyToShowHeld())
@@ -608,7 +617,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
 
         // PencilKit has drawn the tile: the next rest gives the canvas its drawing.
         tile.contents = picture
-        for _ in 0..<40 where canvas.isHolding { await pause(0.02) }
+        await waitUntil { !canvas.isHolding }
         XCTAssertFalse(canvas.isHolding)
         assertSame(canvas.drawing.strokes.last, wanted, "once the stroke is on its tiles the canvas is given it reshaped")
 
@@ -619,7 +628,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         await pause(0.4)
         try await loseTile(at: CGPoint(x: 168, y: 128), of: canvas)
         watch.touchesEnded([finger], with: UIEvent())
-        for _ in 0..<60 where canvas.isHolding { await pause(0.05) }
+        await waitUntil { !canvas.isHolding }
         XCTAssertFalse(canvas.isHolding, "after twenty rests the canvas is given the drawing whatever its tiles say")
         assertSame(canvas.drawing.strokes.last, try reshaped(next, on: canvas), "reshaped")
         XCTAssertEqual(open.ink.count, 2)
@@ -632,7 +641,7 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         set(.roundest)
         let canvas = open.canvas, ground = try XCTUnwrap(canvas.ground), watch = try touchWatch(on: canvas), finger = UITouch()
         canvas.drawingPolicy = .anyInput
-        await pause(0.6)
+        await waitUntil(after: 0.6) { !canvas.hasBlankInkTile }
 
         // A stroke lands with the next touch already down, and the canvas loses a tile elsewhere.
         watch.touchesBegan([finger], with: UIEvent())
@@ -649,12 +658,12 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         // The one rest does both: the stroke is shown reshaped and the tile is drawn again.
         watch.touchesEnded([finger], with: UIEvent())
         let start = Date()
-        while canvas.isHolding, Date().timeIntervalSince(start) < 3 { await Task.yield() }
+        while canvas.isHolding, Date().timeIntervalSince(start) < 60 { await Task.yield() }
         XCTAssertFalse(canvas.isHolding)
         XCTAssertFalse(canvas.awaitsRedraw, "the same rest took the repair")
         XCTAssertEqual(canvas.tileChecks, 1, "the canvas that was given a drawing has its next render looked over for a lost tile")
         XCTAssertEqual(ground.tileChecks, 0, "the one that was not is left alone")
-        for _ in 0..<80 where canvas.hasBlankInkTile || canvas.tileChecks > 0 { await pause(0.05) }
+        await waitUntil { !canvas.hasBlankInkTile && canvas.tileChecks == 0 }
         XCTAssertFalse(canvas.hasBlankInkTile)
         XCTAssertEqual(canvas.tileChecks, 0)
         assertSame(canvas.drawing.strokes.last, wanted, "the stroke is on the canvas reshaped")
@@ -670,12 +679,12 @@ final class LineSmoothnessCanvasTests: XCTestCase {
         open.document.insertPages(more, at: 1, ink: Dictionary(uniqueKeysWithValues: more.map { ($0.id, PKDrawing(strokes: ink)) }))
         await pause(0.3)
         open.controller.setZoom(3)
-        await pause(0.6)
+        await waitUntil(after: 0.6) { !open.canvas.hasBlankInkTile }
 
         // The first page's canvas, drawn on screen at the top of its page, goes to page 2 or 3 as the pool hands it out, above the screen at the foot of its page.
         open.controller.scrollToPage(4)
-        await pause(0.8)
         let canvas = open.canvas
+        await waitUntil(after: 0.8) { !canvas.hasBlankInkTile }
         XCTAssertTrue([2, 3].contains { open.controller.canvas(forPage: $0) === canvas })
         XCTAssertGreaterThan(canvas.frame.minY, 0)
         let left = tileLayers(in: canvas).filter { $0.contents == nil && !$0.convert($0.bounds, to: canvas.layer).intersects(canvas.bounds) }

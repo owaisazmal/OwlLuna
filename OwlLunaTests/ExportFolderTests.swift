@@ -19,8 +19,7 @@ final class ExportFolderTests: XCTestCase {
 
     /// The folder goes on a utility-priority task, which a busy CI runner can hold back for seconds.
     private func waitUntilGone(_ url: URL) async throws -> Bool {
-        let deadline = Date().addingTimeInterval(30)
-        while exists(url), Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        await waitUntil { !exists(url) }
         return !exists(url)
     }
 
@@ -165,8 +164,7 @@ final class ExportFolderTests: XCTestCase {
 
     func testAnExportGoesWhenItsSheetClosesAndNothingIsSharingIt() async throws {
         let job = ExportJob(input: try await input("Biology", pages: 2), format: .pdf)
-        let deadline = Date().addingTimeInterval(30)
-        while job.state == .running, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        await waitUntil { job.state != .running }
         guard case .finished(let urls) = job.state, let pdf = urls.first else { return XCTFail("the export finishes: \(job.state)") }
         let folder = pdf.deletingLastPathComponent()
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
@@ -190,10 +188,8 @@ final class ExportFolderTests: XCTestCase {
         let job = ExportJob(input: try await input("Long", pages: 40), format: .images)
         job.close()
         XCTAssertEqual(job.state, .cancelled)
-        try await Task.sleep(for: .seconds(1))
-        let deadline = Date().addingTimeInterval(20)
         // The launch sweep may remove exports from an earlier run while this one is being cancelled.
-        while !exportFolders().subtracting(before).isEmpty, Date() < deadline { try await Task.sleep(for: .milliseconds(50)) }
+        await waitUntil(after: 1) { exportFolders().subtracting(before).isEmpty }
         XCTAssertTrue(exportFolders().subtracting(before).isEmpty, "the cancelled export leaves no new folder")
     }
 

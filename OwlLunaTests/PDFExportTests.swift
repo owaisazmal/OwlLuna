@@ -334,8 +334,7 @@ final class PDFExportTests: XCTestCase {
         job.range = 0...1
         job.options.paper = false
         job.start()
-        let deadline = Date().addingTimeInterval(20)
-        while job.state == .running, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        await waitUntil { job.state != .running }
         guard case .finished(let urls) = job.state, let url = urls.first else { return XCTFail("export ended as \(job.state)") }
         XCTAssertEqual(PDFDocument(url: url)?.pageCount, 2)
         job.close()

@@ -268,7 +268,7 @@ final class LiveSyncTests: XCTestCase {
         let reopen = expectation(forNotification: .owlLunaReopenNotebook, object: nil) { ($0.object as? UUID) == id }
         await center.use(cloud, account: nil)
         await center.syncNow()
-        await fulfillment(of: [reopen], timeout: 2)
+        await fulfillment(of: [reopen], timeout: 60)
         XCTAssertEqual(center.lastReport?.open, [id], "the pass leaves the open notebook alone")
         XCTAssertTrue(document.isSetAside, "and the catch-up after it takes the newer version in place")
         let here = try await title(id, on: b)

@@ -67,7 +67,7 @@ final class LockTests: XCTestCase {
         lock.authenticator = held
         XCTAssertFalse(lock.isAsking)
         let unlocking = Task { await lock.unlock(UUID(), title: "Diary") }
-        for _ in 0..<500 where !held.isUp { try await Task.sleep(for: .milliseconds(10)) }
+        await waitUntil { held.isUp }
         XCTAssertTrue(lock.isAsking, "nothing else is asked over Face ID")
         held.pass()
         let passed = await unlocking.value
@@ -81,12 +81,7 @@ final class LockTests: XCTestCase {
         XCTAssertFalse(record.isLocked)
         store.setLocked(true, for: [record])
         XCTAssertTrue(record.isLocked)
-        let package = NotebookPackage(root: store.root, id: record.id)
-        for _ in 0..<50 {
-            if (try? await package.readManifest().manifest.library.isLocked) == true { break }
-            try await Task.sleep(for: .milliseconds(40))
-        }
-        let saved = try await package.readManifest().manifest
+        let saved = try await saved(record.id, in: store)
         XCTAssertTrue(saved.library.isLocked)
 
         let fresh = try ModelContainer(for: LibraryIndex.schema, configurations: ModelConfiguration(schema: LibraryIndex.schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
@@ -94,13 +89,9 @@ final class LockTests: XCTestCase {
         XCTAssertEqual(try fresh.mainContext.fetch(FetchDescriptor<NotebookRecord>()).map(\.isLocked), [true], "a rebuilt index reads the lock back")
     }
 
-    private func saved(_ id: UUID, in store: LibraryStore, when done: (NotebookManifest) -> Bool) async throws -> NotebookManifest {
-        let package = NotebookPackage(root: store.root, id: id)
-        for _ in 0..<100 {
-            if let manifest = try? await package.readManifest().manifest, done(manifest) { return manifest }
-            try await Task.sleep(for: .milliseconds(30))
-        }
-        return try await package.readManifest().manifest
+    private func saved(_ id: UUID, in store: LibraryStore) async throws -> NotebookManifest {
+        await store.finishWritingNotebooks()
+        return try await NotebookPackage(root: store.root, id: id).readManifest().manifest
     }
 
     func testLockingStampsTheNotebookWithoutDatingIt() async throws {
@@ -109,10 +100,11 @@ final class LockTests: XCTestCase {
         let before = try await NotebookPackage(root: store.root, id: record.id).readManifest().manifest
         XCTAssertNil(before.library.changedAt(.locked))
 
+        let asked = Date.now.addingTimeInterval(-1)
         store.setLocked(true, for: [record])
-        let locked = try await saved(record.id, in: store) { $0.library.isLocked }
+        let locked = try await saved(record.id, in: store)
         let stamp = try XCTUnwrap(locked.library.changedAt(.locked), "the change is stamped, which is what sync carries")
-        XCTAssertEqual(stamp.timeIntervalSinceNow, 0, accuracy: 5)
+        XCTAssertTrue((asked...Date.now).contains(stamp))
         XCTAssertNil(locked.library.changedAt(.favorite), "and only what changed is")
         XCTAssertEqual(locked.modifiedAt, before.modifiedAt, "the lock isn't an edit: the notebook keeps its place by date")
 
@@ -129,7 +121,7 @@ final class LockTests: XCTestCase {
             let record = try await makeNotebook("Diary \(index)", in: store)
             store.setFavorite(true, for: [record])
             store.setLocked(true, for: [record])
-            let manifest = try await saved(record.id, in: store) { $0.library.isLocked && $0.library.isFavorite }
+            let manifest = try await saved(record.id, in: store)
             XCTAssertTrue(manifest.library.isFavorite && manifest.library.isLocked, "one write doesn't overwrite the other")
         }
     }
@@ -142,7 +134,7 @@ final class LockTests: XCTestCase {
         _ = try await LibrarySync.run(root: other, cloud: cloud)
 
         store.setLocked(true, for: [diary])
-        _ = try await saved(diary.id, in: store) { $0.library.isLocked }
+        await store.finishWritingNotebooks()
         let sent = try await LibrarySync.run(root: store.root, cloud: cloud)
         XCTAssertEqual(sent.stateSent, [diary.id])
         let received = try await LibrarySync.run(root: other, cloud: cloud)
@@ -165,7 +157,7 @@ final class LockTests: XCTestCase {
         cover.clothRaw = before.cover.clothRaw == ClothColor.plum.rawValue ? ClothColor.moss.rawValue : ClothColor.plum.rawValue
         try await Task.sleep(for: .milliseconds(20))
         store.setCover(cover, for: record)
-        let changed = try await saved(record.id, in: store) { $0.cover == cover }
+        let changed = try await saved(record.id, in: store)
         XCTAssertEqual(changed.cover, cover)
         XCTAssertGreaterThan(changed.modifiedAt, before.modifiedAt, "a cover is part of the notebook, so sync sends it like a rename")
     }

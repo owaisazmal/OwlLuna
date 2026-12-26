@@ -9,11 +9,6 @@ final class VoiceNoteTests: XCTestCase {
     private let paper = PageDefaults(template: .blank, paperColor: .white, pageSize: .letter)
     private let ink: [UInt8] = [0x1B, 0x22, 0x30], board: [UInt8] = [0xFA, 0xF7, 0xF0]
 
-    private func waitUntil(_ timeout: TimeInterval = 5, _ condition: () -> Bool) async {
-        let deadline = Date.now.addingTimeInterval(timeout)
-        while !condition(), Date.now < deadline { try? await Task.sleep(for: .milliseconds(20)) }
-    }
-
     /// Keeps the main thread busy, as a long layout or a save does.
     private func holdUp(_ seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
 
@@ -369,7 +364,7 @@ final class VoiceNoteTests: XCTestCase {
         // Nothing ticks meanwhile; the next tick makes up the steps of time that went by.
         holdUp(0.7)
         var kept = false
-        await waitUntil(2) {
+        await waitUntil {
             let live = recorder.noteLive
             kept = live.levels.count >= Int(live.time * 10) - 1
             return kept

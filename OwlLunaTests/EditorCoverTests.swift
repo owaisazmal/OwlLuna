@@ -46,11 +46,6 @@ final class EditorCoverTests: XCTestCase {
         return host
     }
 
-    private func waitUntil(_ timeout: TimeInterval = 5, _ condition: () -> Bool) async {
-        let deadline = Date().addingTimeInterval(timeout)
-        while !condition(), Date() < deadline { try? await Task.sleep(for: .milliseconds(10)) }
-    }
-
     private func dimming(in view: UIView) -> UIView? {
         if String(describing: type(of: view)).contains("DimmingView") { return view }
         return view.subviews.lazy.compactMap { self.dimming(in: $0) }.first

@@ -36,15 +36,9 @@ final class LibrarySafetyTests: XCTestCase {
         undoManager.endUndoGrouping()
     }
 
-    private func manifest(_ id: UUID, in store: LibraryStore, until condition: (NotebookManifest) -> Bool) async throws -> NotebookManifest {
-        let package = NotebookPackage(root: store.root, id: id)
-        let deadline = Date().addingTimeInterval(5)
-        var manifest = try await package.readManifest().manifest
-        while !condition(manifest), Date() < deadline {
-            try await Task.sleep(for: .milliseconds(20))
-            manifest = try await package.readManifest().manifest
-        }
-        return manifest
+    private func manifest(_ id: UUID, in store: LibraryStore) async throws -> NotebookManifest {
+        await store.finishWritingNotebooks()
+        return try await NotebookPackage(root: store.root, id: id).readManifest().manifest
     }
 
     func testUndoingATrashRestoresTheNotebookAndRedoTrashesItAgain() async throws {
@@ -57,19 +51,19 @@ final class LibrarySafetyTests: XCTestCase {
         XCTAssertTrue(record.isTrashed)
         XCTAssertEqual(changes.current?.message, "Moved “Physics” to Recently Deleted")
         XCTAssertEqual(changes.trashBumps, 1, "the bin bounces")
-        var onDisk = try await manifest(record.id, in: store) { $0.library.deletedAt != nil }
+        var onDisk = try await manifest(record.id, in: store)
         XCTAssertNotNil(onDisk.library.deletedAt)
 
         changes.current?.undo()
         XCTAssertFalse(record.isTrashed)
         XCTAssertNil(changes.current, "undoing takes the slip away")
-        onDisk = try await manifest(record.id, in: store) { $0.library.deletedAt == nil }
+        onDisk = try await manifest(record.id, in: store)
         XCTAssertNil(onDisk.library.deletedAt)
 
         XCTAssertTrue(undoManager.canRedo)
         undoManager.redo()
         XCTAssertTrue(record.isTrashed)
-        onDisk = try await manifest(record.id, in: store) { $0.library.deletedAt != nil }
+        onDisk = try await manifest(record.id, in: store)
         XCTAssertNotNil(onDisk.library.deletedAt)
         undoManager.undo()
         XCTAssertFalse(record.isTrashed, "undo and redo keep alternating")
@@ -126,7 +120,7 @@ final class LibrarySafetyTests: XCTestCase {
         XCTAssertEqual(cells.folder?.id, biology.id)
         XCTAssertEqual(optics.folder?.id, physics.id)
         XCTAssertNil(loose.folder)
-        let onDisk = try await manifest(optics.id, in: store) { $0.library.folderID == physics.id }
+        let onDisk = try await manifest(optics.id, in: store)
         XCTAssertEqual(onDisk.library.folderID, physics.id)
 
         undoManager.redo()
@@ -172,7 +166,7 @@ final class LibrarySafetyTests: XCTestCase {
         XCTAssertEqual(mechanics.folder?.id, id, "its notebooks are back in it")
         XCTAssertEqual(pendulum.folder?.id, labs.id)
         XCTAssertEqual(cells.folder?.id, science.id, "and a notebook it never held stays where it was")
-        let onDisk = try await manifest(mechanics.id, in: store) { $0.library.folderID == id }
+        let onDisk = try await manifest(mechanics.id, in: store)
         XCTAssertEqual(onDisk.library.folderID, id)
         await store.finishWritingShelves()
         let file = FolderFile.read(store.root)

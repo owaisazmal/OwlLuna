@@ -9,10 +9,6 @@ final class ZoomLimitTests: XCTestCase {
         addTeardownBlock { UserDefaults.standard.set(saved, forKey: SettingsKey.pageFlow) }
     }
 
-    private func pause(_ seconds: Double) async {
-        try? await Task.sleep(for: .seconds(seconds))
-    }
-
     private func open(pages count: Int, at page: Int) async throws -> (EditorSession, PageStackController, UIScrollView) {
         UserDefaults.standard.set(PageFlow.continuous.rawValue, forKey: SettingsKey.pageFlow)
         let root = temporaryRoot(self)
@@ -53,7 +49,7 @@ final class ZoomLimitTests: XCTestCase {
             let bakes = controller.bakeCount
             scroll.setZoomScale(1, animated: true)
             XCTAssertIdentical(controller.canvas(forPage: page)?.superview, shown, "\(zoom)×: let go")
-            for _ in 0..<60 where controller.bakeCount == bakes { await pause(0.05) }
+            await waitUntil { controller.bakeCount != bakes }
             XCTAssertGreaterThan(controller.bakeCount, bakes)
             XCTAssertEqual(controller.zoom, zoom, accuracy: 0.001)
             XCTAssertIdentical(controller.canvas(forPage: page)?.superview, shown, "\(zoom)×: at rest")
@@ -71,7 +67,7 @@ final class ZoomLimitTests: XCTestCase {
         controller.scrollViewWillBeginZooming(scroll, with: nil)
         scroll.minimumZoomScale = 0.3
         scroll.zoomScale = 0.3
-        for _ in 0..<100 where !controller.isPaperDrawn { await pause(0.05) }
+        await waitUntil { controller.isPaperDrawn }
         let pages = controller.liveCanvasCount, paper = controller.paperPixelCount
         XCTAssertGreaterThan(pages, 4)
 

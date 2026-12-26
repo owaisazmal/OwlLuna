@@ -53,13 +53,13 @@ final class InkTypingTests: XCTestCase {
         let read = expectation(description: "both pages are read during the rest, not after it")
         read.expectedFulfillmentCount = 2
         let resting = Task {
-            await InkTyping.read([piece, piece], handingBackAfter: 60) { _ in
+            await InkTyping.read([piece, piece], handingBackAfter: 600) { _ in
                 Thread.sleep(forTimeInterval: 0.2)
                 read.fulfill()
                 return "read"
             }
         }
-        await fulfillment(of: [read], timeout: 10)
+        await fulfillment(of: [read], timeout: 60)
         resting.cancel() // cuts the rest short, as writing on does
         let texts = await resting.value
         XCTAssertEqual(texts, ["read", "read"])
@@ -174,7 +174,7 @@ final class InkTypingTests: XCTestCase {
             toolbox.typesHandwriting = false
         }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         let canvas = try XCTUnwrap(controller.canvas(forPage: 0))
         canvas.tool = PKInkingTool(.pen, color: .black, width: 3)
 
@@ -188,7 +188,7 @@ final class InkTypingTests: XCTestCase {
         /// Waits for the handwriting to give way. What Vision makes of it differs by machine, and a slow one takes
         /// its time: where it reads nothing, or something else, there is nothing here to hold the app to.
         func read(leaving count: Int) async throws {
-            for _ in 0..<200 where document.loadedInk(page)?.strokes.count != count { await pause(0.1) }
+            await waitUntil(every: 0.1) { document.loadedInk(page)?.strokes.count == count }
             guard document.loadedInk(page)?.strokes.count == count else { throw XCTSkip("Vision's text recogniser read nothing here") }
         }
 

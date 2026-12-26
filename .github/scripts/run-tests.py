@@ -15,7 +15,7 @@ from pathlib import Path
 
 from simctl import simctl
 
-TEST_CASE = re.compile(r"Test Case '-\[(\w+)\.(\w+) (\w+)\]' (started|passed|failed|skipped)")
+TEST_CASE = re.compile(r"Test Case '-\[(\w+)\.(\w+) (\w+)\]' (started|passed|failed|skipped|exceeded)")
 TEST_CLASS = re.compile(r"(?:@\w+ |final |public |open )*class (\w+): *XCTestCase")
 FUNCTION = re.compile(r"\s*(?:@\w+ |private |override )*func (\w+)")
 PHONE_ONLY = re.compile(r"XCTSkip(?:Unless\(UIDevice\.current\.userInterfaceIdiom == \.phone|If\(UIDevice\.current\.userInterfaceIdiom == \.pad)\b")
@@ -83,13 +83,16 @@ def run(name, attempt, selection, options, beautify):
 
 def failed_tests(log):
     # The last word on each test: one that passed on xcodebuild's own retry has passed, one cut short has not.
+    # One that "exceeded execution time allowance" has failed, even if it passes a moment later.
     last = {}
     with open(log, errors="replace") as lines:
         for line in lines:
             if match := TEST_CASE.search(line):
                 target, suite, test, state = match.groups()
-                last[f"{target}/{suite}/{test}"] = state
-    return [test for test, state in last.items() if state in ("started", "failed")]
+                name = f"{target}/{suite}/{test}"
+                if state == "started" or last.get(name) != "exceeded":
+                    last[name] = state
+    return [test for test, state in last.items() if state in ("started", "failed", "exceeded")]
 
 
 def reboot():

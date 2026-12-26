@@ -54,7 +54,7 @@ final class InkRestyleCanvasTests: XCTestCase {
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
         for index in ink.indices {
-            for _ in 0..<200 where controller.canvas(forPage: index)?.isLoaded != true { try? await Task.sleep(for: .seconds(0.05)) }
+            await waitUntil { controller.canvas(forPage: index)?.isLoaded == true }
         }
         session.document.undoManager.groupsByEvent = false
         if !future { toolbox.take(.lasso) }
@@ -67,11 +67,6 @@ final class InkRestyleCanvasTests: XCTestCase {
         editor.document.undoManager.beginUndoGrouping()
         defer { editor.document.undoManager.endUndoGrouping() }
         try change()
-    }
-
-    private func wait(_ seconds: Double = 30, until done: () -> Bool) async {
-        let start = ContinuousClock.now
-        while !done(), ContinuousClock.now - start < .seconds(seconds) { try? await Task.sleep(for: .milliseconds(10)) }
     }
 
     private func find<View: UIView>(_ type: View.Type, in root: UIView, where matches: (View) -> Bool = { _ in true }) -> View? {
@@ -186,26 +181,26 @@ final class InkRestyleCanvasTests: XCTestCase {
             if let picture = image.cgImage { context?.draw(picture, in: CGRect(x: 0, y: 0, width: 1, height: 1)) }
             return (Int(pixel[0]), Int(pixel[1]), Int(pixel[2]))
         }
-        await wait { colour().red < 60 }
+        await waitUntil { colour().red < 60 }
         XCTAssertLessThan(colour().red, 60, "the line is drawn black")
         controller.catchInk(inside: everything)
         step(editor) { controller.tintInkSelection(red) }
-        await wait { colour().red > 150 }
+        await waitUntil { colour().red > 150 }
         XCTAssertGreaterThan(colour().red, 150, "the page shows the line red")
         XCTAssertLessThan(colour().green, 110)
         editor.document.undoManager.undo()
-        await wait { colour().red < 60 }
+        await waitUntil { colour().red < 60 }
         XCTAssertLessThan(colour().red, 60, "and black again once that is undone")
 
         // Each colour tried is drawn too, and the saved one again when the trial is let go.
         controller.tryInkTint(blue)
-        await wait { colour().blue > 130 && colour().red < 90 }
+        await waitUntil { colour().blue > 130 && colour().red < 90 }
         XCTAssertGreaterThan(colour().blue, 130, "a tried colour shows")
         controller.tryInkTint(red)
-        await wait { colour().red > 150 }
+        await waitUntil { colour().red > 150 }
         XCTAssertGreaterThan(colour().red, 150, "and so does the next one tried")
         controller.viewWillDisappear(false)
-        await wait { colour().red < 60 && colour().blue < 60 }
+        await waitUntil { colour().red < 60 && colour().blue < 60 }
         XCTAssertLessThan(colour().red, 60, "let go, the line is black as the document has it")
     }
 
@@ -225,7 +220,7 @@ final class InkRestyleCanvasTests: XCTestCase {
                 controller.view.window?.overrideUserInterfaceStyle = .dark
                 controller.view.window?.updateTraitsIfNeeded()
                 controller.updateTraitsIfNeeded()
-                for _ in 0..<200 where controller.canvas(forPage: 0)?.isLoaded != true { try? await Task.sleep(for: .seconds(0.05)) }
+                await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
             }
             XCTAssertEqual(controller.canvas(forPage: 0)?.overrideUserInterfaceStyle, .dark, "ink is drawn for dark paper there")
             controller.catchInk(inside: everything)
@@ -264,7 +259,7 @@ final class InkRestyleCanvasTests: XCTestCase {
         controller.tryInkTint(blue)
         controller.tryInkTint(red & 0xFFFF_FF00)
         controller.tryInkTint(blue)
-        await wait { tints(canvas.ink) == [blue, blue & half, black] }
+        await waitUntil { tints(canvas.ink) == [blue, blue & half, black] }
         XCTAssertEqual(tints(canvas.ink), [blue, blue & half, black], "the newest colour is the one shown, on the ink as it was")
         controller.settleInkLine()
         XCTAssertEqual(document.undoManager.registrations, taken, "settling a line leaves a colour that is being tried alone")
@@ -343,12 +338,12 @@ final class InkRestyleCanvasTests: XCTestCase {
         session.go(to: 5, animated: false)
         XCTAssertNil(controller.canvas(forPage: 0))
         session.go(to: 0, animated: false)
-        for _ in 0..<200 where controller.canvas(forPage: 0)?.isLoaded != true { try? await Task.sleep(for: .seconds(0.05)) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         XCTAssertEqual(shown(), [red, red], "the canvas made for the page when it comes back shows the tried colour")
         XCTAssertEqual(saved(), [black, black])
         session.setZoomWindow(true)
         let strip = try XCTUnwrap(find(PageCanvasView.self, in: controller.view) { $0.accessibilityIdentifier == "zoom.canvas" })
-        for _ in 0..<200 where !strip.isLoaded { try? await Task.sleep(for: .seconds(0.05)) }
+        await waitUntil { strip.isLoaded }
         XCTAssertEqual(tints(strip.ink), [black, black], "a colour only tried is not the strip's to show")
         XCTAssertEqual(session.inkSelectionCount, 2)
 
@@ -387,7 +382,7 @@ final class InkRestyleCanvasTests: XCTestCase {
         controller.tryInkTint(black)
         controller.tryInkTint(red)
         XCTAssertEqual(saved(), [blue, blue])
-        await wait { shown() == [red, red] }
+        await waitUntil { shown() == [red, red] }
         XCTAssertEqual(shown(), [red, red])
         controller.tryInkTint(black)
         step(editor) { controller.settleInkTint() }
@@ -455,7 +450,7 @@ final class InkRestyleCanvasTests: XCTestCase {
         controller.tryInkLine(.times(3))
         controller.tryInkLine(.times(0.5))
         controller.tryInkLine(.width(5))
-        await wait { linesMatch(canvas.ink, tried(.width(5))) }
+        await waitUntil { linesMatch(canvas.ink, tried(.width(5))) }
         assertLines(canvas.ink, tried(.width(5)), "the newest line is the one shown, reckoned from the lines as they were")
         assertLines(document.loadedInk(first), before)
         XCTAssertEqual(document.undoManager.registrations, taken)
@@ -549,7 +544,7 @@ final class InkRestyleCanvasTests: XCTestCase {
         step(editor) { controller.tintInkSelection(red) }
         XCTAssertEqual(tints(document.loadedInk(first)), [red, red])
         assertLines(document.loadedInk(first), before, "the colour is saved, the line still only tried")
-        await wait { linesMatch(canvas.ink, broad) && tints(canvas.ink) == [red, red] }
+        await waitUntil { linesMatch(canvas.ink, broad) && tints(canvas.ink) == [red, red] }
         assertLines(canvas.ink, broad, "and the page shows both")
         XCTAssertEqual(tints(canvas.ink), [red, red])
         XCTAssertEqual(editor.session.inkLook, InkLook(tints: [red], widths: look.widths))
@@ -581,7 +576,7 @@ final class InkRestyleCanvasTests: XCTestCase {
         assertLines(under.drawing, PKDrawing(strokes: [try XCTUnwrap(tried(.times(1.5))).strokes[1]]), "and is shown there as broad as it is tried")
         controller.tryInkLine(.times(2))
         controller.tryInkLine(.times(0.8))
-        await wait { linesMatch(canvas.ink, tried(.times(0.8))) }
+        await waitUntil { linesMatch(canvas.ink, tried(.times(0.8))) }
         assertLines(canvas.ink, tried(.times(0.8)), "the next line waits for both canvases and then is shown on both")
         assertLines(under.drawing, PKDrawing(strokes: [try XCTUnwrap(tried(.times(0.8))).strokes[1]]))
         assertLines(document.loadedInk(first), before)
@@ -608,7 +603,7 @@ final class InkRestyleCanvasTests: XCTestCase {
         controller.tryInkLine(.times(2))
         controller.tryInkLine(.times(3))
         assertLines(document.loadedInk(first), before)
-        await wait { linesMatch(canvas.ink, tried(.times(3))) }
+        await waitUntil { linesMatch(canvas.ink, tried(.times(3))) }
         assertLines(canvas.ink, tried(.times(3)), "the page comes to the newest line")
         assertBox(try box(in: editor), InkLasso.box(of: caught, drawings: [first: try XCTUnwrap(tried(.times(3)))], frames: editor.frames))
         XCTAssertEqual(document.undoManager.registrations, taken)
@@ -780,7 +775,7 @@ final class InkRestyleCanvasTests: XCTestCase {
         XCTAssertNil(session.inkLook)
         document.undoManager.undo()
         assertLines(document.loadedInk(first), before, "the page comes back with its lines as they were")
-        for _ in 0..<200 where controller.canvas(forPage: 0)?.isLoaded != true { try? await Task.sleep(for: .seconds(0.05)) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         assertLines(controller.canvas(forPage: 0)?.ink, before)
         XCTAssertEqual(document.loadedInk(second)?.strokes.count, 1)
     }
@@ -804,7 +799,7 @@ final class InkRestyleCanvasTests: XCTestCase {
         session.go(to: 5, animated: false)
         XCTAssertNil(controller.canvas(forPage: 0), "scrolled far off, the page has no canvas")
         session.go(to: 0, animated: false)
-        for _ in 0..<200 where controller.canvas(forPage: 0)?.isLoaded != true { try? await Task.sleep(for: .seconds(0.05)) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         assertLines(controller.canvas(forPage: 0)?.ink, broad, "the canvas made for it when it comes back shows the tried line")
         assertLines(document.loadedInk(first), before)
         XCTAssertEqual(document.undoManager.registrations, taken)
@@ -814,7 +809,7 @@ final class InkRestyleCanvasTests: XCTestCase {
         assertLines(document.loadedInk(first), broad, "and the line is settled from wherever the pages have scrolled to")
         document.undoManager.undo()
         session.go(to: 0, animated: false)
-        for _ in 0..<200 where controller.canvas(forPage: 0)?.isLoaded != true { try? await Task.sleep(for: .seconds(0.05)) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         assertLines(controller.canvas(forPage: 0)?.ink, before)
         XCTAssertEqual(session.inkSelectionCount, 2)
     }
@@ -873,7 +868,7 @@ final class InkRestyleCanvasTests: XCTestCase {
         session.setZoomWindow(true)
         XCTAssertTrue(session.isZoomWindowOpen)
         let strip = try XCTUnwrap(find(PageCanvasView.self, in: controller.view) { $0.accessibilityIdentifier == "zoom.canvas" })
-        for _ in 0..<200 where !strip.isLoaded { try? await Task.sleep(for: .seconds(0.05)) }
+        await waitUntil { strip.isLoaded }
         controller.catchInk(inside: everything)
         XCTAssertEqual(session.inkSelectionCount, 2)
 
@@ -891,7 +886,7 @@ final class InkRestyleCanvasTests: XCTestCase {
         let written = line(y: 400)
         document.undoManager.beginUndoGrouping()
         strip.drawing = PKDrawing(strokes: strip.ink.strokes + [written])
-        await wait { document.loadedInk(first)?.strokes.count == 3 }
+        await waitUntil { document.loadedInk(first)?.strokes.count == 3 }
         document.undoManager.endUndoGrouping()
         XCTAssertEqual(document.loadedInk(first)?.strokes.count, 3)
         assertLines(document.loadedInk(first), PKDrawing(strokes: (broad?.strokes ?? []) + [written]))

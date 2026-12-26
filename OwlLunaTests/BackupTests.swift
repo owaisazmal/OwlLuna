@@ -680,8 +680,7 @@ final class BackupTests: XCTestCase {
         let store = try makeStore()
         let manifest = try await makeNotebook("Lab: 1/2", in: store, pages: 3)
         let job = try await ExportJob.forNotebook(manifest.id, root: store.root, format: .images)
-        let deadline = Date().addingTimeInterval(30)
-        while case .running = job.state, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        await waitUntil { job.state != .running }
         guard case .finished(let urls) = job.state else { return XCTFail("export ended as \(job.state)") }
         addTeardownBlock { if let first = urls.first { try? FileManager.default.removeItem(at: first.deletingLastPathComponent()) } }
         XCTAssertEqual(urls.map(\.lastPathComponent), ["Lab- 1-2 1.png", "Lab- 1-2 2.png", "Lab- 1-2 3.png"])

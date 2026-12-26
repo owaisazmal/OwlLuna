@@ -22,7 +22,7 @@ final class FindTests: XCTestCase {
     }
 
     private func finish(_ finder: NotebookFinder) async {
-        for _ in 0..<400 where finder.isSearching { try? await Task.sleep(for: .milliseconds(25)) }
+        await waitUntil { !finder.isSearching }
     }
 
     /// A letter sheet with each line printed 30 pt under the one before, in 14 pt type.

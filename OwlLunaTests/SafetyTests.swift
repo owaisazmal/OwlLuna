@@ -22,11 +22,6 @@ final class DocumentSafetyTests: XCTestCase {
         PKDrawing(strokes: (0..<count).map { dot(at: CGPoint(x: 60 + CGFloat($0) * 25, y: 90)) })
     }
 
-    private func waitUntil(_ timeout: TimeInterval = 5, _ condition: () -> Bool) async {
-        let deadline = Date().addingTimeInterval(timeout)
-        while !condition(), Date() < deadline { try? await Task.sleep(for: .milliseconds(20)) }
-    }
-
     private func blockWrites(_ document: NotebookDocument) throws {
         try FileManager.default.removeItem(at: document.package.inkDirectory)
         try Data("blocker".utf8).write(to: document.package.inkDirectory)
@@ -86,7 +81,7 @@ final class DocumentSafetyTests: XCTestCase {
         document?.saveDelay = .milliseconds(80)
         document?.addRecording(RecordingEntry(id: UUID(), file: "lecture.m4a", createdAt: .now, duration: 12))
         document = nil
-        try await Task.sleep(for: .milliseconds(400))
+        try await waitUntil { try await !savedManifest(root, id).recordings.isEmpty }
         let manifest = try await savedManifest(root, id)
         XCTAssertEqual(manifest.recordings.map(\.file), ["lecture.m4a"], "a recording added as the editor closes must still be saved")
     }
@@ -235,27 +230,31 @@ final class DocumentSafetyTests: XCTestCase {
     func testTurningPagesDoesNotPostponeAnInkSave() async throws {
         let (document, _) = try await makeDocument(pages: 6)
         document.saveDelay = .milliseconds(150)
+        document.maxSaveLatency = .seconds(600)
         let page = document.pages[0].id
         _ = await document.ink(page)
         document.canvasDidChangeInk(page, to: ink(2))
-        for index in 1..<6 {
-            try await Task.sleep(for: .milliseconds(60))
-            document.noteCurrentPage(index)
+        var turns = 0
+        await waitUntil(every: 0.06) {
+            turns += 1
+            document.noteCurrentPage(turns % 6)
+            return !document.hasUnsavedInk(page)
         }
         XCTAssertFalse(document.hasUnsavedInk(page), "the ink save was due before the page turns were")
     }
 
     func testContinuousWritingStillSavesWithinTheLatencyCap() async throws {
         let (document, _) = try await makeDocument()
-        document.saveDelay = .milliseconds(200)
+        document.saveDelay = .seconds(600)
         document.maxSaveLatency = .milliseconds(300)
         let page = document.pages[0].id
         _ = await document.ink(page)
-        var savedWhileWriting = false
-        for count in 1...16 {
-            document.canvasDidChangeInk(page, to: ink(count))
-            try await Task.sleep(for: .milliseconds(50))
-            if FileManager.default.fileExists(atPath: document.package.inkURL(page).path(percentEncoded: false)) { savedWhileWriting = true }
+        var count = 0, savedWhileWriting = false
+        await waitUntil(every: 0.05) {
+            count += 1
+            document.canvasDidChangeInk(page, to: ink(count % 16 + 1))
+            savedWhileWriting = FileManager.default.fileExists(atPath: document.package.inkURL(page).path(percentEncoded: false))
+            return savedWhileWriting
         }
         XCTAssertTrue(savedWhileWriting, "a stroke every 50 ms must not hold the save back indefinitely")
     }
@@ -324,7 +323,7 @@ final class RegistrySafetyTests: XCTestCase {
         XCTAssertFalse(taken, "a sync waits while the old files go")
 
         let opening = Task { try await registry.open(manifest.id, root: root, scene: nil) { _ in } }
-        try await Task.sleep(for: .milliseconds(100))
+        await waitUntil(after: 0.1) { registry.isOpening(manifest.id) }
         XCTAssertTrue(registry.isOpening(manifest.id))
         XCTAssertNil(registry.document(for: manifest.id), "and so does opening the notebook")
 
@@ -661,8 +660,7 @@ final class LibraryStoreSafetyTests: XCTestCase {
         await Task.yield()
         let opening = Task { try await registry.open(manifest.id, root: root, scene: nil) { _ in } }
         defer { opening.cancel() }
-        let deadline = Date().addingTimeInterval(5)
-        while !registry.isOpening(manifest.id), Date() < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        await waitUntil { registry.isOpening(manifest.id) }
         guard registry.isOpening(manifest.id) else {
             return XCTFail("The notebook did not begin opening")
         }

@@ -175,7 +175,7 @@ final class NearSearchTests: XCTestCase {
         finder.delay = .zero
         func look(_ query: String) async -> [Int] {
             finder.search(query)
-            for _ in 0..<400 where finder.isSearching { try? await Task.sleep(for: .milliseconds(25)) }
+            await waitUntil { !finder.isSearching }
             return finder.matches.map(\.page)
         }
         let exactly = await look("zellkern")

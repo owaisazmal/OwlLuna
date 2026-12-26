@@ -13,11 +13,6 @@ final class TranscriptTests: XCTestCase {
         }
     }
 
-    private func waitUntil(_ timeout: TimeInterval = 5, _ condition: () -> Bool) async {
-        let deadline = Date.now.addingTimeInterval(timeout)
-        while !condition(), Date.now < deadline { try? await Task.sleep(for: .milliseconds(20)) }
-    }
-
     private func word(_ text: String, _ start: TimeInterval, _ duration: TimeInterval = 0.3) -> Transcript.Word {
         Transcript.Word(text: text, start: start, duration: duration)
     }

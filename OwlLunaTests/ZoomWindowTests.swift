@@ -150,10 +150,9 @@ final class ZoomWindowPaperTests: XCTestCase {
 
     private func checkStrip(_ controller: PageStackController, page: NotebookPage, document: NotebookDocument, _ label: String) async throws {
         let panel = try XCTUnwrap(controller.view.subviews.lazy.compactMap { $0 as? ZoomWindowPanel }.first)
-        for _ in 0..<200 {
+        await waitUntil {
             let papers = panel.paper.subviews.compactMap { $0 as? PagePaperView }
-            if papers.count == 1, papers[0].isDrawn { break }
-            await pause(0.05)
+            return papers.count == 1 && papers[0].isDrawn
         }
         let papers = panel.paper.subviews.compactMap { $0 as? PagePaperView }
         XCTAssertEqual(papers.count, 1, "\(label): the paper drawn before is gone once the new is in")
@@ -223,7 +222,7 @@ final class ZoomWindowPaperTests: XCTestCase {
         XCTAssertTrue(document.pages[0].hasItems)
         try await checkStrip(controller, page: document.pages[0], document: document, "with a text box and a link")
         window.overrideUserInterfaceStyle = .dark
-        await pause(0.3)
+        await waitUntil(after: 0.3) { PaperNight.isOn(controller.traitCollection) }
         XCTAssertTrue(PaperNight.isOn(controller.traitCollection))
         try await checkStrip(controller, page: document.pages[0], document: document, "ruled at night")
         session.setZoomWindow(false)

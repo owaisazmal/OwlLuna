@@ -172,8 +172,7 @@ final class StudyGuideTests: XCTestCase {
         for (held, limit, write) in runs {
             let model = Held(holding: held, limit: limit)
             let run = Task { try await write(model) }
-            let deadline = ContinuousClock.now + .seconds(5)
-            while model.calls < held, .now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+            await waitUntil { model.calls >= held }
             XCTAssertEqual(model.calls, held, "the run gets as far as the held question")
             run.cancel()
             model.letGo()

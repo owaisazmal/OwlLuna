@@ -31,10 +31,9 @@ final class IndexRefreshTests: XCTestCase {
     /// Waits until each notebook's change is on disk and its record has caught up with the file.
     private func settled(_ ids: [UUID], in store: LibraryStore, when done: (LibraryState) -> Bool) async throws {
         for id in ids {
-            for _ in 0..<200 {
+            await waitUntil {
                 let filed = LibrarySync.filing(ofPackage: store.root.package(id)).map(done) ?? false
-                if filed, store.record(id)?.manifestDate == LibraryIndex.manifestDate(ofPackage: store.root.package(id)) { break }
-                try await Task.sleep(for: .milliseconds(10))
+                return filed && store.record(id)?.manifestDate == LibraryIndex.manifestDate(ofPackage: store.root.package(id))
             }
         }
     }

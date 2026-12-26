@@ -1501,15 +1501,11 @@ final class SyncTests: XCTestCase {
                 while !released.value { Thread.sleep(forTimeInterval: 0.005) }
             }
         }
-        func waitUntil(_ condition: () -> Bool) async throws {
-            let deadline = Date.now.addingTimeInterval(10)
-            while !condition(), Date.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
-        }
-        try await waitUntil { held.value }
+        await waitUntil(every: 0.005) { held.value }
         let device: StorageRoot = b, remote: CloudFolder = cloud
         let pulling = Task.detached { try await LibrarySync.run(root: device, cloud: remote) }
         func arriving() -> [String] { (try? fileManager.contentsOfDirectory(atPath: device.arriving.path(percentEncoded: false))) ?? [] }
-        try await waitUntil { arriving().count == 2 }
+        await waitUntil(every: 0.005) { arriving().count == 2 }
         let underWay = arriving().filter { $0 != leftOver.lastPathComponent }
         XCTAssertEqual(underWay.count, 1, "the pull has begun")
 

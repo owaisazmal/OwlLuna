@@ -18,7 +18,7 @@ final class EditorWarmUpTests: XCTestCase {
         let before = EditorWarmUp.runs
         EditorWarmUp.start()
         EditorWarmUp.start()
-        for _ in 0..<200 where EditorWarmUp.runs == before { try? await Task.sleep(for: .milliseconds(25)) }
+        await waitUntil { EditorWarmUp.runs != before }
         EditorWarmUp.start()
         try? await Task.sleep(for: .milliseconds(200))
         XCTAssertEqual(EditorWarmUp.runs, before + 1)

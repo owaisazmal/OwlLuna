@@ -446,18 +446,16 @@ final class LineSmoothingTests: XCTestCase {
         func stroke(_ copies: Int) -> PKStroke {
             written((0..<copies).flatMap { c in line.map { CGPoint(x: $0.x + CGFloat(c) * 130, y: $0.y) } }, hz: 240, pencil: true, speed: 400)
         }
+        /// The thread's own time, which leaves out whatever else the machine is doing.
         func time(_ stroke: PKStroke, _ level: LineSmoothness) -> Double {
-            var times: [Double] = []
-            for _ in 0..<5 {
-                let start = DispatchTime.now().uptimeNanoseconds
-                _ = LineSmoothing.reshaped(stroke, level)
-                times.append(Double(DispatchTime.now().uptimeNanoseconds - start))
-            }
-            return times.sorted()[2]
+            let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+            _ = LineSmoothing.reshaped(stroke, level)
+            return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start)
         }
         let small = stroke(1), large = stroke(4)
         for level in [LineSmoothness.sharper, .roundest] {
-            let ratio = time(large, level) / time(small, level)
+            // One right after the other, so a spell in which the machine is slow counts for both.
+            let ratio = (0..<9).map { _ in time(large, level) / time(small, level) }.sorted()[4]
             XCTAssertLessThan(ratio, 9, "\(level): \(large.path.count) points against \(small.path.count) take \(ratio) times as long")
         }
     }

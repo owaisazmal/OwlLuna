@@ -121,7 +121,7 @@ final class InkLassoTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: 0)?.isLoaded != true { try? await Task.sleep(for: .seconds(0.05)) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         return (session, controller)
     }
 
@@ -172,9 +172,9 @@ final class InkLassoTests: XCTestCase {
         let (session, controller) = try await openEditor(pages: 6, ink: PKDrawing(strokes: [line(y: 100), line(y: 200)]), toolbox: toolbox)
         let document = session.document, first = document.pages[0].id
         // The lasso was in hand before the notebook opened: it is ready once the pages have appeared.
-        for _ in 0..<40 where session.inkSelectionCount == 0 {
+        await waitUntil {
             controller.catchInk(inside: everything)
-            try? await Task.sleep(for: .seconds(0.05))
+            return session.inkSelectionCount > 0
         }
         XCTAssertEqual(session.inkSelectionCount, 2)
 
@@ -201,7 +201,7 @@ final class InkLassoTests: XCTestCase {
         let pen = toolbox.choice
         let (session, controller) = try await openEditor(pages: 2, ink: PKDrawing(strokes: [line(y: 100), line(y: 200)]), toolbox: toolbox)
         let document = session.document, first = document.pages[0].id, second = document.pages[1].id
-        for _ in 0..<100 where controller.canvas(forPage: 1)?.isLoaded != true { try? await Task.sleep(for: .seconds(0.05)) }
+        await waitUntil { controller.canvas(forPage: 1)?.isLoaded == true }
         XCTAssertFalse(controller.canPasteInk, "nothing is on the clipboard yet")
 
         // The first page stands 16 points into the stack: this box holds its upper line only.
@@ -554,13 +554,13 @@ final class InkLassoTests: XCTestCase {
         toolbox.take(.lasso)
         let line = stroke(from: CGPoint(x: 100, y: 300), to: CGPoint(x: 250, y: 300), width: 8)
         let (session, controller) = try await openEditor(pages: 1, ink: PKDrawing(strokes: [line]), toolbox: toolbox)
-        for _ in 0..<40 where session.inkSelectionCount == 0 {
+        await waitUntil {
             controller.catchInk(inside: everything)
-            try? await Task.sleep(for: .seconds(0.05))
+            return session.inkSelectionCount > 0
         }
         XCTAssertEqual(session.inkSelectionCount, 1)
         let onLine = CGPoint(x: 175, y: 300), pastIt = CGPoint(x: 330, y: 300)
-        for _ in 0..<100 where try !showsInk(at: onLine, in: controller) { try? await Task.sleep(for: .seconds(0.1)) }
+        try await waitUntil(every: 0.1) { try showsInk(at: onLine, in: controller) }
         XCTAssertTrue(try showsInk(at: onLine, in: controller))
         XCTAssertFalse(try showsInk(at: pastIt, in: controller))
 
@@ -569,7 +569,7 @@ final class InkLassoTests: XCTestCase {
         for _ in 0..<6 { wider.accessibilityIncrement() }
         let longer = try XCTUnwrap(session.document.loadedInk(session.document.pages[0].id)).bounds.width
         XCTAssertEqual(longer, 150 * pow(1.1, 6) + line.renderBounds.width - 150, accuracy: 3, "its path is longer and its line no thicker")
-        for _ in 0..<50 where try !showsInk(at: pastIt, in: controller) { try? await Task.sleep(for: .seconds(0.1)) }
+        try await waitUntil(every: 0.1) { try showsInk(at: pastIt, in: controller) }
         XCTAssertTrue(try showsInk(at: pastIt, in: controller), "the canvas shows the line as long as it now is")
     }
 }

@@ -23,11 +23,6 @@ final class UnseenInkTests: XCTestCase {
         }
     }
 
-    private func waitUntil(_ timeout: TimeInterval = 5, _ condition: () -> Bool) async {
-        let deadline = Date().addingTimeInterval(timeout)
-        while !condition(), Date() < deadline { try? await Task.sleep(for: .milliseconds(20)) }
-    }
-
     func testAHighlightHiddenAndShownKeepsItsNameAndRenderGroup() throws {
         guard #available(iOS 27.0, *) else { throw XCTSkip("render groups came with iOS 27") }
         let drawn = grouped([mark(y: 100, stamp: 1)])[0]

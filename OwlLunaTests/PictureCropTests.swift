@@ -49,10 +49,6 @@ final class PictureCropTests: XCTestCase {
         return window
     }
 
-    private func pause(_ seconds: Double) async {
-        try? await Task.sleep(for: .seconds(seconds))
-    }
-
     /// Where a point of the picture, in its unit square, lands on the page.
     private func onPage(_ unit: CGPoint, of item: PageItem) -> CGPoint {
         let crop = item.crop ?? PageItem.wholePicture
@@ -191,7 +187,7 @@ final class PictureCropTests: XCTestCase {
         window.rootViewController = controller
         window.makeKeyAndVisible()
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         controller.select(ItemSelection(pageID: pageID, itemID: placed.id))
         XCTAssertNotNil(session.selection)
 
@@ -325,7 +321,7 @@ final class PictureCropTests: XCTestCase {
         try window().addSubview(view)
         view.layout(scale: 4)
         let picture = try XCTUnwrap(view.layer.sublayers?.first)
-        for _ in 0..<100 where picture.contents == nil { await pause(0.05) }
+        await waitUntil { picture.contents != nil }
         XCTAssertEqual(picture.contentsRect, rightHalf)
         XCTAssertEqual((picture.contents as! CGImage).width, 40, "the file's own pixels at any zoom, not a smaller copy")
         XCTAssertNil(view.layer.contents)

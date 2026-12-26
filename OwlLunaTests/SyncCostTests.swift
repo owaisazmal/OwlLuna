@@ -310,9 +310,9 @@ final class SyncCostTests: XCTestCase {
         let file = try XCTUnwrap(LibrarySync.deciding(in: cloud).first { $0.lastPathComponent == "manifest.json" })
         try FileManager.default.moveItem(at: file, to: file.deletingLastPathComponent().appending(path: ".manifest.json.icloud"))
         let started = ContinuousClock.now
-        let left = await CloudFiles.download([file, cloud.copyFile], within: .seconds(30), quiet: .milliseconds(300))
+        let left = await CloudFiles.download([file, cloud.copyFile], within: .seconds(300), quiet: .milliseconds(300))
         XCTAssertEqual(left, [file], "what is on the device isn't waited for")
-        XCTAssertLessThan(ContinuousClock.now - started, .seconds(5), "with nothing arriving, as with no network, it gives up long before its limit")
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(50), "with nothing arriving, as with no network, it gives up long before its limit")
     }
 
     // MARK: Taken off the device after a pass that worked

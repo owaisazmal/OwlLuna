@@ -49,13 +49,13 @@ final class AppearanceTests: XCTestCase {
         let (window, host) = try window()
         let scene = try XCTUnwrap(window.windowScene)
         AppearanceKeeper.dress([window], in: .dark)
-        await pause(0.1)
+        await waitUntil(after: 0.1) { host.traitCollection.userInterfaceStyle == .dark }
         XCTAssertEqual(host.traitCollection.userInterfaceStyle, .dark)
         AppearanceKeeper.dress([window], in: .light)
-        await pause(0.1)
+        await waitUntil(after: 0.1) { host.traitCollection.userInterfaceStyle == .light }
         XCTAssertEqual(host.traitCollection.userInterfaceStyle, .light)
         AppearanceKeeper.dress([window], in: .system)
-        await pause(0.1)
+        await waitUntil(after: 0.1) { host.traitCollection.userInterfaceStyle == scene.traitCollection.userInterfaceStyle }
         XCTAssertEqual(window.overrideUserInterfaceStyle, .unspecified)
         XCTAssertEqual(host.traitCollection.userInterfaceStyle, scene.traitCollection.userInterfaceStyle, "System is what the iPad has")
     }

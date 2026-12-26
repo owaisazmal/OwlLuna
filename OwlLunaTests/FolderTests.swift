@@ -108,8 +108,7 @@ final class FolderTests: XCTestCase {
     }
 
     private func waitForFolder(of record: NotebookRecord, toBe id: UUID) async {
-        let deadline = Date().addingTimeInterval(5)
-        while record.folder?.id != id, Date() < deadline { try? await Task.sleep(for: .milliseconds(20)) }
+        await waitUntil { record.folder?.id == id }
     }
 
     func testEveryLevelSortsByName() throws {

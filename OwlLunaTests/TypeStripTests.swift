@@ -97,7 +97,7 @@ final class TypeStripTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         controller.select(ItemSelection(pageID: document.pages[0].id, itemID: placed.id))
         controller.editText()
         let textView = try XCTUnwrap(window.descendants(UITextView.self).first { $0.accessibilityIdentifier == "page.text.editor" })
@@ -106,11 +106,12 @@ final class TypeStripTests: XCTestCase {
 
     /// Waits for the page to come to rest with `rect` of the text view above what is covered of the view's foot.
     private func settles(_ textView: UITextView, _ rect: @autoclosure () -> CGRect, above covered: CGFloat, in controller: PageStackController) async -> Bool {
-        for _ in 0..<40 {
-            await pause(0.05)
-            if textView.convert(rect(), to: controller.view).maxY <= controller.view.bounds.maxY - covered + 0.5 { return true }
+        var isClear = false
+        await waitUntil(after: 0.05) {
+            isClear = textView.convert(rect(), to: controller.view).maxY <= controller.view.bounds.maxY - covered + 0.5
+            return isClear
         }
-        return false
+        return isClear
     }
 
     /// Tells the page the simulator's own keyboard is gone and puts it back where it opened: on a phone that keyboard covers far more of this iPad-sized window.

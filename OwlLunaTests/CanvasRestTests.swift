@@ -9,11 +9,10 @@ final class CanvasRestTests: XCTestCase {
         try? await Task.sleep(for: .seconds(seconds))
     }
 
-    /// Waits until `done`, two seconds at most, and says how long that took.
-    private func wait(until done: () -> Bool) async -> TimeInterval {
-        let start = Date()
-        while !done(), Date().timeIntervalSince(start) < 2 { await pause(0.004) }
-        return Date().timeIntervalSince(start)
+    /// Waits until `done` and says how long after `start` that is.
+    private func wait(since start: Date = .now, until done: () -> Bool) async -> TimeInterval {
+        await waitUntil(every: 0.004, done)
+        return Date.now.timeIntervalSince(start)
     }
 
     /// The recogniser a rest follows a view's touches with.
@@ -29,10 +28,11 @@ final class CanvasRestTests: XCTestCase {
         rest.watch(view)
         var runs = 0
         XCTAssertFalse(rest.isWaiting)
+        let asked = Date.now
         rest.whenAtRest { runs += 1 }
         XCTAssertEqual(runs, 0, "never in the pass that asks: a drawing given as a stroke lands blinks it")
         XCTAssertTrue(rest.isWaiting)
-        let took = await wait { runs > 0 }
+        let took = await wait(since: asked) { runs > 0 }
         XCTAssertEqual(runs, 1)
         XCTAssertGreaterThanOrEqual(took, CanvasRest.pause - 0.012)
         XCTAssertFalse(rest.isWaiting)
@@ -50,10 +50,11 @@ final class CanvasRestTests: XCTestCase {
         await pause(CanvasRest.pause * 4)
         XCTAssertEqual(runs, 0, "nothing is given to a canvas with a touch on it")
         XCTAssertTrue(rest.isWaiting)
+        let lifted = Date.now
         try lifts(touch, off: view)
         XCTAssertFalse(rest.isTouched)
         XCTAssertEqual(runs, 0)
-        let took = await wait { runs > 0 }
+        let took = await wait(since: lifted) { runs > 0 }
         XCTAssertEqual(runs, 1)
         XCTAssertGreaterThanOrEqual(took, CanvasRest.liftPause - 0.012, "with no stroke landing for the lift, the longer wait")
     }
@@ -92,8 +93,9 @@ final class CanvasRestTests: XCTestCase {
         var runs = 0
         rest.whenAtRest { runs += 1 }
         try lands(touch, on: view)
+        let lifted = Date.now
         try lifts(touch, off: view)
-        let took = await wait { runs > 0 }
+        let took = await wait(since: lifted) { runs > 0 }
         XCTAssertEqual(runs, 1)
         XCTAssertGreaterThanOrEqual(took, CanvasRest.liftPause - 0.012, "the pause that was running does not count for the touch that came after")
     }

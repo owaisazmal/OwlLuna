@@ -108,7 +108,7 @@ final class ReplayTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where !(controller.canvas(forPage: 0)?.isLoaded ?? false) { try await Task.sleep(for: .milliseconds(50)) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
 
         let began = await session.beginReplay(entry)
         XCTAssertTrue(began)
@@ -148,7 +148,7 @@ final class ReplayTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where !(controller.canvas(forPage: 0)?.isLoaded ?? false) { try await Task.sleep(for: .milliseconds(50)) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
 
         let began = await session.beginReplay(entry)
         XCTAssertTrue(began)

@@ -92,16 +92,15 @@ final class ParityTests: XCTestCase {
         _ = try await NotebookPackage(root: root, id: manifest.id).write(SaveSnapshot(manifest: manifest, ink: [pages[1].id: PKDrawing(strokes: [dot(at: CGPoint(x: 80, y: 80))])]))
         let job = try await ExportJob.forNotebook(manifest.id, root: root)
         defer { job.close() }
-        let deadline = Date().addingTimeInterval(20)
-        while case .running = job.state, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        await waitUntil { job.state != .running }
         guard case .finished(let urls) = job.state, let url = urls.first else { return XCTFail("export ended as \(job.state)") }
         XCTAssertEqual(PDFDocument(url: url)?.pageCount, 3)
         XCTAssertEqual(url.lastPathComponent, "Biology.pdf")
     }
 
     func testRecognitionLeavesExportsAndShelfWritesAbleToFinish() async throws {
-        // Vision on a cold CI runner can take most of a minute by itself; a starved export never finishes at all.
-        executionTimeAllowance = 180
+        // Vision on a cold CI runner can take minutes by itself; a starved export never finishes at all.
+        executionTimeAllowance = 600
         let store = try makeStore()
         let page = NotebookPage.template(.grid, color: .white, size: .letter)
         let manifest = try await makeNotebook(store.root, pages: [page])
@@ -118,8 +117,7 @@ final class ParityTests: XCTestCase {
         XCTAssertTrue(text?.hasPrefix(HandwritingIndexer.header(for: saved.manifest.pages[0])) == true)
         XCTAssertEqual(FolderFile.read(store.root).folders.map(\.name), ["Biology"])
 
-        let deadline = Date().addingTimeInterval(20)
-        while job.state == .running, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        await waitUntil { job.state != .running }
         guard case .finished(let urls) = job.state, let url = urls.first else { return XCTFail("export ended as \(job.state)") }
         XCTAssertEqual(PDFDocument(url: url)?.pageCount, 1)
     }

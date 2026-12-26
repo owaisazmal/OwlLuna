@@ -17,7 +17,7 @@ final class SecondScreenCanvasTests: XCTestCase {
     private func choose(_ screen: SecondScreen) { UserDefaults.standard.set(screen.rawValue, forKey: SettingsKey.secondScreen) }
 
     private func wait(_ message: String, line: UInt = #line, until isTrue: () -> Bool) async {
-        for _ in 0..<200 where !isTrue() { try? await Task.sleep(for: .seconds(0.05)) }
+        await waitUntil { isTrue() }
         XCTAssertTrue(isTrue(), message, line: line)
     }
 

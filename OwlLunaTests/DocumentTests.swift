@@ -32,11 +32,6 @@ final class DocumentTests: XCTestCase {
         PKDrawing(strokes: (0..<count).map { dot(at: CGPoint(x: 60 + CGFloat($0) * 25, y: y)) })
     }
 
-    private func waitUntil(_ timeout: TimeInterval = 5, _ condition: () -> Bool) async {
-        let deadline = Date().addingTimeInterval(timeout)
-        while !condition(), Date() < deadline { try? await Task.sleep(for: .milliseconds(20)) }
-    }
-
     func testStrokeUndoAndRedoWorkAcrossPages() async throws {
         let (document, _) = try await makeDocument()
         let observer = RecordingObserver()

@@ -80,10 +80,10 @@ final class PanelSpotTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(told, 0, "nothing has changed")
         window.addSubview(marker)
-        try await Task.sleep(for: .milliseconds(100))
+        await waitUntil(after: 0.1) { told > 0 }
         XCTAssertEqual(told, 1, "it came on show")
         marker.frame.origin.x = 300
-        try await Task.sleep(for: .milliseconds(100))
+        await waitUntil(after: 0.1) { told > 1 }
         XCTAssertEqual(told, 2, "it moved")
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(told, 2, "and is told once for each move")
@@ -162,10 +162,7 @@ final class PanelPlacementTests: XCTestCase {
 
     /// Where the card stands once it is up and has stopped moving.
     private func card(_ stand: Stand, at place: CGPoint? = nil) async -> CGRect? {
-        let end = Date().addingTimeInterval(4)
-        while stand.cardFrame == nil || (place != nil && stand.cardFrame?.origin != place), Date() < end {
-            try? await Task.sleep(for: .milliseconds(20))
-        }
+        await waitUntil { stand.cardFrame != nil && (place == nil || stand.cardFrame?.origin == place) }
         try? await Task.sleep(for: .milliseconds(200))
         return stand.cardFrame
     }

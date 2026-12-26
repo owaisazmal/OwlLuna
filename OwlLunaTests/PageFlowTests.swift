@@ -35,7 +35,7 @@ final class PageFlowTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: page)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: page)?.isLoaded == true }
         return (session, controller, window)
     }
 
@@ -95,7 +95,7 @@ final class PageFlowTests: XCTestCase {
         let (session, controller, _) = try await open([letter(), letter(), letter()])
         session.go(to: 1, animated: false)
         let canvas = try XCTUnwrap(controller.canvas(forPage: 1))
-        for _ in 0..<100 where !canvas.isLoaded { await pause(0.05) }
+        await waitUntil { canvas.isLoaded }
         XCTAssertTrue(canvas.drawingGestureRecognizer.isEnabled, "the page is written on, not locked")
         canvas.drawing = PKDrawing(strokes: [dot(at: CGPoint(x: 100, y: 120))])
         controller.canvasViewDrawingDidChange(canvas)
@@ -145,7 +145,7 @@ final class PageFlowTests: XCTestCase {
         XCTAssertFalse(scroll.alwaysBounceHorizontal)
         let stack = PageStackLayout(pages: session.document.pages)
         XCTAssertEqual(scroll.contentSize.height / scroll.contentSize.width, stack.size.height / stack.size.width, accuracy: 0.01, "every page is laid out")
-        for _ in 0..<100 where controller.canvas(forPage: 4)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: 4)?.isLoaded == true }
 
         session.pageFlow = .single
         XCTAssertEqual(controller.currentPage, 5)
@@ -231,7 +231,7 @@ final class PageFlowTests: XCTestCase {
         XCTAssertFalse(scroll.scrollsToTop, "a tap that misses the bar leaves the pages where they are")
 
         UserDefaults.standard.set(true, forKey: SettingsKey.topTapScrolls)
-        for _ in 0..<40 where !scroll.scrollsToTop { await pause(0.05) }
+        await waitUntil { scroll.scrollsToTop }
         XCTAssertTrue(scroll.scrollsToTop, "turned on in Settings, it works in the notebook already open")
         session.go(to: 2)
         XCTAssertEqual(controller.openBoardID, board.id)
@@ -241,7 +241,7 @@ final class PageFlowTests: XCTestCase {
         XCTAssertTrue(scroll.scrollsToTop)
 
         UserDefaults.standard.set(false, forKey: SettingsKey.topTapScrolls)
-        for _ in 0..<40 where scroll.scrollsToTop { await pause(0.05) }
+        await waitUntil { !scroll.scrollsToTop }
         XCTAssertFalse(scroll.scrollsToTop)
     }
 }

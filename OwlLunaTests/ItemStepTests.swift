@@ -12,10 +12,6 @@ final class ItemStepTests: XCTestCase {
         PageItem(content: .sticker(Sticker.star.rawValue), center: center, size: size, rotation: rotation)
     }
 
-    private func pause(_ seconds: Double) async {
-        try? await Task.sleep(for: .seconds(seconds))
-    }
-
     func testTheHandleMakesItATenthLargerOrSmallerInTheSameShape() {
         let placed = sticker()
         let larger = placed.stepped(larger: true, page: page)
@@ -135,7 +131,7 @@ final class ItemStepTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         return Editor(document: document, controller: controller, window: window)
     }
 

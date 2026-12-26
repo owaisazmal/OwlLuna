@@ -87,7 +87,7 @@ final class EvenHighlightCanvasTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         return (controller, window)
     }
 
@@ -171,7 +171,7 @@ final class EvenHighlightCanvasTests: XCTestCase {
 
         // With an eraser in hand all the ink is on the ground, the pens' as it is and the highlighter's unseen.
         canvas.take(PKEraserTool(.vector), ruler: false, highlighterOnly: false)
-        await pause()
+        await waitUntil(after: 0.6) { ground.layer.mask == nil }
         XCTAssertEqual(stamps(ground.drawing), [1, 2, 3, 4])
         XCTAssertEqual(ground.drawing.strokes.map(UnseenInk.isUnseen), [false, true, false, true])
         XCTAssertNil(ground.layer.mask, "the pens' ink is seen on the ground")
@@ -205,7 +205,7 @@ final class EvenHighlightCanvasTests: XCTestCase {
 
         // Kept to the highlighter, the eraser finds the highlights alone, still unseen.
         canvas.take(PKEraserTool(.vector), ruler: false, highlighterOnly: true)
-        await pause()
+        await waitUntil(after: 0.6) { stamps(ground.drawing) == [2, 4] }
         XCTAssertEqual(stamps(ground.drawing), [2, 4])
         XCTAssertNotNil(ground.layer.mask)
         ground.drawing = PKDrawing(strokes: [ground.drawing.strokes[0]])
@@ -261,7 +261,7 @@ final class EvenHighlightCanvasTests: XCTestCase {
             views += view.subviews
         }
         let strip = try XCTUnwrap(found), under = try XCTUnwrap(strip.ground)
-        for _ in 0..<100 where !strip.isLoaded { await pause(0.05) }
+        await waitUntil { strip.isLoaded }
         XCTAssertEqual(strip.wash?.marks.count, 2)
         XCTAssertTrue(under.drawing.strokes.allSatisfy(UnseenInk.isUnseen))
         under.drawing = PKDrawing(strokes: under.drawing.strokes + [mark(y: 400, stamp: 4)])
@@ -283,7 +283,7 @@ final class EvenHighlightCanvasTests: XCTestCase {
         XCTAssertTrue(canvas.lowest === ground)
 
         UserDefaults.standard.set(true, forKey: SettingsKey.evenHighlights)
-        await pause(0.2)
+        await waitUntil(after: 0.2) { ground.layer.mask != nil }
         let wash = try XCTUnwrap(canvas.wash)
         XCTAssertEqual(wash.marks.count, 2)
         XCTAssertFalse(wash.isHidden)
@@ -296,7 +296,7 @@ final class EvenHighlightCanvasTests: XCTestCase {
         UserDefaults.standard.set(false, forKey: SettingsKey.evenHighlights)
         await pause(0.1)
         XCTAssertFalse(ground.drawing.strokes.contains(where: UnseenInk.isUnseen), "the ground has the ink to draw at once")
-        await pause(0.7)
+        await waitUntil(after: 0.7) { wash.isHidden }
         XCTAssertTrue(wash.isHidden, "and the wash goes once the ground has drawn it")
         XCTAssertTrue(wash.marks.isEmpty)
         XCTAssertNil(ground.layer.mask)
@@ -318,7 +318,7 @@ final class EvenHighlightCanvasTests: XCTestCase {
         XCTAssertNotNil(canvas.hitTest(middle, with: nil))
 
         UserDefaults.standard.set(true, forKey: SettingsKey.evenHighlights)
-        await pause()
+        await waitUntil(after: 0.6) { ground.drawing.strokes.map(UnseenInk.isUnseen) == [false, true, false] }
         XCTAssertEqual(stamps(ground.drawing), [1, 2, 3], "kept even, all the ink is under")
         XCTAssertEqual(ground.drawing.strokes.map(UnseenInk.isUnseen), [false, true, false])
         XCTAssertEqual(stamps(canvas.drawing), [])
@@ -328,7 +328,7 @@ final class EvenHighlightCanvasTests: XCTestCase {
         assertSame(canvas.ink, written, "switched on")
 
         UserDefaults.standard.set(false, forKey: SettingsKey.evenHighlights)
-        await pause(1)
+        await waitUntil(after: 1) { canvas.wash?.isHidden == true }
         XCTAssertEqual(stamps(canvas.drawing), [1, 2, 3], "PencilKit's own again, the eraser rubs on the page's canvas")
         XCTAssertEqual(canvas.drawing.strokes.map(UnseenInk.isUnseen), [false, true, false])
         XCTAssertEqual(stamps(ground.drawing), [2])
@@ -364,8 +364,10 @@ final class EvenHighlightCanvasTests: XCTestCase {
 
         // Off, the crossing is darker, as PencilKit lays it.
         UserDefaults.standard.set(false, forKey: SettingsKey.evenHighlights)
-        await pause(1)
-        screen = Screen(window)
+        await waitUntil(after: 1, every: 0.2) {
+            screen = Screen(window)
+            return canvas.wash?.isHidden == true && [onScreen(200, 200), onScreen(260, 200)].allSatisfy { screen.color(at: $0) != [255, 255, 255] }
+        }
         XCTAssertLessThan(screen.color(at: onScreen(200, 200))[2], screen.color(at: onScreen(260, 200))[2] - 20)
         XCTAssertEqual(screen.color(at: onScreen(135, 200)), [0, 0, 0])
     }
@@ -398,7 +400,7 @@ final class EvenHighlightCanvasTests: XCTestCase {
         XCTAssertTrue(whole(0))
         touch(finger, .ended)
         XCTAssertFalse(whole(1), "PencilKit says what it took in a moment")
-        await pause()
+        await waitUntil(after: 0.6) { whole(1) }
         XCTAssertTrue(whole(1), "it took nothing, so the wash is as the page")
 
         // A second finger makes it a scroll or a pinch: the highlight is whole at once.
@@ -580,7 +582,7 @@ final class EvenHighlightCanvasTests: XCTestCase {
         let open = try await OpenPage.open(self, ink: [line(y: 100, stamp: 1), mark(y: 100, stamp: 2)])
         let canvas = open.canvas, ground = try XCTUnwrap(canvas.ground), wash = try XCTUnwrap(canvas.wash)
         canvas.take(PKEraserTool(.vector), ruler: false, highlighterOnly: false)
-        await pause()
+        await waitUntil(after: 0.6) { ground.layer.mask == nil }
         XCTAssertNil(ground.layer.mask, "with an eraser in hand the ground is in sight")
         let back = mark(y: 300, stamp: 3)
         ground.drawing = PKDrawing(strokes: ground.drawing.strokes + [back])
@@ -639,7 +641,7 @@ final class EvenHighlightCanvasTests: XCTestCase {
                 window.overrideUserInterfaceStyle = .dark
                 window.updateTraitsIfNeeded()
                 controller.updateTraitsIfNeeded()
-                for _ in 0..<200 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+                await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
             }
             let canvas = try XCTUnwrap(controller.canvas(forPage: 0)), ground = try XCTUnwrap(canvas.ground), slot = try XCTUnwrap(canvas.superview)
             XCTAssertEqual(canvas.overrideUserInterfaceStyle, paper == .charcoal ? .light : .dark, "ink is drawn as PencilKit shows it on the paper")
@@ -648,15 +650,19 @@ final class EvenHighlightCanvasTests: XCTestCase {
             let print = UIView(frame: CGRect(x: 120 * scale, y: 180 * scale, width: 30 * scale, height: 40 * scale))
             print.backgroundColor = .white
             slot.insertSubview(print, belowSubview: canvas.lowest)
-            await pause(1)
-            var screen = Screen(window)
             let places = [("the yellow line", onScreen(260, 200)), ("the pink line", onScreen(260, 260)), ("print under a highlight", onScreen(135, 200))]
+            var screen = Screen(window)
+            // PencilKit has drawn the lines over the paper and over the white print.
+            await waitUntil(after: 1, every: 0.2) {
+                screen = Screen(window)
+                return places.allSatisfy { ![screen.color(at: onScreen(60, 60)), [255, 255, 255]].contains(screen.color(at: $0.1)) }
+            }
             let pencilKits = places.map { screen.color(at: $0.1) }, bare = screen.color(at: onScreen(60, 60))
             XCTAssertLessThan(bare[0], 80, "the paper is dark")
             XCTAssertGreaterThan(pencilKits[0][0], bare[0] + 80, "a highlight is laid over it, not lost in it: \(pencilKits[0]) on \(paper)")
 
             UserDefaults.standard.set(true, forKey: SettingsKey.evenHighlights)
-            await pause(1)
+            await waitUntil(after: 1) { ground.layer.mask != nil }
             let wash = try XCTUnwrap(canvas.wash)
             XCTAssertNil(wash.layer.compositingFilter)
             XCTAssertNil(ground.layer.compositingFilter)

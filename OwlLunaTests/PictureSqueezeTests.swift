@@ -109,10 +109,6 @@ final class PictureSqueezeTests: XCTestCase {
         }
     }
 
-    private func pause(_ seconds: Double) async {
-        try? await Task.sleep(for: .seconds(seconds))
-    }
-
     func testTheGripsSqueezeAPictureForVoiceOverAsOneUndoStepEach() async throws {
         let root = temporaryRoot(self)
         let manifest = NotebookManifest(title: "Squeeze", defaults: paper, pages: [paper.newPage()])
@@ -138,7 +134,7 @@ final class PictureSqueezeTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
 
         func grips() -> [UIView] {
             var views: [UIView] = [window], found: [UIView] = []
@@ -183,7 +179,7 @@ final class PictureSqueezeTests: XCTestCase {
             }
             return nil
         }
-        for _ in 0..<100 where shown()?.naturalAspect == nil { await pause(0.05) }
+        await waitUntil { shown()?.naturalAspect != nil }
         XCTAssertEqual(try XCTUnwrap(shown()?.naturalAspect), 2, accuracy: 0.0001)
         step { try? grip("Change width").accessibilityDecrement() }
         XCTAssertEqual(try current().size, CGSize(width: 400, height: 200), "396 pt settles back on the picture's own 2 to 1")

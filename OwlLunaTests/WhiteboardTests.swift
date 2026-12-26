@@ -161,7 +161,7 @@ final class WhiteboardEditorTests: XCTestCase {
     }
 
     private func settle(_ controller: PageStackController) async {
-        for _ in 0..<100 where !controller.isPaperDrawn { await pause(0.05) }
+        await waitUntil { controller.isPaperDrawn }
     }
 
     func testABoardSavedInANotebookComesBackAsABoard() async throws {
@@ -228,7 +228,7 @@ final class WhiteboardEditorTests: XCTestCase {
         let ink = PKDrawing(strokes: [stroke(from: spot, to: CGPoint(x: spot.x + 400, y: spot.y + 300))])
         let (session, controller, _) = try await open([board], ink: [board.id: ink])
         XCTAssertEqual(controller.openBoardID, board.id)
-        for _ in 0..<40 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         await pause(0.2)
         let middle = try XCTUnwrap(controller.visibleCenter(ofPage: 0))
         XCTAssertEqual(middle.x, ink.bounds.midX, accuracy: 60, "it opens on what is written, not the empty middle")
@@ -422,7 +422,7 @@ final class WhiteboardEditorTests: XCTestCase {
             return stroke(from: at, to: CGPoint(x: at.x + 30, y: at.y + 12))
         }
         let (_, controller, _) = try await open([board], ink: [board.id: PKDrawing(strokes: words(start) + corners + words(far))])
-        for _ in 0..<40 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         let scroll = try XCTUnwrap(controller.view.subviews.lazy.compactMap { $0 as? UIScrollView }.first)
         func center(on point: CGPoint) {
             guard let middle = controller.visibleCenter(ofPage: 0), let shown = controller.visibleRect(ofPage: 0) else { return }
@@ -449,11 +449,11 @@ final class WhiteboardEditorTests: XCTestCase {
         center(on: far)
         let spot = PKDrawing(strokes: words(far)).bounds
         var shown = false
-        for _ in 0..<100 where !shown {
-            await pause(0.05)
+        await waitUntil(after: 0.05) {
             let inView = spot.scaled(by: canvas.zoomScale).intersection(canvas.bounds)
             shown = !inView.isEmpty && !canvas.hasBlankInkTile
                 && tileLayers(in: canvas).contains { $0.contents != nil && $0.convert($0.bounds, to: canvas.layer).intersects(inView) }
+            return shown
         }
         XCTAssertTrue(shown, "the ink far from where the pinch began is drawn once it is scrolled to")
     }
@@ -467,7 +467,7 @@ final class WhiteboardEditorTests: XCTestCase {
         }
         let far = stroke(from: CGPoint(x: 32_000, y: 32_000), to: CGPoint(x: 32_030, y: 32_012))
         let (_, controller, _) = try await open([board], ink: [board.id: PKDrawing(strokes: words + [far])])
-        for _ in 0..<40 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         let scroll = try XCTUnwrap(controller.view.subviews.lazy.compactMap { $0 as? UIScrollView }.first)
         func center(on point: CGPoint) {
             guard let middle = controller.visibleCenter(ofPage: 0), let shown = controller.visibleRect(ofPage: 0) else { return }
@@ -495,9 +495,9 @@ final class WhiteboardEditorTests: XCTestCase {
         XCTAssertEqual(highlights.frame.size, CGSize(width: 1, height: 1), "the highlighter's canvas, with no ink, covers nothing")
         XCTAssertLessThan(tileLayers(in: canvas).count + tileLayers(in: highlights).count, 500, "PencilKit tiles only the ink in view")
         var drawn = false
-        for _ in 0..<60 where !drawn {
-            await pause(0.05)
+        await waitUntil(after: 0.05) {
             drawn = !canvas.hasBlankInkTile && tileLayers(in: canvas).contains { $0.contents != nil && $0.convert($0.bounds, to: canvas.layer).intersects(ink) }
+            return drawn
         }
         XCTAssertTrue(drawn, "the ink in view is drawn while the pinch goes on")
 

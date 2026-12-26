@@ -462,7 +462,7 @@ final class PencilGestureTests: XCTestCase {
         await open.draw(loop, resting: 0.6)
         XCTAssertTrue(open.session.canKeepHeldLoop, "a round one can be kept")
         open.controller.keepHeldLoop()
-        await pause(0.2)
+        await waitUntil(after: 0.2) { open.document.undoManager.undoActionName == "Straighten Shape" }
         XCTAssertEqual(open.session.mode, .writing, "Keep Circle goes back to writing")
         XCTAssertFalse(open.session.canKeepHeldLoop)
         XCTAssertEqual(open.ink.count, 4)
@@ -555,7 +555,7 @@ struct OpenPage {
         window.makeKeyAndVisible()
         test.addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: 0)?.isLoaded != true { try? await Task.sleep(for: .seconds(0.05)) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         let canvas = try XCTUnwrap(controller.canvas(forPage: 0))
         canvas.tool = PKInkingTool(.pen, color: .black, width: 3)
         return OpenPage(document: document, session: session, controller: controller, canvas: canvas, page: page)

@@ -8,9 +8,8 @@ final class ResponderAnchorTests: XCTestCase {
         override var canBecomeFirstResponder: Bool { true }
     }
 
-    private func settled(_ condition: () -> Bool) async throws -> Bool {
-        let deadline = Date().addingTimeInterval(2)
-        while !condition(), Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+    private func settled(within limit: TimeInterval = 60, _ condition: () -> Bool) async throws -> Bool {
+        await waitUntil(limit, condition)
         try await Task.sleep(for: .milliseconds(60))
         return condition()
     }
@@ -44,13 +43,13 @@ final class ResponderAnchorTests: XCTestCase {
         let holder = Holder()
         controller.view.addSubview(holder)
         XCTAssertTrue(holder.becomeFirstResponder())
-        let stolen = try await settled(holdsAnchor)
+        let stolen = try await settled(within: 2, holdsAnchor)
         XCTAssertFalse(stolen, "another responder keeps what it took")
         XCTAssertTrue(holder.isFirstResponder)
 
         controller.setModalShowing(true)
         holder.resignFirstResponder()
-        let duringModal = try await settled(holdsAnchor)
+        let duringModal = try await settled(within: 2, holdsAnchor)
         XCTAssertFalse(duringModal, "nothing is taken back under a sheet")
         controller.setModalShowing(false)
         XCTAssertTrue(holdsAnchor())

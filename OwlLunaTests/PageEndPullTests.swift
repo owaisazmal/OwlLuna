@@ -58,12 +58,9 @@ final class PageEndPullTests: XCTestCase {
         return window
     }
 
-    private func waitFor(_ what: String, timeout: Double = 15, _ condition: () -> Bool) async throws {
-        let end = Date().addingTimeInterval(timeout)
-        while !condition() {
-            guard Date() < end else { return XCTFail("Timed out waiting for \(what)") }
-            try await Task.sleep(for: .milliseconds(20))
-        }
+    private func waitFor(_ what: String, _ condition: () -> Bool) async throws {
+        await waitUntil { condition() }
+        if !condition() { XCTFail("Timed out waiting for \(what)") }
     }
 
     private func sheet(_ template: PaperTemplate = .narrowRuled, color: PaperColor = .white) -> NotebookPage {

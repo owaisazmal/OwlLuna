@@ -414,7 +414,7 @@ final class TextBoxStyleTests: XCTestCase {
         window.makeKeyAndVisible()
         addTeardownBlock { @MainActor in window.isHidden = true }
         controller.view.layoutIfNeeded()
-        for _ in 0..<100 where controller.canvas(forPage: 0)?.isLoaded != true { await pause(0.05) }
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
         func ticks() -> Set<Int> { document.pages[0].items.first?.text?.checked ?? [] }
 
         let view = try XCTUnwrap(window.descendants(PageItemView.self).first { $0.item.id == placed.id })
@@ -424,7 +424,7 @@ final class TextBoxStyleTests: XCTestCase {
         XCTAssertEqual(ticks(), [1])
         XCTAssertEqual(document.undoManager.undoActionName, "Tick")
         func label() -> String? { window.descendants(PageItemView.self).first { $0.item.id == placed.id }?.accessibilityLabel }
-        for _ in 0..<40 where label() == "Oats\nFlour\nEggs" { await pause(0.05) }
+        await waitUntil { label() != "Oats\nFlour\nEggs" }
         XCTAssertEqual(label(), "Oats\nFlour, ticked\nEggs", "VoiceOver hears which lines are ticked")
         document.undoManager.undo()
         XCTAssertEqual(ticks(), [], "a tick is one undo step")
