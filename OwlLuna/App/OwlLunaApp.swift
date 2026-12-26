@@ -7,6 +7,7 @@ final class OwlLunaAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         LaunchOptions.forgetSavedSettings()
         AppearanceKeeper.shared.start()
+        HoverKeeper.shared.start()
         BenchProbes.start()
         return true
     }

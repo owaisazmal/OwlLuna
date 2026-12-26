@@ -129,11 +129,18 @@ struct TrayIconStyle: ButtonStyle {
                         ToolSwatch.shape.fill(Color.well)
                     }
                 }
-                .overlay { if isOn { ToolSwatch.shape.strokeBorder(Color.accentColor, lineWidth: 2) } }
                 .frame(width: width, height: ToolTray.button)
                 .contentShape(Rectangle())
                 .contentShape(.hoverEffect, RoundedRectangle.plate.inset(by: 1))
                 .hoverEffect(.highlight)
+                // Outside the hover effect, which lays a larger copy of what it is given over it and would draw the frame twice.
+                .overlay {
+                    if isOn {
+                        ToolSwatch.shape.strokeBorder(Color.accentColor, lineWidth: 2)
+                            .frame(width: ToolSwatch.side, height: ToolSwatch.side)
+                            .allowsHitTesting(false)
+                    }
+                }
                 // The tray stays one height; its options, opened from here, grow with the text size.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityShowsLargeContentViewer { configuration.label.labelStyle(.titleAndIcon) }

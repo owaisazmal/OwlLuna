@@ -91,4 +91,28 @@ final class PointerHighlightUITests: XCTestCase {
         let app = openEditor()
         check(app.buttons["editor.tools.eraser"], named: "eraser", opens: app.buttons["Part of a Stroke"], in: app)
     }
+
+    /// A sheet covers the tray as a card does, and its shortcut is not told that the pointer has gone.
+    func testAShortcutThatOpensASheetIsLeftAsItWas() throws {
+        let app = openEditor(), page = app.element("page.canvas.1").coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.1))
+        app.buttons["editor.tools.customise"].tap()
+        let tag = app.buttons["editor.tools.shortcut.sticker"]
+        XCTAssertTrue(tag.waitForExistence(timeout: 5))
+        tag.tap()
+        page.tap()
+        XCTAssertTrue(tag.waitForNonExistence(timeout: 5))
+        let shortcut = app.buttons["editor.tools.extra.sticker"], tray = app.element("editor.tools.tray")
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 5))
+        sleep(1)
+        let before = shortcut.screenshot()
+
+        shortcut.click()
+        let title = app.navigationBars["Stickers"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "a click on Sticker opens the drawer")
+        title.buttons.firstMatch.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        sleep(2)
+        attach(tray, "sticker-after-sheet")
+        XCTAssertLessThan(change(in: shortcut, since: before), 0.02, "no highlight is left on Sticker")
+    }
 }

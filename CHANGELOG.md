@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A button in the tool tray no longer stays highlighted when a card or a sheet opens while an Apple Pencil or a pointer is over it. A grey square could stay on Study Tape, Handwriting to Text or Sticker, or land beside the button after a shortcut was added, until something else was clicked. The same goes for every other button that opens a card or a sheet. A shortcut that is on also keeps a clean blue frame under the Pencil or the pointer, where the frame was drawn twice. (Issue 87)
 - A cover or a page's thumbnail drawn at the same moment as others could come out partly in their colours, and was kept that way: a seam across a cover's cloth, or half a page's lines in another paper's colour. A PDF's slides with see-through shapes could look like that in the editor too. Each is now drawn apart from the rest, and thumbnails saved before are drawn again.
 - Zooming all the way out or in, far down a long PDF or notebook, no longer makes the pages vanish for a moment as you let go. After a zoom out from close up, a slow PDF also fills the screen sooner.
 - The request for a rating could come up over Face ID's own prompt, and after a notebook that failed to open, was never unlocked or was closed with changes it couldn't save. It now comes only after a notebook was open and closed saved, with the library in front and nothing over it.
