@@ -304,6 +304,7 @@ struct ShapeStrip: View {
             Button { session.document.undoManager.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
                 .buttonStyle(TrayIconStyle(width: button))
                 .disabled(!session.canUndo)
+                .undoHold(session, beside: !across)
                 .accessibilityIdentifier("editor.tools.shapes.undo")
         }
         .padding(across ? .horizontal : .vertical, Space.x2)

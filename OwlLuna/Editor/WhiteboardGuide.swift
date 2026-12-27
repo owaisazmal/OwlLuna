@@ -200,7 +200,7 @@ struct WhiteboardGuide: View {
 
     private static var undoRedo: Entry {
         Entry(symbol: "arrow.uturn.backward", title: String(localized: "Undo and Redo"),
-              detail: String(localized: "Takes back the last thing you did, or does it again."))
+              detail: String(localized: "Takes back the last thing you did, or does it again. Hold either and drag left to go back through many steps, or right to go forward."))
     }
 
     private static var add: Entry {

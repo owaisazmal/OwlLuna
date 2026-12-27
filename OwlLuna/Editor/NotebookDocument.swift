@@ -39,6 +39,8 @@ final class NotebookDocument {
     @ObservationIgnored let undoManager = DocumentUndoManager()
     /// The run the newest undo step belongs to, and how many steps had been taken when it was.
     @ObservationIgnored private var lastRun: (id: UUID, page: UUID, step: Int)?
+    /// What the steps being taken together have changed so far. Nil while none are.
+    @ObservationIgnored private var stepRun: StepRun?
     @ObservationIgnored private var heaviestEditedPage = 0
     @ObservationIgnored weak var inkObserver: InkObserver?
     /// The editor's recorder, so closing a window can stop a recording before the last save.
@@ -85,6 +87,13 @@ final class NotebookDocument {
         var version = 0
         var savedVersion = 0
         var isDirty: Bool { version != savedVersion }
+    }
+
+    private struct StepRun {
+        var inked: [UUID] = []
+        var restructured = false
+        /// The page the latest step to change one changed.
+        var page: UUID?
     }
 
     private struct Load {
@@ -305,7 +314,7 @@ final class NotebookDocument {
         ink.version &+= 1
         inks[pageID] = ink
         touch(pageID)
-        onInkChange?(pageID)
+        if stepRun == nil { onInkChange?(pageID) }
     }
 
     /// Ink edits date the notebook when they're saved, without touching the observed manifest on every stroke.
@@ -325,6 +334,12 @@ final class NotebookDocument {
     /// Replaces a page's ink from the model side and tells a live canvas to show it. The copy matters: given an
     /// earlier version of a drawing it has seen, PencilKit brings the later strokes back with the next stroke.
     func replaceInk(_ pageID: UUID, with drawing: PKDrawing) {
+        if stepRun != nil {
+            setInk(pageID, drawing)
+            stepRun?.page = pageID
+            if stepRun?.inked.contains(pageID) == false { stepRun?.inked.append(pageID) }
+            return
+        }
         setInk(pageID, PKDrawing(strokes: drawing.strokes))
         inkObserver?.document(self, didReplaceInkOf: pageID)
         inkChanged()
@@ -347,6 +362,42 @@ final class NotebookDocument {
         }
         undoManager.registerUndo(withTarget: self) { $0.applyInk(before, actionName: actionName) }
         undoManager.setActionName(actionName)
+    }
+
+    // MARK: Many steps at once
+
+    /// Undoes steps, or redoes them where `count` is above zero, and only then tells the canvas and starts a save, so a
+    /// page is drawn once however many are taken. Returns the page the last of them changed, if they changed one.
+    @discardableResult
+    func takeSteps(_ count: Int) -> UUID? {
+        guard !isReadOnly, count != 0, stepRun == nil else { return nil }
+        stepRun = StepRun()
+        for _ in 0..<abs(count) {
+            guard count < 0 ? undoManager.canUndo : undoManager.canRedo else { break }
+            if count < 0 { undoManager.undo() } else { undoManager.redo() }
+        }
+        showSteps()
+        defer { stepRun = nil }
+        return stepRun?.page
+    }
+
+    /// Whether a page's ink is being replaced by steps taken together.
+    var isTakingSteps: Bool { stepRun != nil }
+
+    /// Tells the canvas what the steps taken so far have changed. A step that looks at the canvas calls this first.
+    func showSteps() {
+        guard let run = stepRun else { return }
+        stepRun?.inked = []
+        stepRun?.restructured = false
+        if run.restructured { tellStructure() }
+        for pageID in run.inked {
+            guard let drawing = inks[pageID]?.drawing else { continue }
+            // Without its history, as `replaceInk` hands it over.
+            inks[pageID]?.drawing = PKDrawing(strokes: drawing.strokes)
+            onInkChange?(pageID)
+            inkObserver?.document(self, didReplaceInkOf: pageID)
+        }
+        if !run.inked.isEmpty { inkChanged() }
     }
 
     // MARK: Pages
@@ -378,6 +429,9 @@ final class NotebookDocument {
         let ids = Set(removed.map(\.page.id))
         manifest.pages.removeAll { ids.contains($0.id) }
         if let placeholder, manifest.pages.isEmpty { manifest.pages = [placeholder] }
+        if let offset = removed.first?.offset, !manifest.pages.isEmpty {
+            stepRun?.page = manifest.pages[min(offset, manifest.pages.count - 1)].id
+        }
         structureChanged()
         undoManager.registerUndo(withTarget: self) { document in
             document.undoRemoval(removed, placeholder: placeholder, actionName: actionName)
@@ -390,6 +444,7 @@ final class NotebookDocument {
         for (offset, page) in removed {
             manifest.pages.insert(page, at: min(offset, manifest.pages.count))
         }
+        stepRun?.page = removed.first?.page.id
         structureChanged()
         undoManager.registerUndo(withTarget: self) { document in
             document.applyRemoval(removed, placeholder: placeholder, actionName: actionName)
@@ -401,6 +456,7 @@ final class NotebookDocument {
         guard !isReadOnly, manifest.pages.indices.contains(source), manifest.pages.indices.contains(destination), source != destination else { return }
         let page = manifest.pages.remove(at: source)
         manifest.pages.insert(page, at: destination)
+        stepRun?.page = page.id
         structureChanged()
         undoManager.registerUndo(withTarget: self) { $0.movePage(from: destination, to: source) }
         undoManager.setActionName(String(localized: "Move Page"))
@@ -567,6 +623,7 @@ final class NotebookDocument {
             let current = document.manifest.pages[index]
             document.manifest.pages[index] = page
             document.manifest.pages[index].inkHash = current.inkHash
+            document.stepRun?.page = page.id
             document.structureChanged()
             document.registerPageRestore(current, actionName: actionName)
         }
@@ -776,6 +833,10 @@ final class NotebookDocument {
     private func structureChanged() {
         manifestVersion += 1
         manifest.modifiedAt = .now
+        if stepRun != nil { stepRun?.restructured = true } else { tellStructure() }
+    }
+
+    private func tellStructure() {
         scheduleSave()
         onStructureChange?()
         recorder?.pagesChanged()

@@ -19,6 +19,9 @@ protocol EditorCanvasControlling: AnyObject {
     func setLaserColor(_ color: LaserColor)
     func visibleCenter(ofPage index: Int) -> CGPoint?
     func visibleRect(ofPage index: Int) -> CGRect?
+    func isOnScreen(page index: Int) -> Bool
+    /// Whether a finger on the pages leaves a mark, rather than scrolling them.
+    var fingersDraw: Bool { get }
     func select(_ selection: ItemSelection?)
     func editText()
     func beginCrop()
@@ -44,6 +47,8 @@ protocol EditorCanvasControlling: AnyObject {
     func settleInkTint()
     /// Opens the card on the caught ink, as a tap on it does.
     func showInkMenu()
+    /// Calls `then` once the pages have drawn what the last steps taken together changed.
+    func whenStepsAreDrawn(_ then: @escaping () -> Void)
     func deleteInkSelection()
     func copyInkSelection()
     func cutInkSelection()
@@ -128,6 +133,8 @@ final class EditorSession {
     @ObservationIgnored private var sizeSteps: (run: UUID, last: ContinuousClock.Instant)?
     /// Where the ink dish is out, in the page view's points: at the Pencil's tip when it was squeezed. Nil while it is put away.
     var dish: CGPoint?
+    /// Undo being turned back and forward through many steps, while Undo or Redo is held and until the wheel is put away.
+    var undoTurn: UndoTurn?
     /// The words selected on a PDF page, while its text is being selected. The canvas owns the selection.
     var selectedText: String?
     /// The page a link was followed from, while the page it opened is still showing.
@@ -743,6 +750,23 @@ final class EditorSession {
         canRedo = !held && document.undoManager.canRedo
         undoesStyle = canUndo && document.undoManager.undoActionName == String(localized: "Text Style")
         redoesStyle = canRedo && document.undoManager.redoActionName == String(localized: "Text Style")
+        undoTurn?.refresh()
+        if undoTurn?.isOver == true { undoTurn = nil }
+    }
+
+    /// Starts turning undo back and forward through many steps. A box being typed in keeps to its own undo.
+    func beginUndoTurn(by button: CGRect? = nil, beside: Bool = false) {
+        refreshUndoState()
+        guard undoTurn == nil, canTurnUndo else { return }
+        undoTurn = UndoTurn(session: self, button: button, isBeside: beside)
+    }
+
+    var canTurnUndo: Bool { undoTurn != nil || !document.isReadOnly && !isEditingText && (canUndo || canRedo) }
+
+    /// Steps taken together changed a page: it is brought up if it isn't the one on show.
+    func stepsChanged(_ page: UUID) {
+        guard let index = document.index(of: page), canvas?.isOnScreen(page: index) == false else { return }
+        go(to: index, animated: false)
     }
 
     /// Inserts after `index` (or at the end) and makes the new page current.

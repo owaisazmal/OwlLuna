@@ -389,7 +389,7 @@ fileprivate struct EditorContent: View {
                     InkDish(session: session, point: point)
                 }
             }
-            .overlay { AnyView(InkCard(session: session)) }
+            .overlay { AnyView(ZStack { InkCard(session: session); if !isCovered { UndoWheel(session: session) } }) }
             .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: session.showsToolTray)
             .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: session.isEditingText)
             .onChange(of: session.showsToolTray) { session.canvas?.toolTrayDidChange() }
@@ -699,7 +699,7 @@ fileprivate struct EditorContent: View {
         if isNarrow {
             ToolbarItem(placement: .topBarTrailing) {
                 BarGroup {
-                    undoButtons
+                    undoButtons()
                     AnyView(addMenu)
                     if session.recorder.isRecording { recordButton }
                     AnyView(moreMenu)
@@ -715,7 +715,7 @@ fileprivate struct EditorContent: View {
                 .boardBackground()
             }
             ToolbarItem(placement: .topBarTrailing) {
-                BarGroup { undoButtons }
+                BarGroup { undoButtons() }
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bar.undo = $0 }
             }
             .boardBackground()
@@ -736,14 +736,16 @@ fileprivate struct EditorContent: View {
     }
 
     @ViewBuilder
-    private var undoButtons: some View {
+    private func undoButtons(beside: Bool = false) -> some View {
         Button { document.undoManager.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
             .keyboardShortcut(session.isEditingText ? nil : shortcut("z"))
             .disabled(!session.canUndoFromBar)
+            .undoHold(session, beside: beside)
             .accessibilityIdentifier("editor.undo")
         Button { document.undoManager.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
             .keyboardShortcut(session.isEditingText ? nil : shortcut("z", [.command, .shift]))
             .disabled(!session.canRedoFromBar)
+            .undoHold(session, beside: beside)
             .accessibilityIdentifier("editor.redo")
     }
 
@@ -767,7 +769,7 @@ fileprivate struct EditorContent: View {
                 .keyboardShortcut((window?.tabs.count ?? 0) > 1 ? nil : shortcut("w", always: true))
                 .accessibilityIdentifier("editor.back")
                 .padding(down ? .bottom : .trailing, Space.x1)
-            undoButtons.buttonStyle(TrayIconStyle())
+            undoButtons(beside: down).buttonStyle(TrayIconStyle())
             if session.showsTools, !document.isReadOnly {
                 rule
                 ToolTray(session: session, room: 0, vertical: down, inBand: !down, use: use)
@@ -1184,6 +1186,7 @@ fileprivate struct EditorContent: View {
             }
             arrangeButton("Undo", "arrow.uturn.backward") { document.undoManager.undo() }
                 .disabled(!session.canUndo)
+                .undoHold(session)
                 .accessibilityIdentifier("editor.ink.undo")
             barRule
             barDone { if session.mode == .selecting { enter(.writing) } else { session.canvas?.clearInkSelection() } }

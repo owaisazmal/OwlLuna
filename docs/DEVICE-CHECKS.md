@@ -177,6 +177,17 @@ To finish, compare the two libraries notebook by notebook.
 
 Expect: each kind looks like its picture in the roll and marks even at the thinnest Width. Low opacity is fainter, never darker. Ink keeps up with the tip, doesn't change on lift, and is sharp at 5×. Swatches match the ink in light, dark and on Chalkboard. The calligraphy pen only appears on iPadOS 26. Whole Strokes takes exactly the strokes touched, Part of a Stroke cuts only under the width shown, one Undo restores one rub, and erasing never scrolls. Print under a highlight stays as dark as beside it, also while the stroke is drawn, and a highlight is always under the pens' ink. Nothing blinks or changes shade when the tool changes: light ink keeps its colour with the eraser in hand on every paper. A highlight goes under the eraser at the same moment as the writing, and nothing rubbed comes back at lift. Highlighter Only takes highlighter and leaves the writing. After coming back, every pen is in its own slot and no pen is left highlighted. Once the Pencil is away, no button in the tray is left grey, and a shortcut that is on has one clean blue frame.
 
+## Undo wheel
+
+1. Write three lines of small writing with an Apple Pencil Pro. Hold Undo with a finger and drag left without lifting, then right. Do it again with the Pencil.
+2. Lift, turn the wheel itself back and forth, fast and slowly, then write on the page with the Pencil.
+3. Squeeze for the ink dish and hold its Undo with the Pencil, hand resting on the page. Drag back and lift.
+4. With Draw With › Pencil and Finger, bring the wheel out, go back some steps and tap the page with a finger.
+5. Do step 1 on a page of about 600 strokes, and on an iPhone.
+6. On an iPad with windows on, hold Undo in Select Ink and drag.
+
+Expect: the writing goes and comes back with the wheel, a step for each rib, and never flickers or lags far behind. The Pencil Pro, or the iPhone, ticks for each rib. A resting hand doesn't close the wheel. Where only the Pencil draws, the first stroke in step 2 is kept and puts the wheel away. The tap in step 4 puts it away and leaves no dot, and Redo still works. In step 6 iPadOS may move the window instead, and the wheel stays out.
+
 ## Even Colour
 
 Use a notebook with a ruled page, an imported PDF page and a Chalkboard page. Do the whole check in Light, then steps 2 and 3 with Settings › Appearance › Dark.

@@ -136,7 +136,7 @@ private struct ClothSegment: ButtonStyle {
 private extension View {
     /// A button's menu opens when it is held. A bar's Large Content Viewer takes SwiftUI's long press at large text sizes; this hold is seen beside it.
     func opensWhenHeld(_ enabled: Bool, open: @escaping () -> Void) -> some View {
-        background { if enabled { HoldProbe(draggable: false, held: open) } }
+        background { if enabled { HoldProbe(draggable: false) { _ in open() } } }
             .accessibilityAction(named: Text("Show Menu"), open)
     }
 }
@@ -167,7 +167,7 @@ private struct HeldMenu<Rows: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background { if enabled { HoldProbe(draggable: draggable) { isOpen = true } } }
+            .background { if enabled { HoldProbe(draggable: draggable) { _ in isOpen = true } } }
             .accessibilityActions { if enabled { Button("Show Menu") { isOpen = true } } }
             .modifier(PanelPresenter(isPresented: $isOpen) {
                 PanelChrome(fill: .board) { title } content: { MenuRows { rows() } }
@@ -175,22 +175,48 @@ private struct HeldMenu<Rows: View>: ViewModifier {
     }
 }
 
+/// A touch that has been held, and where it has gone since, in the window's points.
+@MainActor
+struct HeldTouch {
+    enum Stage { case began, changed, ended }
+
+    let stage: Stage
+    let from: CGPoint
+    let to: CGPoint
+    let isPencil: Bool
+    let view: UIView
+
+    /// How far it has gone the way the words run.
+    var forward: Double {
+        Double(view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? from.x - to.x : to.x - from.x)
+    }
+}
+
 /// Watches its window for a touch held over it. What can be dragged opens its menu when it is let go, so a drag can begin instead.
-private struct HoldProbe: UIViewRepresentable {
+struct HoldProbe: UIViewRepresentable {
     let draggable: Bool
-    let held: () -> Void
+    /// Follows the touch from when it has been held until it lifts.
+    var followed: ((HeldTouch) -> Void)?
+    /// Called with the view that was held.
+    let held: (UIView) -> Void
 
     func makeUIView(context: Context) -> HoldView { HoldView() }
 
     func updateUIView(_ view: HoldView, context: Context) {
         view.draggable = draggable
         view.held = held
+        view.followed = followed
     }
 
     final class HoldView: UIView, UIGestureRecognizerDelegate {
         var draggable = false { didSet { press.cancelsTouchesInView = !draggable } }
-        var held: (() -> Void)?
+        var held: ((UIView) -> Void)?
+        var followed: ((HeldTouch) -> Void)?
         private weak var touch: UITouch?
+        private var start = CGPoint.zero
+        private var last = CGPoint.zero
+        /// This view, kept until a touch it follows has lifted.
+        private var following: HoldView?
         private lazy var press: UILongPressGestureRecognizer = {
             let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed))
             press.minimumPressDuration = 0.45
@@ -213,6 +239,11 @@ private struct HoldProbe: UIViewRepresentable {
         override func didMoveToWindow() {
             super.didMoveToWindow()
             isUserInteractionEnabled = false
+            // What was held can go from the screen while its touch is followed. The window goes on watching until it lifts.
+            if following == nil { watch() }
+        }
+
+        private func watch() {
             for recognizer in [press, secondaryClick] {
                 recognizer.view?.removeGestureRecognizer(recognizer)
                 window?.addGestureRecognizer(recognizer)
@@ -220,12 +251,35 @@ private struct HoldProbe: UIViewRepresentable {
         }
 
         @objc private func pressed() {
-            guard press.state == (draggable ? .ended : .began) else { return }
-            if !draggable { takeTouch() }
-            held?()
+            if press.state == (draggable ? .ended : .began) {
+                if !draggable { takeTouch() }
+                held?(self)
+            }
+            if followed != nil { follow() }
         }
 
-        @objc private func clicked() { held?() }
+        private func follow() {
+            let place = press.location(in: nil)
+            switch press.state {
+            case .began:
+                following = self
+                start = place
+                tell(.began, at: place)
+            case .changed: tell(.changed, at: place)
+            case .ended, .cancelled, .failed:
+                tell(.ended, at: press.state == .ended ? place : nil)
+                following = nil
+                if press.view !== window { watch() }
+            default: break
+            }
+        }
+
+        private func tell(_ stage: HeldTouch.Stage, at place: CGPoint?) {
+            last = place ?? last
+            followed?(HeldTouch(stage: stage, from: start, to: last, isPencil: touch?.type == .pencil, view: self))
+        }
+
+        @objc private func clicked() { held?(self) }
 
         /// The screen's own gestures let go of a held touch, so a button under it doesn't take its lifting for a tap.
         private func takeTouch() {

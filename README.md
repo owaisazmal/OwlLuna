@@ -68,7 +68,7 @@ The whole list, area by area:
 - A zoom window for writing small and neat.
 - Whiteboards: a page with no edges, for diagrams and brainstorming.
 - Zoom up to 5× with sharp ink, Fit Width (⌘0) and Fit Page (⌘9).
-- Undo and redo for ink and page changes, and keyboard shortcuts for most actions.
+- Undo and redo for ink and page changes, a wheel to go through many steps when you hold either, and keyboard shortcuts for most actions.
 - Draw with the Pencil only, or with a finger too.
 - Pages scrolled continuously, or shown one at a time and turned with a swipe.
 - Focus mode (⌃⌘F), notebook tabs, and two notebooks side by side in one window.

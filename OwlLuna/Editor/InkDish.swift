@@ -49,16 +49,18 @@ struct InkDish: View {
     var body: some View {
         GeometryReader { proxy in
             let foot = session.showsToolTray ? ToolTray.height + ToolTray.gap * 2 + session.zoomPanelLift : 0
+            let centre = Self.centre(for: point, in: proxy.size, foot: foot), area = proxy.frame(in: .global)
+            let rim = CGRect(x: area.minX + centre.x - Self.diameter / 2, y: area.minY + centre.y - Self.diameter / 2, width: Self.diameter, height: Self.diameter)
             ZStack {
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture { close() }
                     .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in close() })
                     .accessibilityHidden(true)
-                dish
+                dish(within: rim)
                     .scaleEffect(isOut || reduceMotion ? 1 : 0.6)
                     .opacity(isOut ? 1 : 0)
-                    .position(Self.centre(for: point, in: proxy.size, foot: foot))
+                    .position(centre)
             }
         }
         .onAppear {
@@ -66,7 +68,7 @@ struct InkDish: View {
         }
     }
 
-    private var dish: some View {
+    private func dish(within rim: CGRect) -> some View {
         let pens = toolbox.shelf.usable, spots = Self.wells(pens.count)
         return ZStack {
             Circle().strokeBorder(Color.hairline, lineWidth: 1).frame(width: 128, height: 128)
@@ -82,10 +84,12 @@ struct InkDish: View {
                     Button { session.document.undoManager.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
                         .buttonStyle(TrayIconStyle())
                         .disabled(!session.canUndoFromBar)
+                        .undoHold(session, clearing: rim)
                         .accessibilityIdentifier("editor.dish.undo")
                     Button { session.document.undoManager.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
                         .buttonStyle(TrayIconStyle())
                         .disabled(!session.canRedoFromBar)
+                        .undoHold(session, clearing: rim)
                         .accessibilityIdentifier("editor.dish.redo")
                 }
             }
@@ -128,6 +132,7 @@ struct InkDish: View {
 
     private func close() {
         session.dish = nil
+        session.undoTurn = nil
     }
 }
 

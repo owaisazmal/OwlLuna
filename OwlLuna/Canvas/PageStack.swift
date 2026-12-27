@@ -97,6 +97,10 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// A line or a colour being tried on what is caught. The pages show it, and nothing is saved until it is settled.
     private var inkTrial: InkTrial?
     private var inkTrialCount = 0
+    /// The canvases still drawing what steps taken together left on them, and what waits for that.
+    private var stepsRendering: Set<ObjectIdentifier> = []
+    private var stepsCount = 0
+    private var afterSteps: (() -> Void)?
     /// A catch of more strokes than this has what is tried on it worked out off the main thread.
     var inkTrialAtOnce = 32
     /// Selecting ink as a mode of its own locks the pages. The tray's lasso lays the same overlay and locks nothing.
@@ -190,7 +194,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// Follows what draws, to show its line on the second screen before PencilKit hands over the ink.
     private let inkTrail = TouchTrail()
     private var traced: (touch: ObjectIdentifier, isPencil: Bool, page: UUID)?
-    private var fingersDraw = false
+    private(set) var fingersDraw = false
     let strokeHold = StrokeHoldRecognizer()
     private lazy var itemTap = UITapGestureRecognizer(target: self, action: #selector(tappedPage))
     private lazy var itemHold = UILongPressGestureRecognizer(target: self, action: #selector(heldPage))
@@ -335,7 +339,10 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         inkTrail.onTouch = { [weak self] in self?.traceInk($0) }
         view.addGestureRecognizer(inkTrail)
         strokeHold.fingersDraw = { [weak self] in self?.effectivePolicy == .anyInput }
-        strokeHold.onPencilDown = { FingerDrawHint.pencilTouched() }
+        strokeHold.onPencilDown = { [weak self] in
+            FingerDrawHint.pencilTouched()
+            self?.session.undoTurn = nil
+        }
         strokeHold.onFingerDrag = { [weak self] in self?.fingerDragged() }
         strokeHold.onPencilRest = { [weak self] in self?.pencilRested(along: $0) }
         for pan in [lassoPan, textPan, inkGrip] {
@@ -411,6 +418,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         dropInkTrial()
         typingTimer?.cancel()
         session.dish = nil
+        session.undoTurn = nil
         if !isModalShowing { leaveSecondScreen() }
         anchor.resignFirstResponder()
         noteClock?.invalidate()
@@ -633,6 +641,16 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
              UIKeyCommand(title: title, action: #selector(nudge), input: input, modifierFlags: .shift)]
         }
         if canNudge { commands.removeAll { $0.action == #selector(lineDown) || $0.action == #selector(lineUp) } }
+        // While the undo wheel is out, the side arrows turn it and Escape puts it away.
+        if session.undoTurn != nil {
+            let wheel = [
+                UIKeyCommand(title: String(localized: "Undo"), action: #selector(turnWheel), input: UIKeyCommand.inputLeftArrow),
+                UIKeyCommand(title: String(localized: "Redo"), action: #selector(turnWheel), input: UIKeyCommand.inputRightArrow),
+                UIKeyCommand(title: String(localized: "Done"), action: #selector(putWheelAway), input: UIKeyCommand.inputEscape),
+            ]
+            for command in commands + wheel { command.wantsPriorityOverSystemBehavior = true }
+            return commands + wheel
+        }
         // Presenting, and in single flow, the side arrows turn the page too.
         let presenting = !(isPresenting || layout.single != nil) || canNudge ? [] : [
             UIKeyCommand(title: String(localized: "Next Page"), action: #selector(nextPage), input: UIKeyCommand.inputRightArrow),
@@ -655,6 +673,14 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private var canNudge: Bool {
         !isPresenting && !document.isReadOnly && (session.selection != nil && cropView == nil || inkLasso != nil && !inkSelection.isEmpty)
     }
+
+    @objc private func turnWheel(_ command: UIKeyCommand) {
+        guard let turn = session.undoTurn else { return }
+        let back = (command.input == UIKeyCommand.inputLeftArrow) != (view.effectiveUserInterfaceLayoutDirection == .rightToLeft)
+        turn.turn(to: turn.wanted + (back ? -1 : 1))
+    }
+
+    @objc private func putWheelAway() { session.undoTurn = nil }
 
     /// One undo step per press.
     @objc private func nudge(_ command: UIKeyCommand) {
@@ -1483,9 +1509,11 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private func registerSelection(inside outline: [CGPoint], from mode: EditorMode) {
         document.undoManager.registerUndo(withTarget: document) { [weak self] document in
             guard let self else { return }
+            document.showSteps()
             if session.mode == .selecting { session.enter(mode) }
-            document.undoManager.registerUndo(withTarget: document) { [weak self] _ in
+            document.undoManager.registerUndo(withTarget: document) { [weak self] document in
                 guard let self else { return }
+                document.showSteps()
                 session.selectInk(inside: outline)
                 if session.mode == .selecting { registerSelection(inside: outline, from: mode) }
             }
@@ -1522,6 +1550,10 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         canvas.didFinishRendering(drawn)
         // The next try is put on once PencilKit is done with this callback: one put on from inside it is never reported drawn.
         if inkTrial?.rendering.remove(ObjectIdentifier(drawn)) != nil { DispatchQueue.main.async { [weak self] in self?.showTriedInk() } }
+        if stepsRendering.remove(ObjectIdentifier(drawn)) != nil, stepsRendering.isEmpty {
+            let count = stepsCount
+            DispatchQueue.main.async { [weak self] in self?.stepsWereDrawn(count) }
+        }
         // The first render after a drawing came while a landed stroke was drawn live can picture the strokes from before.
         if drawn.mayShowGoneInk, !drawn.awaitsRedraw { redrawTilesAtRest(of: drawn) }
         if drawn.tileChecks > 0 {
@@ -1559,6 +1591,28 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         if let slot = slots[pageID], slot.card != nil { drawCard(in: slot) }
         guard let canvas = canvases[pageID] else { return }
         show(ink, in: canvas)
+        guard document.isTakingSteps else { return }
+        for layer in canvas.both where layer.window != nil && !layer.drawing.strokes.isEmpty { stepsRendering.insert(ObjectIdentifier(layer)) }
+    }
+
+    // MARK: Many steps at once
+
+    /// How long the pages are waited for before the next steps are taken regardless, in seconds.
+    private static let stepsPatience = 0.25
+
+    func whenStepsAreDrawn(_ then: @escaping () -> Void) {
+        stepsCount += 1
+        let count = stepsCount
+        afterSteps = then
+        guard !stepsRendering.isEmpty else { return DispatchQueue.main.async { [weak self] in self?.stepsWereDrawn(count) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.stepsPatience) { [weak self] in self?.stepsWereDrawn(count) }
+    }
+
+    private func stepsWereDrawn(_ count: Int) {
+        guard count == stepsCount, let then = afterSteps else { return }
+        afterSteps = nil
+        stepsRendering = []
+        then()
     }
 
     // MARK: Structure
@@ -1857,6 +1911,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// A finger tap opens a link or picks up a picture when fingers don't draw; any tap elsewhere puts the selected one down.
     /// While presenting nothing is drawn, so a tap on a link always opens it.
     @objc private func tappedPage(_ gesture: UITapGestureRecognizer) {
+        if session.undoTurn != nil { return session.undoTurn = nil }
         guard !isOnSelection(gesture), !isFinding, cropView == nil else { return }
         if replay != nil { return seekReplay(to: gesture.location(in: scrollView)) }
         if isSelectingInk || textOverlay != nil || isOnCaughtInk(gesture) { return }
@@ -2278,6 +2333,10 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         return visible.offsetBy(dx: -frame.minX, dy: -frame.minY)
     }
 
+    func isOnScreen(page index: Int) -> Bool {
+        layout.isLaidOut(index, in: pages) && visibleRange()?.contains(index) == true
+    }
+
     /// The middle of what's showing of a page, in page points: where a new picture or sticker lands.
     func visibleCenter(ofPage index: Int) -> CGPoint? {
         visibleRect(ofPage: index).map { CGPoint(x: $0.midX, y: $0.midY) }
@@ -2545,7 +2604,10 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     func setModalShowing(_ showing: Bool) {
         guard showing != isModalShowing else { return }
         isModalShowing = showing
-        if showing { session.dish = nil }
+        if showing {
+            session.dish = nil
+            session.undoTurn = nil
+        }
         if !showing, textView == nil { anchor.becomeFirstResponder() }
     }
 
@@ -4629,6 +4691,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// Brings the ink dish out at the Pencil's tip, or in the middle of the pages when the tip was too far off to
     /// place; with the dish out already, puts it away.
     private func toggleDish(at point: CGPoint?) {
+        session.undoTurn = nil
         if session.dish != nil { return session.dish = nil }
         session.dish = point ?? CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
