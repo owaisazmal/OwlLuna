@@ -152,6 +152,36 @@ final class UndoTurnTests: XCTestCase {
         XCTAssertEqual(turn.total, 40)
     }
 
+    /// A Pencil landing puts the wheel away, and a drawing given to the canvas then would lose its stroke.
+    func testAWheelPutAwayTakesNoMoreSteps() async throws {
+        let (document, _) = try await makeDocument()
+        let (session, controller) = try onScreen(document)
+        await waitUntil { controller.canvas(forPage: 0)?.isLoaded == true }
+        write(40, on: document.pages[0].id, in: document)
+
+        session.beginUndoTurn()
+        let turn = try XCTUnwrap(session.undoTurn)
+        turn.turn(to: 39)
+        turn.turn(to: 10)
+        XCTAssertEqual(turn.at, 39, "the rest wait until the first is drawn")
+        session.undoTurn = nil
+        // Past the quarter of a second the canvas is waited for.
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertEqual(strokes(document, 0), 39)
+        turn.turn(to: 5)
+        XCTAssertEqual(strokes(document, 0), 39, "nor for a finger still on it as it fades")
+
+        document.undoManager.undo()
+        XCTAssertEqual(strokes(document, 0), 38)
+        document.undoManager.redo()
+        XCTAssertEqual(strokes(document, 0), 39)
+        session.beginUndoTurn()
+        let next = try XCTUnwrap(session.undoTurn)
+        next.turn(to: 20)
+        await waitUntil { next.at == 20 }
+        XCTAssertEqual(strokes(document, 0), 20, "brought out again, it turns")
+    }
+
     func testAStepOnAPageOffTheScreenBringsItUp() async throws {
         let (document, _) = try await makeDocument(pages: 6)
         let (session, controller) = try onScreen(document)

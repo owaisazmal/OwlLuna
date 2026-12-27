@@ -114,4 +114,20 @@ final class EditorCoverTests: XCTestCase {
         XCTAssertNil(DocumentRegistry.shared.document(for: manifest.id), "and closed")
         XCTAssertTrue(editors.tabs.isEmpty)
     }
+
+    func testANotebookAnotherWindowHasOpenIsNotPutAwayWithThisOne() async throws {
+        let store = try makeStore(), registry = DocumentRegistry.shared
+        let manifest = NotebookManifest(title: "Elsewhere", defaults: PageDefaults(template: .grid, paperColor: .white, pageSize: .letter),
+                                        pages: [.template(.grid, color: .white, size: .letter)])
+        try await NotebookPackage(root: store.root, id: manifest.id).create(manifest)
+        let document = try await NotebookDocument.open(manifest.id, root: store.root)
+        let other = try XCTUnwrap(UIApplication.shared.connectedScenes.first { $0 is UIWindowScene }).session.persistentIdentifier
+        registry.register(document, scene: other)
+        addTeardownBlock { @MainActor in registry.unregister(document.id, document: document) }
+        let editors = EditorWindow()
+        editors.scene = "this window"
+        await editors.putAwayEverything(shown: document.id, store: store)
+        XCTAssertTrue(registry.document(for: document.id) === document)
+        XCTAssertEqual(registry.sceneIdentifier(for: document.id), other)
+    }
 }

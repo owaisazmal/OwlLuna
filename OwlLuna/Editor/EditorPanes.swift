@@ -146,10 +146,9 @@ struct EditorPanes: View {
             return false
         }
         let shown = current.id
-        for document in window.documents.values where document.id != shown {
-            await EditorScreen.putAway(document, store: store)
-            window.release(document.id)
-        }
+        let others = window.documents.values.filter { $0.id != shown }
+        for document in others { window.release(document.id) }
+        await EditorScreen.putAway(others, store: store)
         return true
     }
 
@@ -161,7 +160,7 @@ struct EditorPanes: View {
         window.letGoOfTabsOpenElsewhere()
         if closing == .tab, window.tabs.count > 1 { return window.removeTab(id) }
         // A notebook still beside was never asked to close: the editor is leaving some other way than Back to Library.
-        if let beside = window.beside, let document = DocumentRegistry.shared.document(for: beside.id) { putAway([document]) }
+        if let beside = window.beside, !window.isOpenElsewhere(beside.id), let document = DocumentRegistry.shared.document(for: beside.id) { putAway([document]) }
         putAway(park())
         onClose()
     }

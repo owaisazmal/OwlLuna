@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.1-build.12] - 2026-12-27
+
 ### Added
 
 - Simplified and Traditional Chinese, in the app, its widgets, Siri phrases and permission messages. The translations have not yet been checked by native speakers.
@@ -25,6 +27,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Undo and then Redo could leave a page blank, and it was saved blank. It could happen to a change made with the lasso, the Shapes strip, Handwriting to Text or Highlight Text, once the page had been off screen while many others were looked at, or after the device ran short of memory. Redo now puts back what was there.
+- A notebook opened again just as it was closing, from a tab behind the bar or as its window went away, could be taken for closed. iCloud sync or a second window could then change it under the editor, and a page could lose its ink. It now stays open, with its undo steps.
+- If the notebook beside it couldn't be saved on the way back to the library, a notebook iCloud sync had just updated could stay open as its old version, and what was written in it after that was lost. The new version now opens.
 - A button in the tool tray no longer stays highlighted when a card or a sheet opens while an Apple Pencil or a pointer is over it. A grey square could stay on Study Tape, Handwriting to Text or Sticker, or land beside the button after a shortcut was added, until something else was clicked. The same goes for every other button that opens a card or a sheet. A shortcut that is on also keeps a clean blue frame under the Pencil or the pointer, where the frame was drawn twice. (Issue 87)
 - A cover or a page's thumbnail drawn at the same moment as others could come out partly in their colours, and was kept that way: a seam across a cover's cloth, or half a page's lines in another paper's colour. A PDF's slides with see-through shapes could look like that in the editor too. Each is now drawn apart from the rest, and thumbnails saved before are drawn again.
 - Zooming all the way out or in, far down a long PDF or notebook, no longer makes the pages vanish for a moment as you let go. After a zoom out from close up, a slow PDF also fills the screen sooner.
@@ -392,7 +397,8 @@ The first build for TestFlight testers. No accounts, no ads and no tracking.
 
 - The app is now called OwlLuna. Notebooks and backups from before the rename still open.
 
-[Unreleased]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.1-build.12...HEAD
+[1.0.1-build.12]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0...v1.0.1-build.12
 [1.0.0]: https://github.com/owaisazmal/OwlLuna/releases/tag/v1.0.0
 [1.0.0-build.11]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.10...v1.0.0-build.11
 [1.0.0-build.10]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.9...v1.0.0-build.10

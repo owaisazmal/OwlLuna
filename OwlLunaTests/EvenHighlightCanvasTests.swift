@@ -224,6 +224,18 @@ final class EvenHighlightCanvasTests: XCTestCase {
         assertSame(canvas.ink, written, "with a pen in hand again")
     }
 
+    func testAHighlighterStrokeWithNoPointsIsTakenOffTheGround() async throws {
+        let open = try await OpenPage.open(self, ink: [mark(y: 100, stamp: 1)])
+        let canvas = open.canvas, ground = try XCTUnwrap(canvas.ground), wash = try XCTUnwrap(canvas.wash)
+        canvas.take(PKInkingTool(.marker, color: yellow, width: 20), ruler: false, highlighterOnly: false)
+        let empty = PKStroke(ink: PKInk(.marker, color: yellow), path: PKStrokePath(controlPoints: [], creationDate: Date()))
+        ground.drawing = PKDrawing(strokes: ground.drawing.strokes + [empty])
+        XCTAssertEqual([ground.drawing.strokes.count, wash.marks.count, open.ink.count], [1, 1, 1])
+        XCTAssertFalse(open.document.undoManager.canUndo)
+        ground.drawing = PKDrawing(strokes: ground.drawing.strokes + [mark(y: 300, stamp: 3)])
+        XCTAssertEqual([ground.drawing.strokes.count, wash.marks.count, open.ink.count], [2, 2, 2], "the next one lands as ever")
+    }
+
     func testAStrokeTheHighlighterDrawsLandsOnTheWash() async throws {
         let open = try await OpenPage.open(self, ink: [line(y: 100, stamp: 1), mark(y: 100, stamp: 2)])
         let canvas = open.canvas, ground = try XCTUnwrap(canvas.ground), wash = try XCTUnwrap(canvas.wash)

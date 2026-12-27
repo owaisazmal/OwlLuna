@@ -52,10 +52,10 @@ extension EditorWindow {
         if let linkReturn, ids.contains(linkReturn.destination) { self.linkReturn = nil }
         var documents = park()
         for id in ids {
-            guard let document = DocumentRegistry.shared.document(for: id), !documents.contains(where: { $0 === document }) else { continue }
+            guard !isOpenElsewhere(id), let document = DocumentRegistry.shared.document(for: id), !documents.contains(where: { $0 === document }) else { continue }
             documents.append(document)
         }
-        for document in documents { await EditorScreen.putAway(document, store: store) }
+        await EditorScreen.putAway(documents, store: store)
     }
 }
 

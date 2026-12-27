@@ -572,4 +572,114 @@ final class InkLassoTests: XCTestCase {
         try await waitUntil(every: 0.1) { try showsInk(at: pastIt, in: controller) }
         XCTAssertTrue(try showsInk(at: pastIt, in: controller), "the canvas shows the line as long as it now is")
     }
+
+    // MARK: Steps taken together
+
+    private typealias Change = @MainActor (_ document: NotebookDocument, _ page: UUID) -> Void
+
+    private func step(_ document: NotebookDocument, _ change: () -> Void) {
+        document.undoManager.beginUndoGrouping()
+        change()
+        document.undoManager.endUndoGrouping()
+    }
+
+    private let eraseFirstLine: Change = { $0.updateInk([$1: PKDrawing(strokes: Array(($0.loadedInk($1)?.strokes ?? []).dropFirst()))], actionName: "Erase") }
+    private let changeColour: Change = {
+        $0.updateInk(InkRestyle.tinted([$1: [0, 1, 2]], 0x2255CCFF, in: [$1: $0.loadedInk($1) ?? PKDrawing()]), actionName: "Change Ink Colour")
+    }
+    private let changeWidth: Change = {
+        $0.updateInk(InkRestyle.lined([$1: [0, 1, 2]], .times(2), in: [$1: $0.loadedInk($1) ?? PKDrawing()]), actionName: "Change Ink Width")
+    }
+    private let addPage: Change = { document, _ in document.insertPages([document.manifest.defaults.newPage()], at: 2) }
+    private let movePage: Change = { document, _ in document.movePage(from: 0, to: 1) }
+
+    /// Makes `changes` to a page of three lines, an undo step each, catches its last line and undoes them all. Returns
+    /// how much is still caught and, once that is deleted, which lines are left.
+    private func undoing(_ changes: [Change], together: Bool) async throws -> (caught: Int, left: [Int]) {
+        let toolbox = Toolbox(defaults: nil)
+        toolbox.take(.lasso)
+        let (session, controller) = try await openEditor(pages: 2, ink: PKDrawing(strokes: [line(y: 100), line(y: 200), line(y: 300)]), toolbox: toolbox)
+        let document = session.document, page = document.pages[0].id
+        document.undoManager.groupsByEvent = false
+        for change in changes { step(document) { change(document, page) } }
+        let top = 16 + 808 * CGFloat(try XCTUnwrap(document.index(of: page)))
+        await waitUntil {
+            controller.catchInk(inside: [CGPoint(x: 0, y: top + 260), CGPoint(x: 600, y: top + 260), CGPoint(x: 600, y: top + 340), CGPoint(x: 0, y: top + 340)])
+            return session.inkSelectionCount == 1
+        }
+        XCTAssertEqual(session.inkSelectionCount, 1)
+
+        if together { document.takeSteps(-changes.count) } else { for _ in changes { document.undoManager.undo() } }
+        XCTAssertEqual(document.undoManager.redoCount, changes.count)
+        let caught = session.inkSelectionCount
+        if caught > 0 { step(document) { controller.deleteInkSelection() } }
+        return (caught, try XCTUnwrap(document.loadedInk(page)).strokes.map { Int($0.renderBounds.midY.rounded()) })
+    }
+
+    /// Together, the canvas is told of the pages first, with the new ink already in the document.
+    func testInkStaysCaughtThroughManyStepsAsItDoesOneAtATime() async throws {
+        let cases: [(name: String, changes: [Change], staysCaught: Bool)] = [
+            ("a line erased, a page added", [eraseFirstLine, addPage], false),
+            ("a page added, a line erased", [addPage, eraseFirstLine], false),
+            ("a line erased, the page moved", [eraseFirstLine, movePage], false),
+            ("two pages added", [addPage, addPage], true),
+            ("the page moved, a page added", [movePage, addPage], true),
+            ("the ink's colour changed, a page added", [changeColour, addPage], true),
+            ("the ink's width changed, the page moved", [changeWidth, movePage], true),
+        ]
+        for (name, changes, staysCaught) in cases {
+            for together in [false, true] {
+                let result = try await undoing(changes, together: together), how = "\(name), \(together ? "together" : "one at a time")"
+                XCTAssertEqual(result.caught, staysCaught ? 1 : 0, how)
+                XCTAssertEqual(result.left, staysCaught ? [100, 200] : [100, 200, 300], how)
+            }
+        }
+    }
+
+    /// Every page has its new ink before the canvas is told of the first.
+    func testManyStepsLetGoOfInkCaughtOnTwoPagesWhenOneLosesItsPlace() async throws {
+        let toolbox = Toolbox(defaults: nil)
+        toolbox.take(.lasso)
+        let (session, controller) = try await openEditor(pages: 2, ink: PKDrawing(strokes: [line(y: 100)]), toolbox: toolbox)
+        let document = session.document, first = document.pages[0].id, second = document.pages[1].id
+        document.undoManager.groupsByEvent = false
+        _ = await document.ink(second)
+        step(document) { document.updateInk([second: PKDrawing(strokes: [line(y: 100), line(y: 200), line(y: 300)])], actionName: "Ink") }
+        step(document) { eraseFirstLine(document, second) }
+        step(document) { changeColour(document, first) }
+        await waitUntil {
+            controller.catchInk(inside: everything)
+            return session.inkSelectionCount == 3
+        }
+        document.takeSteps(-1)
+        XCTAssertEqual(session.inkSelectionCount, 3, "a colour alone leaves it caught")
+        document.takeSteps(1)
+        document.takeSteps(-2)
+        XCTAssertEqual(session.inkSelectionCount, 0)
+    }
+
+    func testManyStepsThatTakeAPageAwayLetGoOfItsInk() async throws {
+        let toolbox = Toolbox(defaults: nil)
+        toolbox.take(.lasso)
+        let (session, controller) = try await openEditor(pages: 1, ink: PKDrawing(strokes: [line(y: 100)]), toolbox: toolbox)
+        let document = session.document, added = paper.newPage()
+        document.undoManager.groupsByEvent = false
+        step(document) { document.insertPages([added], at: 1, ink: [added.id: PKDrawing(strokes: [line(y: 100), line(y: 200), line(y: 300)])]) }
+        step(document) { addPage(document, added.id) }
+        await waitUntil {
+            controller.catchInk(inside: everything)
+            return session.inkSelectionCount == 4
+        }
+        document.takeSteps(-2)
+        XCTAssertEqual(document.pages.count, 1)
+        XCTAssertEqual(session.inkSelectionCount, 1, "what was caught on the page that stays is still caught")
+
+        document.takeSteps(2)
+        step(document) { eraseFirstLine(document, added.id) }
+        controller.catchInk(inside: everything)
+        XCTAssertEqual(session.inkSelectionCount, 3)
+        document.takeSteps(-3)
+        XCTAssertEqual(document.pages.count, 1)
+        XCTAssertEqual(session.inkSelectionCount, 0, "its line came back before it went, which lets go of everything")
+    }
 }

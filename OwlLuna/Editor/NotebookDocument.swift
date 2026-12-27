@@ -349,18 +349,16 @@ final class NotebookDocument {
     /// its ink in memory; one that hasn't leaves the whole change undone.
     @discardableResult
     func updateInk(_ changes: [UUID: PKDrawing], actionName: String) -> Bool {
-        guard !isReadOnly, !changes.isEmpty, changes.keys.allSatisfy({ inks[$0] != nil && index(of: $0) != nil }) else { return false }
-        applyInk(changes, actionName: actionName)
+        let before = inks.filter { changes[$0.key] != nil }.mapValues(\.drawing)
+        guard !isReadOnly, !changes.isEmpty, before.count == changes.count, changes.keys.allSatisfy({ index(of: $0) != nil }) else { return false }
+        applyInk(changes, replacing: before, actionName: actionName)
         return true
     }
 
-    private func applyInk(_ changes: [UUID: PKDrawing], actionName: String) {
-        var before: [UUID: PKDrawing] = [:]
-        for (pageID, drawing) in changes {
-            before[pageID] = inks[pageID]?.drawing ?? PKDrawing()
-            replaceInk(pageID, with: drawing)
-        }
-        undoManager.registerUndo(withTarget: self) { $0.applyInk(before, actionName: actionName) }
+    /// The step carries both sides, since the ink may be out of memory by the time it is undone or redone.
+    private func applyInk(_ changes: [UUID: PKDrawing], replacing before: [UUID: PKDrawing], actionName: String) {
+        for (pageID, drawing) in changes { replaceInk(pageID, with: drawing) }
+        undoManager.registerUndo(withTarget: self) { $0.applyInk(before, replacing: changes, actionName: actionName) }
         undoManager.setActionName(actionName)
     }
 
@@ -389,11 +387,13 @@ final class NotebookDocument {
         guard let run = stepRun else { return }
         stepRun?.inked = []
         stepRun?.restructured = false
-        if run.restructured { tellStructure() }
+        // Without their history, as `replaceInk` hands them over, and before a page laid out again takes its ink.
         for pageID in run.inked {
             guard let drawing = inks[pageID]?.drawing else { continue }
-            // Without its history, as `replaceInk` hands it over.
             inks[pageID]?.drawing = PKDrawing(strokes: drawing.strokes)
+        }
+        if run.restructured { tellStructure() }
+        for pageID in run.inked where inks[pageID] != nil {
             onInkChange?(pageID)
             inkObserver?.document(self, didReplaceInkOf: pageID)
         }
@@ -1004,8 +1004,10 @@ final class NotebookDocument {
     }
 
     /// Removes files of pages that are gone for good. Call after a successful flush when the editor closes.
+    /// The undo steps go too: one could bring a page back without its ink.
     func collectGarbage() async {
         guard !hasUnsavedChanges, !isReadOnly, !isSetAside else { return }
+        undoManager.removeAllActions()
         await package.collectGarbage(keeping: manifest)
     }
 }

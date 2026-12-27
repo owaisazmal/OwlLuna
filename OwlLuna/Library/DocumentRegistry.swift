@@ -9,11 +9,15 @@ final class DocumentRegistry {
     private struct Entry {
         weak var document: NotebookDocument?
         var sceneIdentifier: String?
+        var turn: Int
     }
 
     private var entries: [UUID: Entry] = [:]
     private var opening: [UUID: (task: Task<NotebookDocument, Error>, scene: String?)] = [:]
-    private var closing: [UUID: NotebookDocument] = [:]
+    /// Notebooks no editor holds any more that are still being saved.
+    private var closing: [UUID: (document: NotebookDocument, turn: Int)] = [:]
+    /// Numbers each opening and closing, so a close that waited can tell whether the notebook was opened since.
+    private var turns = 0
     /// Notebooks a sync is copying over right now. Opening one waits until it is let go.
     private var inHand: Set<UUID> = []
     /// How many changes the library has yet to write into each closed notebook's manifest.
@@ -31,7 +35,7 @@ final class DocumentRegistry {
     func document(for id: UUID) -> NotebookDocument? {
         if let document = entries[id]?.document { return document }
         entries[id] = nil
-        return closing[id]
+        return closing[id]?.document
     }
 
     func isOpening(_ id: UUID) -> Bool { opening[id] != nil }
@@ -113,9 +117,8 @@ final class DocumentRegistry {
     /// so two windows never write the same package through different documents.
     func open(_ id: UUID, root: StorageRoot, scene: String?,
               configure: @escaping @MainActor (NotebookDocument) -> Void) async throws -> NotebookDocument {
-        if let document = entries[id]?.document { return document }
-        if let document = closing.removeValue(forKey: id) {
-            entries[id] = Entry(document: document, sceneIdentifier: scene)
+        if let document = entries[id]?.document ?? closing.removeValue(forKey: id)?.document {
+            register(document, scene: scene)
             return told(document)
         }
         if let pending = opening[id] { return try await pending.task.value }
@@ -126,7 +129,7 @@ final class DocumentRegistry {
             while self.inHand.contains(id) || self.writing[id] != nil || self.tidying[id] != nil { try await Task.sleep(for: .milliseconds(20)) }
             let document = try await NotebookDocument.open(id, root: root)
             configure(document)
-            self.entries[id] = Entry(document: document, sceneIdentifier: scene)
+            self.register(document, scene: scene)
             return self.told(document)
         }
         opening[id] = (task, scene)
@@ -149,36 +152,53 @@ final class DocumentRegistry {
     }
 
     func register(_ document: NotebookDocument, scene: String?) {
-        entries[document.id] = Entry(document: document, sceneIdentifier: scene)
+        turns += 1
+        entries[document.id] = Entry(document: document, sceneIdentifier: scene, turn: turns)
     }
+
+    /// Which opening an open notebook is on: another once it has been opened again, and nil once it is not open.
+    func turn(of id: UUID) -> Int? { entries[id]?.document == nil ? nil : entries[id]?.turn }
 
     func unregister(_ id: UUID, document: NotebookDocument) {
         if entries[id]?.document === document { entries[id] = nil }
     }
 
     /// Clears out a closed notebook's old files after its editor has gone, holding back an open, a sync or a library write till then.
-    func tidy(_ id: UUID, _ work: @escaping @MainActor () async -> Void) {
+    @discardableResult
+    func tidy(_ id: UUID, _ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
         tidying[id, default: 0] += 1
-        Task {
+        return Task {
             await work()
             let left = (tidying[id] ?? 1) - 1
             tidying[id] = left > 0 ? left : nil
         }
     }
 
+    /// Its editor has gone and the document is about to be saved. It can still be found, and opening the notebook takes it back.
+    func startClosing(_ document: NotebookDocument) -> Int {
+        unregister(document.id, document: document)
+        turns += 1
+        closing[document.id] = (document, turns)
+        return turns
+    }
+
+    /// False if the notebook has been opened since `startClosing`: then it is for its new editor to save and close.
+    func endClosing(_ id: UUID, _ turn: Int) -> Bool {
+        guard closing[id]?.turn == turn else { return false }
+        closing[id] = nil
+        return true
+    }
+
     /// Keeps a closed document whose changes couldn't be saved alive and retrying, so nothing is dropped;
     /// opening the notebook again picks the same document back up.
     func keepUntilSaved(_ document: NotebookDocument, retryEvery interval: Duration = .seconds(15),
                         onSaved: @escaping @MainActor () -> Void) {
-        let id = document.id
-        unregister(id, document: document)
-        closing[id] = document
+        let id = document.id, turn = startClosing(document)
         Task {
-            while closing[id] === document, !(await document.flush(attempts: 1)) {
+            while closing[id]?.turn == turn, !(await document.flush(attempts: 1)) {
                 try? await Task.sleep(for: interval)
             }
-            guard closing[id] === document else { return }
-            closing[id] = nil
+            guard endClosing(id, turn) else { return }
             onSaved()
         }
     }
@@ -198,5 +218,5 @@ final class DocumentRegistry {
         return true
     }
 
-    var openDocuments: [NotebookDocument] { entries.values.compactMap(\.document) + closing.values }
+    var openDocuments: [NotebookDocument] { entries.values.compactMap(\.document) + closing.values.map(\.document) }
 }

@@ -1233,6 +1233,11 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// The stroke-end path. Ink past the page edge is kept but never shown: the slot clips it, and every
     /// renderer draws only the page rectangle.
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
+        let landed = isApplyingDrawing ? nil : canvasView.drawing.strokes.last
+        // PencilKit stops the app when a stroke with no points is asked for its date or its line, so one is taken off first.
+        if let landed, landed.path.isEmpty {
+            return applyingDrawing { canvasView.drawing = PKDrawing(strokes: canvasView.drawing.strokes.dropLast()) }
+        }
         guard let canvas = (canvasView as? PageCanvasView)?.owner, canvas.inkDidChange(), !isApplyingDrawing, canvas.isLoaded,
               let id = canvas.pageID else { return }
         // PencilKit draws the tiles again for ink it changes itself.
@@ -1242,7 +1247,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         if inkSelection[id] != nil { setInkSelection([:]) }
         ExternalDisplay.shared.trace(.landed, on: id, by: self)
         let before = document.loadedInk(id)
-        let rest = canvas === zoomCanvas ? nil : strokeHold.takeHold(for: canvasView.drawing.strokes.last)
+        let rest = canvas === zoomCanvas ? nil : strokeHold.takeHold(for: landed)
         let drawn = addedStroke(on: canvas, since: before)
         if pencilGesture(on: canvas, pageID: id, before: before, rest: rest) {
             // What a scribble left of handwriting that was waiting to be read still is.
@@ -1618,6 +1623,11 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     // MARK: Structure
 
     private func pagesDidChange() {
+        // Steps taken together have changed the ink too, so what is caught is compared before the layout notes it afresh.
+        if document.isTakingSteps, !holdsInk, !caughtInkIsInPlace {
+            dropInkTrial()
+            clearInkSelection()
+        }
         let updated = document.pages
         let updatedKeys = updated.map(SlotKey.init), currentKeys = pages.map(SlotKey.init)
         let titles = LinkTitles(pages: updated, notebooks: session.notebookTitles)
@@ -2827,9 +2837,15 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// leaves it caught, its box drawn round it again; one that moved strokes about lets it go.
     private func inkWasReplaced(onPage pageID: UUID) {
         dropInkTrial()
-        guard let before = caughtPages[pageID] else { return }
-        guard !holdsInk, let ink = document.loadedInk(pageID), InkLasso.sameStrokes(before, ink) else { return clearInkSelection() }
+        guard caughtPages[pageID] != nil else { return }
+        guard !holdsInk, caughtInkIsInPlace else { return clearInkSelection() }
         setInkSelection(inkSelection, turn: inkTurn)
+    }
+
+    /// Whether the pages still have the strokes they had when ink was caught. All of them are looked at, because steps
+    /// taken together change every page before the first is told of.
+    private var caughtInkIsInPlace: Bool {
+        caughtPages.allSatisfy { page, before in document.loadedInk(page).map { InkLasso.sameStrokes(before, $0) } ?? false }
     }
 
     /// Lets go of what the lasso caught, putting back any of it that was being held. What was being tried on it is settled.

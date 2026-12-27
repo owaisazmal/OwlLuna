@@ -80,9 +80,9 @@ final class UndoTurn {
     }
 
     /// PencilKit draws every drawing it is given, so the next steps wait until the last have been drawn, and are then
-    /// taken together, however many the wheel has passed.
+    /// taken together, however many the wheel has passed. Once the wheel is put away none are: a Pencil may be writing.
     private func takeSteps() {
-        guard !isDrawing, !isOver, wanted != at else { return }
+        guard session.undoTurn === self, !isDrawing, !isOver, wanted != at else { return }
         let before = at, page = session.document.takeSteps(wanted - at)
         note()
         // Steps that can't be taken are not asked for again.

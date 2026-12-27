@@ -54,7 +54,7 @@ Each slot clips its canvas, so ink past the page edge is kept but never shown. M
 
 On iPadOS 27 PencilKit shows a stroke that has just landed in a live layer and draws it into its tiles a moment later. A drawing given to the canvas in between (Undo, Redo, Snap Highlighter, a straightened shape) has its tiles filled from the drawing before, so a stroke taken away stays in sight until the next one lands. `PageCanvasView.mayShowGoneInk` marks such a canvas, and its tiles are drawn again once at rest after PencilKit's next render.
 
-`NotebookDocument` owns one `UndoManager`, and everything registers against the document, never a view, so undo survives canvas recycling. Each canvas returns a `CanvasUndoProxy` as its undo manager: PencilKit wraps each stroke's registration in its own group and calls private grouping API, and the proxy absorbs that and forwards undo and redo to the document. Filtering those registrations on the shared stack left an empty step per stroke, and deferring the group crashed. Undo hands the canvas a drawing with no history (`PKDrawing(strokes:)`), because given an earlier version of a drawing it has seen, PencilKit brings the later strokes back.
+`NotebookDocument` owns one `UndoManager`, and everything registers against the document, never a view, so undo survives canvas recycling. Each canvas returns a `CanvasUndoProxy` as its undo manager: PencilKit wraps each stroke's registration in its own group and calls private grouping API, and the proxy absorbs that and forwards undo and redo to the document. Filtering those registrations on the shared stack left an empty step per stroke, and deferring the group crashed. Undo hands the canvas a drawing with no history (`PKDrawing(strokes:)`), because given an earlier version of a drawing it has seen, PencilKit brings the later strokes back. A step carries a page's ink from before and after the change, because the page can be out of memory when the step is taken.
 
 Undo or Redo, held, brings out `UndoWheel`, and `UndoTurn` keeps where it stands. PencilKit draws every drawing it is given, one after another, so `NotebookDocument.takeSteps` takes any number of steps and tells the canvas once, and the next steps wait until that is drawn (`whenStepsAreDrawn`, a quarter of a second at most). An undo action that reads the canvas calls `showSteps` first. `HoldProbe` follows the held touch from the window, because a step can take the button away: undoing Circle to Select changes the bar. In Select Ink the bar reaches into the strip at the top where an iPad with windows takes a drag to move the window. An app can't refuse that, so there a drag from the top of the button can stop short, and the wheel stays out to be turned directly.
 
@@ -296,7 +296,7 @@ Only one window writes in a notebook. Anything that would show a notebook open i
 
 ## Saving and closing
 
-Saves are debounced by 1.2 s but always start within 5 s of the first unsaved edit. Pending and retry saves hold their document, so a change made as the editor closes is still written. If saving keeps failing the editor stays open; closing anyway leaves the document retrying in the registry, where reopening finds it. Saves touch the library index only when something the library shows changed.
+Saves are debounced by 1.2 s but always start within 5 s of the first unsaved edit. Pending and retry saves hold their document, so a change made as the editor closes is still written. If saving keeps failing the editor stays open; closing anyway leaves the document retrying in the registry, where reopening finds it. A tab closed behind the bar, or a window that went away, is saved the same way: the registry holds the document as closing (`startClosing`) until then. It numbers every opening and closing, so a close that had to wait can tell that the notebook was opened again, and leaves it and its files to the new editor. Saves touch the library index only when something the library shows changed.
 
 ## Launch
 
@@ -335,7 +335,7 @@ A file that fails to decode is renamed to `.corrupt` and never overwritten. Penc
 
 ### Garbage collection and deletes
 
-On close, after a successful save, files nothing references are removed. An asset is kept if its name appears anywhere in the manifest, including fields this build can't read. Only stale thumbnails are removed while a damaged manifest is set aside or after one was rebuilt from ink, since the damaged copy may be all that lists those files. Background jobs never recreate a deleted package. A permanent delete renames the package into `Deleting/` and removes it in the background; leftovers are swept at launch.
+On close, after a successful save, files nothing references are removed. The undo history is cleared first, because a step could bring a deleted page back without its ink. An asset is kept if its name appears anywhere in the manifest, including fields this build can't read. Only stale thumbnails are removed while a damaged manifest is set aside or after one was rebuilt from ink, since the damaged copy may be all that lists those files. Background jobs never recreate a deleted package. A permanent delete renames the package into `Deleting/` and removes it in the background; leftovers are swept at launch.
 
 ### Writing history
 
