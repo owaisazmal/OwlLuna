@@ -27,13 +27,13 @@ final class ScanUITests: XCTestCase {
 
         app.buttons["Add"].firstMatch.tap()
         app.buttons["Scan Documents…"].firstMatch.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Page 2 of 4'"), evaluatedWith: ribbon)], timeout: 20)
+        wait(for: ribbon, until: NSPredicate(format: "label == 'Page 2 of 4'"), timeout: 20)
         sleep(1)
         attach(app, "scan-in-notebook")
         app.buttons["editor.undo"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "label ENDSWITH 'of 2'"), evaluatedWith: ribbon)], timeout: 10)
+        wait(for: ribbon, until: NSPredicate(format: "label ENDSWITH 'of 2'"), timeout: 10)
         app.buttons["editor.redo"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "label ENDSWITH 'of 4'"), evaluatedWith: ribbon)], timeout: 10)
+        wait(for: ribbon, until: NSPredicate(format: "label ENDSWITH 'of 4'"), timeout: 10)
         app.buttons["editor.back"].tap()
         XCTAssertTrue(notebook.waitForExistence(timeout: 20))
 

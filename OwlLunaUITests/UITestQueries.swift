@@ -22,8 +22,17 @@ extension XCUIApplication {
     func firstPhotoInPicker() throws -> XCUIElement {
         // The pens in the tool tray are images in a scroll view too: the picker's are the ones called photos.
         let photo = scrollViews.images.matching(NSPredicate(format: "label CONTAINS[c] %@", "photo")).firstMatch
-        return try XCTUnwrap(photo.waitForExistence(timeout: 120) ? photo : nil,
-                             "the picker shows no photo; add one to an empty simulator with `xcrun simctl addmedia`")
+        let shown = try XCTUnwrap(photo.waitForExistence(timeout: 120) ? photo : nil,
+                                  "the picker shows no photo; add one to an empty simulator with `xcrun simctl addmedia`")
+        // While it fills it lays its photos out again, and for a moment there are none.
+        var frame: CGRect?
+        for _ in 0..<20 {
+            let last = frame
+            frame = (try? shown.snapshot())?.frame
+            if let frame, frame == last { break }
+            usleep(500_000)
+        }
+        return shown
     }
 
     /// Scrolls Settings on with a flick at its edge. A swipe from the middle can start on the Line Smoothness slip, where a finger that draws writes and the page stays put.
@@ -59,5 +68,34 @@ extension XCUIElement {
             unmoved = now == frame ? unmoved + 1 : 0
             frame = now
         }
+    }
+
+    /// For a button on a sheet or an alert after typing: the keyboard comes back about a second after the last letter, and a tap at that moment is lost.
+    func tapWhenStill() {
+        waitUntilStill()
+        tap()
+    }
+}
+
+@MainActor
+extension XCTestCase {
+    /// Waits until `element` satisfies `predicate`. On a slow runner one look can outlast the whole wait, which then gives up without an answer, so there is one more look at the end.
+    func wait(for element: XCUIElement, until predicate: NSPredicate, timeout: TimeInterval = 10, _ message: String = "",
+              file: StaticString = #filePath, line: UInt = #line) {
+        if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)], timeout: timeout) == .completed { return }
+        let start = message.isEmpty ? "" : message + ": "
+        guard element.exists else { return XCTFail("\(start)\(element) isn't there, waited for \(predicate)", file: file, line: line) }
+        if predicate.evaluate(with: element) { return }
+        XCTFail("\(start)waited for \(predicate), found '\(element.label)', '\(element.value as? String ?? "")'", file: file, line: line)
+    }
+}
+
+/// The app as every UI test starts it. `xcodebuild` has it copy its whole log to a terminal, and it stands still whenever that isn't read fast enough: on a slow runner queries timed out.
+@MainActor
+final class XCUIApplication: XCUIAutomation.XCUIApplication {
+    override func launch() {
+        // The benchmarks keep the copy, to compare with their earlier runs.
+        if !BenchReport.isOn { launchEnvironment["OS_ACTIVITY_DT_MODE"] = "NO" }
+        super.launch()
     }
 }

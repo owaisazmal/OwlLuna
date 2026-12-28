@@ -75,7 +75,8 @@ final class CardAreaUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         dragRightEdgeIn(app, by: 90)
         done.tap()
-        XCTAssertTrue(done.waitForNonExistence(timeout: 30), "both sides are cut again, and the editor is back")
+        // Done waits for the recogniser, which can stall again.
+        XCTAssertTrue(done.waitForNonExistence(timeout: 150), "both sides are cut again, and the editor is back")
         let narrower = shape(of: app)
         XCTAssertLessThan(narrower, made - 0.1, "the clipping shows less of the page's width")
         attach(app, "changed")

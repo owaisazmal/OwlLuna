@@ -64,7 +64,7 @@ final class AddPageAtEndUITests: XCTestCase {
         XCTAssertFalse(app.element("editor.pullToAdd").exists, "and its view goes")
 
         pullUp(app, by: 0.4)
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Page 4 of 4'"), evaluatedWith: ribbon)], timeout: 10)
+        wait(for: ribbon, until: NSPredicate(format: "label == 'Page 4 of 4'"), timeout: 10)
         let added = app.element("page.canvas.4"), last = app.element("page.canvas.3")
         XCTAssertTrue(added.waitForExistence(timeout: 5))
         XCTAssertTrue(last.exists)
@@ -75,7 +75,7 @@ final class AddPageAtEndUITests: XCTestCase {
         attach(app, "pulled-page-added")
 
         app.buttons["Undo"].firstMatch.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Page 3 of 3'"), evaluatedWith: ribbon)], timeout: 10)
+        wait(for: ribbon, until: NSPredicate(format: "label == 'Page 3 of 3'"), timeout: 10)
     }
 
     func testAFastFlingFromTheFootAddsNothing() throws {
@@ -95,18 +95,19 @@ final class AddPageAtEndUITests: XCTestCase {
         let app = XCUIApplication()
         let ribbon = openNotebook(app, flow: "single")
         XCTAssertFalse(app.element("page.canvas.2").exists, "one page at a time")
+        // Held at the end: on a slow machine a quick swipe is over before the page has moved far enough, and it springs back.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)), far = app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5))
         for page in 2...3 {
-            app.element("page.canvas.\(page - 1)").swipeLeft()
-            wait(for: [expectation(for: NSPredicate(format: "label == 'Page \(page) of 3'"), evaluatedWith: ribbon)], timeout: 10)
+            start.press(forDuration: 0.1, thenDragTo: far, withVelocity: 600, thenHoldForDuration: 0.4)
+            wait(for: ribbon, until: NSPredicate(format: "label == 'Page \(page) of 3'"), timeout: 10)
             sleep(1)
         }
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)), withVelocity: 300, thenHoldForDuration: 0.4)
         sleep(1)
         XCTAssertEqual(ribbon.label, "Page 3 of 3", "a short swipe past the last page falls back")
 
-        start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)), withVelocity: 300, thenHoldForDuration: 0.4)
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Page 4 of 4'"), evaluatedWith: ribbon)], timeout: 10)
+        start.press(forDuration: 0.1, thenDragTo: far, withVelocity: 300, thenHoldForDuration: 0.4)
+        wait(for: ribbon, until: NSPredicate(format: "label == 'Page 4 of 4'"), timeout: 10)
         XCTAssertTrue(app.element("page.canvas.4").waitForExistence(timeout: 5), "the new page is turned to")
         XCTAssertTrue(app.element("page.canvas.3").waitForNonExistence(timeout: 5))
         attach(app, "swiped-page-added")
@@ -120,7 +121,7 @@ final class AddPageAtEndUITests: XCTestCase {
         let card = app.buttons["editor.addPage"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         card.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Page 4 of 4'"), evaluatedWith: ribbon)], timeout: 10)
+        wait(for: ribbon, until: NSPredicate(format: "label == 'Page 4 of 4'"), timeout: 10)
         XCTAssertTrue(app.element("page.canvas.4").waitForExistence(timeout: 5))
         attach(app, "card-page-added")
     }

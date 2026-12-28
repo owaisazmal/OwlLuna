@@ -28,9 +28,7 @@ final class VoiceNoteUITests: XCTestCase {
     }
 
     private func wait(_ note: XCUIElement, says value: String, _ message: String = "", timeout: TimeInterval = 10) {
-        let said = expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: note)
-        let result = XCTWaiter().wait(for: [said], timeout: timeout)
-        XCTAssertEqual(result, .completed, "\(value) \(message): \(String(describing: note.exists ? note.value : nil))")
+        wait(for: note, until: NSPredicate(format: "value == %@", value), timeout: timeout, message)
     }
 
     /// A note nobody has named, in the state VoiceOver reads for it.
@@ -114,7 +112,7 @@ final class VoiceNoteUITests: XCTestCase {
         XCTAssertEqual(field.value as? String, "Prof's hint")
         attach(app, "note-rename")
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 11) + "Exam tip")
-        app.buttons["Save"].tap()
+        app.buttons["Save"].tapWhenStill()
         let named = app.buttons["Voice note, Exam tip"]
         XCTAssertTrue(named.waitForExistence(timeout: 5), "the label carries its new name")
         XCTAssertTrue(done.exists, "and stays picked up")

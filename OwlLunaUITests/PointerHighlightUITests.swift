@@ -53,7 +53,7 @@ final class PointerHighlightUITests: XCTestCase {
     private func check(_ tool: XCUIElement, named name: String, opens card: XCUIElement, in app: XCUIApplication) {
         let pens = (1...4).map { app.buttons["editor.tools.\($0)"] }, tray = app.element("editor.tools.tray")
         tool.tap()
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: tool)], timeout: 5)
+        wait(for: tool, until: NSPredicate(format: "isSelected == true"), timeout: 5)
         sleep(1)
         let toolBefore = tool.screenshot(), pensBefore = pens.map { $0.screenshot() }
         attach(tray, "\(name)-before")

@@ -58,7 +58,7 @@ final class OwnPaperUITests: XCTestCase {
         let field = app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText(" 2")
-        app.buttons["Save"].firstMatch.tap()
+        app.buttons["Save"].firstMatch.tapWhenStill()
         XCTAssertTrue(app.buttons["paper.mine.Lab Sheet 2"].waitForExistence(timeout: 5), "a paper can be renamed")
         app.buttons["Done"].firstMatch.tap()
 

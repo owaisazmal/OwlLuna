@@ -54,7 +54,7 @@ final class IncomingPDFUITests: XCTestCase {
         app.buttons["incomingPDF.slip.open"].tap()
         let ribbon = app.buttons["editor.ribbon"]
         XCTAssertTrue(ribbon.waitForExistence(timeout: 20))
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Page 2 of 4'"), evaluatedWith: ribbon)], timeout: 15)
+        wait(for: ribbon, until: NSPredicate(format: "label == 'Page 2 of 4'"), timeout: 15)
     }
 
     func testNewNotebookStillMakesANotebookOfThePDF() {
@@ -92,7 +92,7 @@ final class IncomingPDFUITests: XCTestCase {
         search.typeText("Field")
         XCTAssertTrue(app.buttons["incomingPDF.list.Studio Notes 2"].waitForNonExistence(timeout: 5), "the search narrows the list")
         attach("incoming-list")
-        app.buttons["incomingPDF.list.Field Journal 5"].tap()
+        app.buttons["incomingPDF.list.Field Journal 5"].tapWhenStill()
         XCTAssertTrue(labelled(app, "Added 3 pages to “Field Journal 5”").waitForExistence(timeout: 30))
     }
 
@@ -109,7 +109,7 @@ final class IncomingPDFUITests: XCTestCase {
         sleep(1)
         attach("incoming-over-editor")
         mine.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Page 2 of 4'"), evaluatedWith: ribbon)], timeout: 30)
+        wait(for: ribbon, until: NSPredicate(format: "label == 'Page 2 of 4'"), timeout: 30)
         XCTAssertFalse(app.element("incomingPDF.slip").exists, "the notebook is already open, so no slip to open it")
     }
 
@@ -129,6 +129,6 @@ final class IncomingPDFUITests: XCTestCase {
         attach("incoming-slip-over-editor")
         XCTAssertEqual(ribbon.label, "Page 1 of 1", "the notebook on show is left alone")
         open.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Page 3 of 5'"), evaluatedWith: app.buttons["editor.ribbon"])], timeout: 30)
+        wait(for: app.buttons["editor.ribbon"], until: NSPredicate(format: "label == 'Page 3 of 5'"), timeout: 30)
     }
 }

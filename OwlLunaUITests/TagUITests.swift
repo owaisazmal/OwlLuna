@@ -43,7 +43,7 @@ final class TagUITests: XCTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: 10))
         app.buttons["editor.back"].tap()
         XCTAssertTrue(notebook.waitForExistence(timeout: 15))
-        wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'tagged Exam'"), evaluatedWith: notebook)], timeout: 10)
+        wait(for: notebook, until: NSPredicate(format: "label CONTAINS 'tagged Exam'"), timeout: 10)
 
         let tag = app.descendants(matching: .any)["tag.Exam"]
         if !tag.exists || !tag.isHittable { app.buttons["ToggleSidebar"].firstMatch.tap() }

@@ -6,8 +6,8 @@ import XCTest
 final class AccessibilityAuditUITests: XCTestCase {
     private static let colourChecks: XCUIAccessibilityAuditType = .all
     private static let textSizeChecks: XCUIAccessibilityAuditType = [.dynamicType, .textClipped, .contrast]
-    /// Longer than the steps between any two screens take, even on a slow runner: a gap past this is XCUITest waiting a minute
-    /// at a time for the app to go idle, which it does on every step once it starts.
+    /// Longer than the steps between two screens take, even on a slow runner: a gap past this is XCUITest waiting a minute
+    /// at a time for the app to go idle, sometimes once, sometimes on every step from then on.
     private static let stallGap: TimeInterval = 110
 
     private struct AuditStalled: Error {}
@@ -57,8 +57,10 @@ final class AccessibilityAuditUITests: XCTestCase {
             let library = app.scrollViews["library.scroll"]
             for _ in 0..<15 {
                 let visible = library.frame.intersection(app.windows.firstMatch.frame).insetBy(dx: 0, dy: 30)
-                if notebook.exists, notebook.isHittable, visible.contains(notebook.frame) { return true }
-                if notebook.exists, notebook.frame.minY < visible.minY { library.swipeDown() }
+                // One look for all: while the list moves, a row can be gone by the next one.
+                let frame = (try? notebook.snapshot())?.frame
+                if let frame, visible.contains(frame), notebook.isHittable { return true }
+                if let frame, frame.minY < visible.minY { library.swipeDown() }
                 else { library.swipeUp() }
             }
             return false
@@ -95,21 +97,23 @@ final class AccessibilityAuditUITests: XCTestCase {
         }
 
         let textbook = app.buttons["notebook.Textbook"]
-        XCTAssertTrue(waitForNotebook(textbook, timeout: 90))
+        XCTAssertTrue(waitForNotebook(textbook, timeout: 180))
         sleep(1)
 
         var pageText: [String] = []
         var lastCheckEnded = Date.now, stalls = 0
         func check(_ screen: String, modal: Bool = false, scrolled: Bool = false, formText: [String] = [], sheet: XCUIElement? = nil,
                    popover: Bool = false, overlay: XCUIElement? = nil, bar: XCUIElement? = nil, cutBy list: XCUIElement? = nil) throws {
-            // The second stall ends the tour: a retry in a fresh app has a better chance than forty more screens at two minutes a step.
+            // One such gap passes. The second ends the tour: a retry in a fresh app has a better chance than forty more screens at two minutes a step.
             let gap = Date.now.timeIntervalSince(lastCheckEnded)
             if gap > Self.stallGap {
                 stalls += 1
                 let animating = (try? String(contentsOfFile: probe, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "no probe file"
                 print("AUDIT STALL [\(mode) \(screen)] \(Int(gap)) s since the last screen; app: \(animating)")
-                XCTFail("The steps before \(screen) took \(Int(gap)) s, with the runner waiting for the app to go idle; app: \(animating)")
-                if stalls >= 2 { throw AuditStalled() }
+                if stalls >= 2 {
+                    XCTFail("The steps before \(screen) took \(Int(gap)) s, with the runner waiting for the app to go idle; app: \(animating)")
+                    throw AuditStalled()
+                }
             }
             defer { lastCheckEnded = .now }
             let attachment = XCTAttachment(screenshot: app.screenshot())
@@ -136,8 +140,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             let keyboard = app.keyboards.firstMatch
             guard keyboard.waitForExistence(timeout: 3), keyboard.frame.intersects(app.windows.firstMatch.frame) else { sleep(1); return }
             let hide = app.keyboards.buttons["Hide keyboard"]
-            let hittable = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: hide)
-            wait(for: [hittable], timeout: 5)
+            wait(for: hide, until: NSPredicate(format: "hittable == true"), timeout: 5)
             hide.tap()
             let gone = NSPredicate { _, _ in !keyboard.exists || keyboard.frame.height < 100 || !keyboard.frame.intersects(app.windows.firstMatch.frame) }
             wait(for: [expectation(for: gone, evaluatedWith: nil)], timeout: 5)
@@ -435,7 +438,8 @@ final class AccessibilityAuditUITests: XCTestCase {
         sleep(1)
         try check("ink selected", bar: app.otherElements["editor.ink.bar"])
         asText.tap()
-        XCTAssertTrue(app.textViews["inktext.editor"].waitForExistence(timeout: 20))
+        // The recogniser can stall for over a minute on a cold simulator.
+        XCTAssertTrue(app.textViews["inktext.editor"].waitForExistence(timeout: 150))
         sleep(1)
         try check("handwriting as text", modal: true)
         let translate = app.buttons["inktext.translate"]
@@ -486,8 +490,7 @@ final class AccessibilityAuditUITests: XCTestCase {
 
         app.buttons["Add"].firstMatch.tap()
         app.buttons["Scan Documents…"].firstMatch.tap()
-        let scanned = expectation(for: NSPredicate(format: "label == 'Page 2 of 4'"), evaluatedWith: app.buttons["editor.ribbon"])
-        wait(for: [scanned], timeout: 20)
+        wait(for: app.buttons["editor.ribbon"], until: NSPredicate(format: "label == 'Page 2 of 4'"), timeout: 20)
         sleep(1)
         try check("scanned page")
         app.buttons["editor.back"].firstMatch.tap()

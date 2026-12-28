@@ -39,12 +39,12 @@ final class LibrarySelectionBarUITests: XCTestCase {
             swipes += 1
         }
         notebook.tap()
-        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: favourite)], timeout: 5)
+        wait(for: favourite, until: NSPredicate(format: "isEnabled == true"), timeout: 5)
         return notebook
     }
 
     private func wait(for notebook: XCUIElement, _ format: String) {
-        wait(for: [expectation(for: NSPredicate(format: format), evaluatedWith: notebook)], timeout: 10)
+        wait(for: notebook, until: NSPredicate(format: format), timeout: 10)
     }
 
     /// iOS moves bottom-bar actions that don't fit behind a button that lists only some of them, so a narrow screen has a strip of the app's own.
@@ -128,7 +128,7 @@ final class LibrarySelectionBarUITests: XCTestCase {
         field.tap()
         field.typeText("exam\n")
         XCTAssertTrue(app.buttons["tags.chip.exam"].waitForExistence(timeout: 5))
-        app.buttons["tags.done"].tap()
+        app.buttons["tags.done"].tapWhenStill()
         XCTAssertTrue(selectionEnds(in: app), "tagging ends the selection")
         wait(for: notebook, "label CONTAINS 'tagged exam'")
 

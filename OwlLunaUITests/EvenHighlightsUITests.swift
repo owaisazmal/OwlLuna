@@ -60,7 +60,7 @@ final class EvenHighlightsUITests: XCTestCase {
         XCTAssertTrue(canvas.waitForExistence(timeout: 20))
         let highlighter = app.buttons["editor.tools.4"], eraser = app.buttons["editor.tools.eraser"], even = app.switches["editor.tools.pen.even"]
         func strokes(_ count: Int) {
-            wait(for: [expectation(for: NSPredicate(format: "value == '\(count) strokes'"), evaluatedWith: canvas)], timeout: 5)
+            wait(for: canvas, until: NSPredicate(format: "value == '\(count) strokes'"), timeout: 5)
         }
         func closeOptions(_ element: XCUIElement) {
             canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.2)).tap()
@@ -79,9 +79,9 @@ final class EvenHighlightsUITests: XCTestCase {
 
         // A pen's line, a highlight along a line of print and one down across both. PencilKit's own get darker where they cross.
         drag(on: canvas, from: at(72, line: 6), to: at(300, line: 6))
-        wait(for: [expectation(for: NSPredicate(format: "value == '1 stroke'"), evaluatedWith: canvas)], timeout: 5)
+        wait(for: canvas, until: NSPredicate(format: "value == '1 stroke'"), timeout: 5)
         highlighter.tap()
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: highlighter)], timeout: 5)
+        wait(for: highlighter, until: NSPredicate(format: "isSelected == true"), timeout: 5)
         drag(on: canvas, from: at(74, line: 5), to: at(260, line: 5))
         strokes(2)
         drag(on: canvas, from: at(160, line: 3), to: at(160, line: 7.5))
@@ -122,7 +122,7 @@ final class EvenHighlightsUITests: XCTestCase {
         let landed = try look(on: canvas, from: second.cross.from, to: second.cross.to, in: app), below = try look(on: canvas, from: second.down.from, to: second.down.to, in: app)
         for channel in 0..<3 { XCTAssertEqual(landed.most[channel], below.most[channel], accuracy: 2, "a highlight drawn with it on: \(landed.most) and \(below.most)") }
         eraser.tap()
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: eraser)], timeout: 5)
+        wait(for: eraser, until: NSPredicate(format: "isSelected == true"), timeout: 5)
         sleep(1)
         try assertEven("with the eraser in hand")
         attach(app, "even-colour-eraser-in-hand")

@@ -17,8 +17,7 @@ final class ToolsCardUITests: XCTestCase {
     }
 
     private func waitUntilSelected(_ element: XCUIElement, _ selected: Bool = true, _ message: String) {
-        let done = expectation(for: NSPredicate(format: "isSelected == %@", NSNumber(value: selected)), evaluatedWith: element)
-        XCTAssertEqual(XCTWaiter().wait(for: [done], timeout: 5), .completed, message)
+        wait(for: element, until: NSPredicate(format: "isSelected == %@", NSNumber(value: selected)), timeout: 5, message)
     }
 
     private func strokeCount(_ canvas: XCUIElement) -> Int {

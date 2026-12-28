@@ -46,19 +46,25 @@ final class HighlightUndoUITests: XCTestCase {
         XCTAssertTrue(canvas.waitForExistence(timeout: 20))
         let highlighter = app.buttons["editor.tools.4"], undo = app.buttons["editor.undo"]
         highlighter.tap()
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: highlighter)], timeout: 5)
+        wait(for: highlighter, until: NSPredicate(format: "isSelected == true"), timeout: 5)
         func value(_ text: String) {
-            wait(for: [expectation(for: NSPredicate(format: "value == %@", text), evaluatedWith: canvas)], timeout: 5)
+            wait(for: canvas, until: NSPredicate(format: "value == %@", text), timeout: 5)
         }
         // In the margin, clear of the print, so nothing snaps it to text.
         func highlight(line: CGFloat) {
             canvas.coordinate(withNormalizedOffset: at(380, line: line))
                 .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: at(560, line: line)), withVelocity: 600, thenHoldForDuration: 0)
         }
+        /// Undoes the stroke as soon as it is there: before it has landed, Undo would leave it, or take the one before.
+        func undoAtOnce(at strokes: String) {
+            let deadline = Date().addingTimeInterval(10)
+            while canvas.value as? String != strokes, Date() < deadline {}
+            undo.tap()
+        }
 
         // Undo straight away: PencilKit still draws the stroke that landed live for a moment.
         highlight(line: 9)
-        undo.tap()
+        undoAtOnce(at: "1 stroke")
         value("Empty")
         sleep(2)
         attach(app, "undone-on-an-emptied-page")
@@ -68,7 +74,7 @@ final class HighlightUndoUITests: XCTestCase {
         value("1 stroke")
         sleep(3)
         highlight(line: 9)
-        undo.tap()
+        undoAtOnce(at: "2 strokes")
         value("1 stroke")
         sleep(2)
         attach(app, "undone-beside-another")

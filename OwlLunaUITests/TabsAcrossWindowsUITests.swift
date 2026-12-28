@@ -32,13 +32,11 @@ final class TabsAcrossWindowsUITests: XCTestCase {
     private func expectWindow(_ number: String, in app: XCUIApplication, _ message: String = "") {
         let label = app.staticTexts["debug.window.number"]
         XCTAssertTrue(label.waitForExistence(timeout: 10))
-        let front = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", number), object: label)
-        XCTAssertEqual(XCTWaiter.wait(for: [front], timeout: 10), .completed, message.isEmpty ? "window \(number) is in front" : message)
+        wait(for: label, until: NSPredicate(format: "label == %@", number), timeout: 10, message.isEmpty ? "window \(number) is in front" : message)
     }
 
     private func expectTitle(_ title: String, in app: XCUIApplication, _ message: String = "") {
-        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", title), object: app.buttons["editor.title"])
-        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 15), .completed, message.isEmpty ? "\(title) is on show" : message)
+        wait(for: app.buttons["editor.title"], until: NSPredicate(format: "label BEGINSWITH %@", title), timeout: 15, message.isEmpty ? "\(title) is on show" : message)
     }
 
     private func open(_ title: String, in app: XCUIApplication) {
@@ -161,7 +159,7 @@ final class TabsAcrossWindowsUITests: XCTestCase {
         XCUIDevice.shared.system.open(URL(string: "owlluna://today")!)
         expectWindow("2", in: app, "the window that has the notebook open comes forward")
         expectTitle("Journal", in: app)
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Page 4 of 4'"), evaluatedWith: app.buttons["editor.ribbon"])], timeout: 10)
+        wait(for: app.buttons["editor.ribbon"], until: NSPredicate(format: "label == 'Page 4 of 4'"), timeout: 10)
         otherWindow("1", in: app)
         expectTitle("Physics II 3", in: app, "the first window still has its notebook open")
         attach("first-window-after")
@@ -182,7 +180,7 @@ final class TabsAcrossWindowsUITests: XCTestCase {
         expectWindow("2", in: app, "the window that has the notebook open comes forward")
         expectTitle("Journal", in: app)
         XCTAssertFalse(app.buttons["tabs.add"].exists)
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Page 4 of 4'"), evaluatedWith: app.buttons["editor.ribbon"])], timeout: 10)
+        wait(for: app.buttons["editor.ribbon"], until: NSPredicate(format: "label == 'Page 4 of 4'"), timeout: 10)
         attach("second-window-forward")
         otherWindow("1", in: app)
         expectTitle("Recipes 4", in: app, "the first window still shows what it showed")

@@ -47,14 +47,11 @@ final class InkStyleUITests: XCTestCase {
     }
 
     private func waitUntilSelected(_ element: XCUIElement) {
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: element)], timeout: 5)
+        wait(for: element, until: NSPredicate(format: "isSelected == true"), timeout: 5)
     }
 
     private func waitForValue(_ value: String, of element: XCUIElement, _ message: String) {
-        let done = expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: element)
-        if XCTWaiter().wait(for: [done], timeout: 8) != .completed {
-            XCTFail("\(message): wanted \(value), found \(element.value as? String ?? "nothing")")
-        }
+        wait(for: element, until: NSPredicate(format: "value == %@", value), timeout: 8, message)
     }
 
     /// A line 120 points long, centred on `centre`, with the pen in hand.
@@ -144,8 +141,7 @@ final class InkStyleUITests: XCTestCase {
         // The ink follows the hue strip while it slides.
         hue.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: hue.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)), withVelocity: 150, thenHoldForDuration: 0.2)
-        let mixed = expectation(for: NSPredicate(format: "value != 'Red'"), evaluatedWith: colourRow)
-        wait(for: [mixed], timeout: 8)
+        wait(for: colourRow, until: NSPredicate(format: "value != 'Red'"), timeout: 8)
         let third = colourRow.value as? String ?? ""
         XCTAssertTrue(custom.isSelected, "a mixed colour rings Custom Colour")
         closeCards(clearOf: [cardFrame, hue.frame, red.frame, custom.frame])
@@ -261,8 +257,7 @@ final class InkStyleUITests: XCTestCase {
         XCTAssertEqual(strip.value as? String, widthRow.value as? String, "it reads out the width")
         let before = points(widthRow).first ?? 0
         plus.tap()
-        let after = expectation(for: NSPredicate(format: "value != %@", InkStyleUITests.name(before)), evaluatedWith: widthRow)
-        wait(for: [after], timeout: 8)
+        wait(for: widthRow, until: NSPredicate(format: "value != %@", InkStyleUITests.name(before)), timeout: 8)
         XCTAssertEqual(points(widthRow).first ?? 0, before * 1.1, accuracy: 0.15, "a step is a tenth broader")
         closeCards(clearOf: [cardFrame, strip.frame, plus.frame])
         app.buttons["editor.ink.done"].tap()
@@ -333,8 +328,7 @@ final class InkStyleUITests: XCTestCase {
         XCTAssertLessThan(plus.frame.midX, minus.frame.midX, "Broader is on the left")
         strip.coordinate(withNormalizedOffset: CGVector(dx: 0.61, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: strip.coordinate(withNormalizedOffset: CGVector(dx: 0.38, dy: 0.5)), withVelocity: 200, thenHoldForDuration: 0.2)
-        let slid = expectation(for: NSPredicate(format: "value != %@", InkStyleUITests.name(first)), evaluatedWith: widthRow)
-        wait(for: [slid], timeout: 8)
+        wait(for: widthRow, until: NSPredicate(format: "value != %@", InkStyleUITests.name(first)), timeout: 8)
         XCTAssertGreaterThan(points(widthRow).first ?? 0, first * 1.3, "sliding left makes the line broader")
         attach("width-drawer-right-to-left")
         closeCards(clearOf: [cardFrame, strip.frame])

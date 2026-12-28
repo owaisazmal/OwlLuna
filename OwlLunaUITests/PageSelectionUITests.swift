@@ -40,8 +40,7 @@ final class PageSelectionUITests: XCTestCase {
     }
 
     private func waitUntil(_ element: XCUIElement, isTicked ticked: Bool, _ message: String) {
-        let predicate = NSPredicate(format: "selected == %@", NSNumber(value: ticked))
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)], timeout: 5), .completed, message)
+        wait(for: element, until: NSPredicate(format: "selected == %@", NSNumber(value: ticked)), timeout: 5, message)
     }
 
     /// The places that are ticked, read off the tiles.
@@ -55,9 +54,9 @@ final class PageSelectionUITests: XCTestCase {
         waitUntil(tile(number), isTicked: true, "Select ticks the page that was held")
     }
 
-    /// A slow drag from one tile to another, held long enough at the start for the page to lift.
+    /// A slow drag from one tile to another, held long enough at the start for the page to lift and at the end for the app to take it.
     private func drag(_ from: Int, onto target: Int) {
-        tile(from).press(forDuration: 1, thenDragTo: tile(target), withVelocity: 220, thenHoldForDuration: 0.6)
+        tile(from).press(forDuration: 1, thenDragTo: tile(target), withVelocity: 220, thenHoldForDuration: 2)
     }
 
     func testSelectingStartsFromAHeldPagesCardAndATapTicks() throws {

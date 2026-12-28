@@ -39,7 +39,7 @@ final class ShapePointsUITests: XCTestCase {
         let button = app.buttons["editor.tools.shape.\(kind)"]
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         button.tap()
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: button)], timeout: 5)
+        wait(for: button, until: NSPredicate(format: "isSelected == true"), timeout: 5)
     }
 
     func testAHeldLineAndRectangleAreReshapedByTheirPoints() throws {

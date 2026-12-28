@@ -22,7 +22,7 @@ final class ShapeStripUITests: XCTestCase {
     }
 
     private func waitUntilSelected(_ element: XCUIElement, _ selected: Bool = true) {
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == %@", NSNumber(value: selected)), evaluatedWith: element)], timeout: 5)
+        wait(for: element, until: NSPredicate(format: "isSelected == %@", NSNumber(value: selected)), timeout: 5)
     }
 
     private func drag(_ canvas: XCUIElement, _ from: CGVector, _ to: CGVector) {

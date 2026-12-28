@@ -50,7 +50,7 @@ final class NotebookFileUITests: XCTestCase {
         XCTAssertTrue(ribbon.exists, "the notebook on show stays open")
         XCTAssertEqual(ribbon.label, "Page 1 of 1")
         open.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Page 1 of 2'"), evaluatedWith: app.buttons["editor.ribbon"])], timeout: 30)
+        wait(for: app.buttons["editor.ribbon"], until: NSPredicate(format: "label == 'Page 1 of 2'"), timeout: 30)
     }
 
     func testANotebookAndASelectionLeaveAsOneFile() {

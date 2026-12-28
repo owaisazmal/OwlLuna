@@ -360,11 +360,11 @@ struct InkWidthDrawer: View {
 }
 
 /// A plate icon that says when it is pressed and let go, so a hold can be put down as one step.
-private struct HeldPlate: ButtonStyle {
+private struct HeldPlate: AppButtonStyle {
     let held: (Bool) -> Void
 
-    func makeBody(configuration: Configuration) -> some View {
-        PlateIconButtonStyle().makeBody(configuration: configuration)
+    func look(_ configuration: ButtonStyleConfiguration) -> some View {
+        PlateIconButtonStyle().look(configuration)
             .onChange(of: configuration.isPressed) { _, pressed in held(pressed) }
     }
 }

@@ -150,6 +150,7 @@ private struct RecordingRow: View {
                         .foregroundStyle(Color.ink)
                         .accessibilityHidden(true)
                     PlaybackScrubber(time: recorder.currentTime, duration: recording.duration) { recorder.seek(to: $0) }
+                        .ledgerSwipeExempt()
                         .accessibilityIdentifier("recording.position.\(number)")
                     PlaybackSpeedMenu(recorder: recorder)
                         .accessibilityIdentifier("recording.speed.\(number)")

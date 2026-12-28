@@ -53,11 +53,11 @@ final class PicturePasteUITests: XCTestCase {
         first.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.1)).press(forDuration: 1)
         XCTAssertTrue(after.waitForExistence(timeout: 5))
         after.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label != %@ AND label BEGINSWITH 'Page 2 of '", pages), evaluatedWith: ribbon)], timeout: 20)
+        wait(for: ribbon, until: NSPredicate(format: "label != %@ AND label BEGINSWITH 'Page 2 of '", pages), timeout: 20)
         sleep(1)
         attach(app, "picture-pasted-as-page")
         app.buttons["editor.undo"].tap()
         let total = pages.components(separatedBy: " of ").last ?? ""
-        wait(for: [expectation(for: NSPredicate(format: "label ENDSWITH %@", " of " + total), evaluatedWith: ribbon)], timeout: 10)
+        wait(for: ribbon, until: NSPredicate(format: "label ENDSWITH %@", " of " + total), timeout: 10)
     }
 }

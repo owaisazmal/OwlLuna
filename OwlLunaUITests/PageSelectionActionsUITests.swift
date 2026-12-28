@@ -48,9 +48,7 @@ final class PageSelectionActionsUITests: XCTestCase {
     private var actions: [XCUIElement] { ["move", "duplicate", "tags", "delete"].map { app.buttons["navigator.selection.\($0)"] } }
 
     private func wait(_ element: XCUIElement, _ format: String, _ value: String, _ message: String = "") {
-        let predicate = NSPredicate(format: format, value)
-        let met = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)], timeout: 10)
-        XCTAssertEqual(met, .completed, "\(message) (\(element.label), \(element.value as? String ?? ""))")
+        wait(for: element, until: NSPredicate(format: format, value), message)
     }
 
     private func startSelecting(at number: Int) {

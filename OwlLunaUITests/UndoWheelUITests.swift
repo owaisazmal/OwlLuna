@@ -53,7 +53,7 @@ final class UndoWheelUITests: XCTestCase {
 
     private func waitForValue(_ value: String, _ message: String = "") {
         XCTAssertTrue(wheel.waitForExistence(timeout: 5), message)
-        wait(for: [expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: wheel)], timeout: 5)
+        wait(for: wheel, until: NSPredicate(format: "value == %@", value), timeout: 5)
     }
 
     private func putAway() {

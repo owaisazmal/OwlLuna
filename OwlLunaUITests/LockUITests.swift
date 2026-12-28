@@ -35,7 +35,7 @@ final class LockUITests: XCTestCase {
         notebook.press(forDuration: 1.2)
         app.buttons["Lock…"].firstMatch.tap()
         let locked = NSPredicate(format: "label CONTAINS 'locked'")
-        wait(for: [expectation(for: locked, evaluatedWith: notebook)], timeout: 10)
+        wait(for: notebook, until: locked, timeout: 10)
         attach(app, "locked-cover")
 
         // Face ID was used up locking it, so now it refuses.
@@ -85,7 +85,7 @@ final class LockUITests: XCTestCase {
         sleep(1)
         app.buttons["editor.back"].tap()
         XCTAssertTrue(notebook.waitForExistence(timeout: 15))
-        wait(for: [expectation(for: NSPredicate(format: "NOT (label CONTAINS 'locked')"), evaluatedWith: notebook)], timeout: 10)
+        wait(for: notebook, until: NSPredicate(format: "NOT (label CONTAINS 'locked')"), timeout: 10)
         search("hello")
         XCTAssertTrue(notebook.waitForExistence(timeout: 10), "with the lock off, its handwriting is searched again")
     }

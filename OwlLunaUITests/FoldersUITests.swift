@@ -35,15 +35,15 @@ final class FoldersUITests: XCTestCase {
         XCTAssertTrue(physics.waitForExistence(timeout: 10))
     }
 
-    /// Drops `element` on the middle of `target`, or as many points above it.
+    /// Drops `element` on the middle of `target`, or as many points above it. It is held there until the app has said that it takes it, which on a slow runner can be a second later: let go before, it flies back.
     private func drag(_ element: XCUIElement, to target: XCUIElement, above: CGFloat = 0) {
         let middle = CGVector(dx: 0.4, dy: 0.5)
         element.coordinate(withNormalizedOffset: middle)
-            .press(forDuration: 1, thenDragTo: target.coordinate(withNormalizedOffset: middle).withOffset(CGVector(dx: 0, dy: -above)), withVelocity: 220, thenHoldForDuration: 0.6)
+            .press(forDuration: 1, thenDragTo: target.coordinate(withNormalizedOffset: middle).withOffset(CGVector(dx: 0, dy: -above)), withVelocity: 220, thenHoldForDuration: 2)
     }
 
     private func wait(for element: XCUIElement, _ format: String, _ message: String) {
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: format), object: element)], timeout: 10), .completed, message)
+        wait(for: element, until: NSPredicate(format: format), message)
     }
 
     func testNewFolderAsksWhatItGoesInside() {
@@ -149,7 +149,7 @@ final class FoldersUITests: XCTestCase {
         let name = app.textFields["Name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.typeText("Labs")
-        app.buttons["Create"].tap()
+        app.buttons["Create"].tapWhenStill()
         let labs = app.descendants(matching: .any)["folder.Labs"]
         XCTAssertTrue(labs.waitForExistence(timeout: 5), "the new folder is listed under its parent")
         XCTAssertGreaterThan(labs.frame.minY, physics.frame.minY)

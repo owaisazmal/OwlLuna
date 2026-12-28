@@ -106,6 +106,19 @@ extension View {
     func ledgerSwipe<Actions: View>(@ViewBuilder actions: @escaping () -> Actions) -> some View {
         modifier(LedgerSwipe(actions: actions))
     }
+
+    /// For a slider in a row with `ledgerSwipe`: a drag that starts on it leaves the row where it is.
+    func ledgerSwipeExempt() -> some View {
+        background {
+            GeometryReader { Color.clear.preference(key: LedgerSwipeExempt.self, value: $0.frame(in: .named(LedgerSwipeExempt.row))) }
+        }
+    }
+}
+
+private struct LedgerSwipeExempt: PreferenceKey {
+    static let row = "ledger-row"
+    static let defaultValue = CGRect.null
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { value = value.union(nextValue()) }
 }
 
 private struct LedgerSwipe<Actions: View>: ViewModifier {
@@ -114,6 +127,7 @@ private struct LedgerSwipe<Actions: View>: ViewModifier {
     @State private var start: CGFloat?
     @State private var passes = false
     @State private var width: CGFloat = 0
+    @State private var exempt = CGRect.null
     @Environment(\.layoutDirection) private var direction
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -125,6 +139,8 @@ private struct LedgerSwipe<Actions: View>: ViewModifier {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(LedgerMetrics.inset)
             .frame(minHeight: 44)
+            .coordinateSpace(.named(LedgerSwipeExempt.row))
+            .onPreferenceChange(LedgerSwipeExempt.self) { exempt = $0 }
             .background(Color.board)
             .overlay { if pulled > 0 { Color.clear.contentShape(Rectangle()).onTapGesture { settle(open: false) } } }
             .offset(x: -pulled * turn)
@@ -147,6 +163,7 @@ private struct LedgerSwipe<Actions: View>: ViewModifier {
     private func pull(_ drag: DragGesture.Value, turn: CGFloat) {
         guard width > 0, !passes else { return }
         if start == nil {
+            guard pulled > 0 || !exempt.contains(drag.startLocation) else { return }
             guard abs(drag.translation.width) > abs(drag.translation.height) else { return passes = true }
             start = pulled
         }

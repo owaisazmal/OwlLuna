@@ -39,7 +39,7 @@ final class LibraryTopTapUITests: XCTestCase {
                 XCTAssertTrue(app.buttons["Date Created"].firstMatch.waitForExistence(timeout: 5), "a tap on Sort's top edge opens its menu")
                 XCTAssertEqual(notebook.frame.minY, scrolled, accuracy: 1, "and the library stays where it was")
             default:
-                wait(for: [expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: search)], timeout: 5)
+                wait(for: search, until: NSPredicate(format: "hasKeyboardFocus == true"), timeout: 5)
                 XCTAssertEqual(notebook.frame.minY, scrolled, accuracy: 1, "a tap on the search field's top edge leaves the library where it was")
             }
             app.terminate()
@@ -88,7 +88,7 @@ final class LibraryTopTapUITests: XCTestCase {
         sleep(1)
         XCTAssertFalse(notebook.isSelected, "a tap on the row's paper stops there, and the notebook under it stays unticked")
         origin.withOffset(CGVector(dx: below.x, dy: below.y)).tap()
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: notebook)], timeout: 5)
+        wait(for: notebook, until: NSPredicate(format: "isSelected == true"), timeout: 5)
         XCTAssertTrue(app.buttons["library.done"].firstMatch.exists, "the selection goes on")
     }
 }

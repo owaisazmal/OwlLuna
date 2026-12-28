@@ -434,16 +434,16 @@ private struct MenuRowLabelStyle: LabelStyle {
     }
 }
 
-private struct MenuRowBody: ButtonStyle {
+private struct MenuRowBody: AppButtonStyle {
     var role: ButtonRole?
     var opens = false
 
-    func makeBody(configuration: Configuration) -> some View {
+    func look(_ configuration: ButtonStyleConfiguration) -> some View {
         Row(configuration: configuration, role: role, opens: opens)
     }
 
     private struct Row: View {
-        let configuration: Configuration
+        let configuration: ButtonStyleConfiguration
         let role: ButtonRole?
         let opens: Bool
         @Environment(\.isEnabled) private var isEnabled

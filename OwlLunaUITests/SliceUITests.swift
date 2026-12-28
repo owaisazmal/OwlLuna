@@ -57,7 +57,7 @@ final class SliceUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         title.tap()
         title.typeText("Slice Test")
-        app.buttons["Print"].firstMatch.tap()
+        app.buttons["Print"].firstMatch.tapWhenStill()
         attach(app, "new-notebook-print")
         app.buttons["Create"].firstMatch.tap()
 
@@ -143,7 +143,7 @@ final class SliceUITests: XCTestCase {
                 XCTAssertTrue(field.waitForExistence(timeout: 5))
                 field.tap()
                 field.typeText("\(page)")
-                app.buttons["navigator.go"].tap()
+                app.buttons["navigator.go"].tapWhenStill()
             }
             if app.buttons["Done"].firstMatch.exists { app.buttons["Done"].firstMatch.tap() }
         }

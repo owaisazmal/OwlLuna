@@ -41,7 +41,7 @@ final class NotebookTabsUITests: XCTestCase {
     /// Waits for one tab to stand before another on the bar.
     private func expect(_ first: XCUIElement, before second: XCUIElement, _ message: String) {
         let ordered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in first.frame.minX < second.frame.minX }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [ordered], timeout: 5), .completed, message)
+        XCTAssertTrue(XCTWaiter.wait(for: [ordered], timeout: 5) == .completed || first.frame.minX < second.frame.minX, message)
     }
 
     func testNotebooksOpenInTabsAndStayOpenBehindTheBar() throws {
@@ -63,7 +63,7 @@ final class NotebookTabsUITests: XCTestCase {
         XCTAssertTrue(physicsTab.waitForExistence(timeout: 10))
         XCTAssertTrue(physicsTab.isSelected)
         XCTAssertFalse(studioTab.isSelected)
-        wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH 'Physics II 3'"), evaluatedWith: app.buttons["editor.title"])], timeout: 10)
+        wait(for: app.buttons["editor.title"], until: NSPredicate(format: "label BEGINSWITH 'Physics II 3'"), timeout: 10)
         attach(app, "two-tabs")
 
         // Written in one tab, then away and back: the ink is there and so is its undo.
@@ -71,17 +71,17 @@ final class NotebookTabsUITests: XCTestCase {
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
         canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3))
             .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.4)), withVelocity: 400, thenHoldForDuration: 0.05)
-        wait(for: [expectation(for: NSPredicate(format: "value == '1 stroke'"), evaluatedWith: canvas)], timeout: 5)
+        wait(for: canvas, until: NSPredicate(format: "value == '1 stroke'"), timeout: 5)
         studioTab.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH 'Studio Notes 2'"), evaluatedWith: app.buttons["editor.title"])], timeout: 10)
+        wait(for: app.buttons["editor.title"], until: NSPredicate(format: "label BEGINSWITH 'Studio Notes 2'"), timeout: 10)
         XCTAssertTrue(studioTab.isSelected)
-        wait(for: [expectation(for: NSPredicate(format: "value == 'Empty'"), evaluatedWith: app.element("page.canvas.1"))], timeout: 10)
+        wait(for: app.element("page.canvas.1"), until: NSPredicate(format: "value == 'Empty'"), timeout: 10)
         XCTAssertFalse(app.buttons["editor.undo"].isEnabled, "each notebook has its own undo")
         physicsTab.tap()
-        wait(for: [expectation(for: NSPredicate(format: "value == '1 stroke'"), evaluatedWith: app.element("page.canvas.1"))], timeout: 10)
+        wait(for: app.element("page.canvas.1"), until: NSPredicate(format: "value == '1 stroke'"), timeout: 10)
         XCTAssertTrue(app.buttons["editor.undo"].isEnabled, "the tab comes back with its undo history")
         app.buttons["editor.undo"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "value == 'Empty'"), evaluatedWith: app.element("page.canvas.1"))], timeout: 5)
+        wait(for: app.element("page.canvas.1"), until: NSPredicate(format: "value == 'Empty'"), timeout: 5)
 
         // A third from the bar's own button.
         add.tap()
@@ -97,7 +97,7 @@ final class NotebookTabsUITests: XCTestCase {
         app.buttons["tabs.close.Recipes 4"].tap()
         XCTAssertTrue(recipesTab.waitForNonExistence(timeout: 10))
         XCTAssertTrue(physicsTab.isSelected)
-        wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH 'Physics II 3'"), evaluatedWith: app.buttons["editor.title"])], timeout: 10)
+        wait(for: app.buttons["editor.title"], until: NSPredicate(format: "label BEGINSWITH 'Physics II 3'"), timeout: 10)
         app.buttons["tabs.close.Studio Notes 2"].tap()
         XCTAssertTrue(add.waitForNonExistence(timeout: 10), "one notebook left: the bar goes")
         XCTAssertTrue(title(app).hasPrefix("Physics II 3"))
@@ -122,7 +122,7 @@ final class NotebookTabsUITests: XCTestCase {
 
         // Stopped and opened again, the window comes back with its tabs.
         physicsTab.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH 'Physics II 3'"), evaluatedWith: app.buttons["editor.title"])], timeout: 10)
+        wait(for: app.buttons["editor.title"], until: NSPredicate(format: "label BEGINSWITH 'Physics II 3'"), timeout: 10)
         XCUIDevice.shared.press(.home)
         app.terminate()
         app = launch([])
@@ -174,7 +174,7 @@ final class NotebookTabsUITests: XCTestCase {
         XCTAssertTrue(recipesTab.isSelected, "moving a tab leaves the one on show alone")
 
         // Dragged onto an earlier tab, a tab lands before it.
-        recipesTab.press(forDuration: 1.0, thenDragTo: physicsTab, withVelocity: 200, thenHoldForDuration: 0.5)
+        recipesTab.press(forDuration: 1.0, thenDragTo: physicsTab, withVelocity: 200, thenHoldForDuration: 2)
         expect(recipesTab, before: physicsTab, "a tab dragged onto the first one takes its place")
         expect(physicsTab, before: studioTab, "and the rest make room in their order")
         XCTAssertTrue(recipesTab.isSelected)
@@ -198,7 +198,7 @@ final class NotebookTabsUITests: XCTestCase {
         XCTAssertTrue(canvases.firstMatch.waitForExistence(timeout: 10))
         canvases.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3))
             .press(forDuration: 0.05, thenDragTo: canvases.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.4)), withVelocity: 400, thenHoldForDuration: 0.05)
-        wait(for: [expectation(for: NSPredicate(format: "value == '1 stroke'"), evaluatedWith: canvases.firstMatch)], timeout: 5)
+        wait(for: canvases.firstMatch, until: NSPredicate(format: "value == '1 stroke'"), timeout: 5)
         choose("Open Beside", for: recipesTab, in: app)
         let closePane = app.buttons["editor.close.pane"]
         XCTAssertTrue(closePane.waitForExistence(timeout: 20), "the notebook has a pane of its own")
@@ -206,14 +206,14 @@ final class NotebookTabsUITests: XCTestCase {
         XCTAssertTrue(physicsTab.isSelected, "the tab that took its place is on show")
         let titles = app.buttons.matching(identifier: "editor.title")
         wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: titles)], timeout: 10)
-        wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH 'Physics II 3'"), evaluatedWith: titles.element(boundBy: 0))], timeout: 10)
-        wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH 'Recipes 4'"), evaluatedWith: titles.element(boundBy: 1))], timeout: 10)
+        wait(for: titles.element(boundBy: 0), until: NSPredicate(format: "label BEGINSWITH 'Physics II 3'"), timeout: 10)
+        wait(for: titles.element(boundBy: 1), until: NSPredicate(format: "label BEGINSWITH 'Recipes 4'"), timeout: 10)
         wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: canvases)], timeout: 20)
-        wait(for: [expectation(for: NSPredicate(format: "value == '1 stroke'"), evaluatedWith: canvases.element(boundBy: 1))], timeout: 10)
+        wait(for: canvases.element(boundBy: 1), until: NSPredicate(format: "value == '1 stroke'"), timeout: 10)
         let undo = app.buttons.matching(identifier: "editor.undo")
         XCTAssertTrue(undo.element(boundBy: 1).isEnabled, "it brings its undo history with it")
         undo.element(boundBy: 1).tap()
-        wait(for: [expectation(for: NSPredicate(format: "value == 'Empty'"), evaluatedWith: canvases.element(boundBy: 1))], timeout: 5)
+        wait(for: canvases.element(boundBy: 1), until: NSPredicate(format: "value == 'Empty'"), timeout: 5)
         sleep(1)
         attach(app, "tab-beside")
 
@@ -226,7 +226,7 @@ final class NotebookTabsUITests: XCTestCase {
         // Close Other Tabs from a tab behind the bar: the one on show closes too, and the bar goes.
         app.buttons["Close Other Tabs"].tap()
         XCTAssertTrue(app.buttons["tabs.add"].waitForNonExistence(timeout: 10), "one notebook left: the bar goes")
-        wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH 'Studio Notes 2'"), evaluatedWith: titles.element(boundBy: 0))], timeout: 10)
+        wait(for: titles.element(boundBy: 0), until: NSPredicate(format: "label BEGINSWITH 'Studio Notes 2'"), timeout: 10)
         XCTAssertTrue(closePane.exists, "the notebook beside isn't a tab, and stays")
         app.buttons["editor.back"].tap()
         XCTAssertTrue(app.buttons["notebook.Studio Notes 2"].waitForExistence(timeout: 30), "going back to the library closes everything")
@@ -244,7 +244,7 @@ final class NotebookTabsUITests: XCTestCase {
         let studioTab = app.buttons["tabs.tab.Studio Notes 2"], physicsTab = app.buttons["tabs.tab.Physics II 3"]
         XCTAssertTrue(physicsTab.waitForExistence(timeout: 10))
         studioTab.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH 'Studio Notes 2'"), evaluatedWith: app.buttons["editor.title"])], timeout: 10)
+        wait(for: app.buttons["editor.title"], until: NSPredicate(format: "label BEGINSWITH 'Studio Notes 2'"), timeout: 10)
         let canvas = app.element("page.canvas.1")
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
 
@@ -252,7 +252,7 @@ final class NotebookTabsUITests: XCTestCase {
         let fit = canvas.frame
         canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3))
             .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.4)), withVelocity: 400, thenHoldForDuration: 0.05)
-        wait(for: [expectation(for: NSPredicate(format: "value == '1 stroke'"), evaluatedWith: canvas)], timeout: 5)
+        wait(for: canvas, until: NSPredicate(format: "value == '1 stroke'"), timeout: 5)
         canvas.pinch(withScale: 2.5, velocity: 1.5)
         sleep(1)
         let before = canvas.frame
@@ -261,10 +261,10 @@ final class NotebookTabsUITests: XCTestCase {
         XCTAssertNotEqual(before, fit, "the page is zoomed: \(fit) became \(before)")
 
         physicsTab.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH 'Physics II 3'"), evaluatedWith: app.buttons["editor.title"])], timeout: 10)
+        wait(for: app.buttons["editor.title"], until: NSPredicate(format: "label BEGINSWITH 'Physics II 3'"), timeout: 10)
         XCTAssertTrue(app.element("page.canvas.1").waitForExistence(timeout: 10))
         studioTab.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH 'Studio Notes 2'"), evaluatedWith: app.buttons["editor.title"])], timeout: 10)
+        wait(for: app.buttons["editor.title"], until: NSPredicate(format: "label BEGINSWITH 'Studio Notes 2'"), timeout: 10)
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
         sleep(2)
         attach(app, "place-after")

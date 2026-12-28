@@ -20,7 +20,7 @@ final class ToolTrayUITests: XCTestCase {
     }
 
     private func waitUntilSelected(_ element: XCUIElement) {
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: element)], timeout: 5)
+        wait(for: element, until: NSPredicate(format: "isSelected == true"), timeout: 5)
     }
 
     /// The tray and what opens from it, at night and at an accessibility text size.
@@ -179,7 +179,7 @@ final class ToolTrayUITests: XCTestCase {
         try audit(app, screen: "pen options with opacity", popover: true)
         // Another colour is as faint as the last, and is still told as the chosen one.
         app.buttons["Blue"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Pen, Blue'"), evaluatedWith: black)], timeout: 5)
+        wait(for: black, until: NSPredicate(format: "label == 'Pen, Blue'"), timeout: 5)
         XCTAssertEqual(opacity.value as? String, faint)
         XCTAssertTrue(app.buttons["Blue"].isSelected)
         close(opacity)
@@ -380,7 +380,7 @@ final class ToolTrayUITests: XCTestCase {
         XCTAssertEqual(eraser.value as? String, "Whole Strokes")
         canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
             .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)), withVelocity: 400, thenHoldForDuration: 0.05)
-        wait(for: [expectation(for: NSPredicate(format: "value == 'Empty'"), evaluatedWith: canvas)], timeout: 5)
+        wait(for: canvas, until: NSPredicate(format: "value == 'Empty'"), timeout: 5)
 
         // Tapped again, the eraser opens: it can take part of a stroke, as wide as it is set.
         eraser.tap()
@@ -413,16 +413,16 @@ final class ToolTrayUITests: XCTestCase {
         XCTAssertTrue(green.waitForExistence(timeout: 5), "the pen's options")
         XCTAssertTrue(app.buttons["Blue"].isSelected)
         green.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Pen, Green'"), evaluatedWith: cobalt)], timeout: 5)
+        wait(for: cobalt, until: NSPredicate(format: "label == 'Pen, Green'"), timeout: 5)
         // Its kind is chosen from the tools standing in the roll.
         let pencil = app.buttons["Pencil"], plain = app.buttons["Pen"]
         XCTAssertTrue(plain.isSelected)
         pencil.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Pencil, Green'"), evaluatedWith: cobalt)], timeout: 5)
+        wait(for: cobalt, until: NSPredicate(format: "label == 'Pencil, Green'"), timeout: 5)
         XCTAssertTrue(pencil.isSelected)
         attach(app, "pen-kind")
         plain.tap()
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Pen, Green'"), evaluatedWith: cobalt)], timeout: 5)
+        wait(for: cobalt, until: NSPredicate(format: "label == 'Pen, Green'"), timeout: 5)
         let width = app.sliders["editor.tools.pen.width"]
         let thin = width.value as? String
         width.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
@@ -444,10 +444,10 @@ final class ToolTrayUITests: XCTestCase {
         // From its options it is moved along the tray, and taken off it.
         XCTAssertFalse(app.buttons["editor.tools.pen.right"].isEnabled, "the last pen has nowhere to go on the right")
         app.buttons["editor.tools.pen.left"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Pen, Grey'"), evaluatedWith: highlighter)], timeout: 5)
+        wait(for: highlighter, until: NSPredicate(format: "label == 'Pen, Grey'"), timeout: 5)
         attach(app, "pen-moved")
         app.buttons["editor.tools.pen.right"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "label == 'Pen, Grey'"), evaluatedWith: fifth)], timeout: 5)
+        wait(for: fifth, until: NSPredicate(format: "label == 'Pen, Grey'"), timeout: 5)
         remove.tap()
         XCTAssertTrue(fifth.waitForNonExistence(timeout: 5))
         waitUntilSelected(highlighter)

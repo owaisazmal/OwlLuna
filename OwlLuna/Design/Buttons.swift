@@ -18,19 +18,48 @@ private struct Ground: ViewModifier {
     }
 }
 
-struct OwlLunaButtonStyle: ButtonStyle {
+/// A button style of the app's own, drawn by `look`. It builds the button itself, so that `KeepsTaps` can go outside it.
+protocol AppButtonStyle: PrimitiveButtonStyle {
+    associatedtype Look: View
+    func look(_ configuration: ButtonStyleConfiguration) -> Look
+}
+
+extension AppButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(configuration).buttonStyle(Drawn(style: self)).modifier(KeepsTaps())
+    }
+}
+
+private struct Drawn<Style: AppButtonStyle>: ButtonStyle {
+    let style: Style
+
+    func makeBody(configuration: Configuration) -> some View { style.look(configuration) }
+}
+
+/// An iPad passes over a greyed-out button and all in it, and gives the tap to a live one within a finger's width. This lies behind it and takes the tap.
+private struct KeepsTaps: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content.background {
+            if !isEnabled { Color.clear.contentShape(Rectangle()).onTapGesture {}.environment(\.isEnabled, true) }
+        }
+    }
+}
+
+struct OwlLunaButtonStyle: AppButtonStyle {
     enum Role { case primary, secondary, destructive }
 
     var role: Role = .secondary
     var compact = false
     var inBar = false
 
-    func makeBody(configuration: Configuration) -> some View {
+    func look(_ configuration: ButtonStyleConfiguration) -> some View {
         OwlLunaButton(configuration: configuration, role: role, compact: compact, inBar: inBar)
     }
 
     private struct OwlLunaButton: View {
-        let configuration: Configuration
+        let configuration: ButtonStyleConfiguration
         let role: Role
         let compact: Bool
         let inBar: Bool
@@ -106,7 +135,7 @@ struct ClothFill: View {
     }
 }
 
-extension ButtonStyle where Self == OwlLunaButtonStyle {
+extension PrimitiveButtonStyle where Self == OwlLunaButtonStyle {
     /// A board button: Ink on Board. In a bar it is a plate.
     static var owlLuna: OwlLunaButtonStyle { OwlLunaButtonStyle() }
 
@@ -133,16 +162,16 @@ private extension View {
 }
 
 /// An icon or a short word inside a bar: at least 44 points, ink, pressed into a small well.
-struct BarIconButtonStyle: ButtonStyle {
+struct BarIconButtonStyle: AppButtonStyle {
     /// Fills the width it is given, for a group that shares out a strip.
     var spread = false
 
-    func makeBody(configuration: Configuration) -> some View {
+    func look(_ configuration: ButtonStyleConfiguration) -> some View {
         BarIcon(configuration: configuration, spread: spread)
     }
 
     private struct BarIcon: View {
-        let configuration: Configuration
+        let configuration: ButtonStyleConfiguration
         let spread: Bool
         @Environment(\.isEnabled) private var isEnabled
         @Environment(\.accessibilityShowBorders) private var showBorders
@@ -168,7 +197,7 @@ struct BarIconButtonStyle: ButtonStyle {
     }
 }
 
-extension ButtonStyle where Self == BarIconButtonStyle {
+extension PrimitiveButtonStyle where Self == BarIconButtonStyle {
     static var barIcon: BarIconButtonStyle { BarIconButtonStyle() }
 }
 
@@ -197,15 +226,15 @@ struct BarGroup<Content: View>: View {
 }
 
 /// A single icon on a plate of its own: the way back, settings, the sidebar. Lifted, it stands on a board over a page.
-struct PlateIconButtonStyle: ButtonStyle {
+struct PlateIconButtonStyle: AppButtonStyle {
     var lifted = false
 
-    func makeBody(configuration: Configuration) -> some View {
+    func look(_ configuration: ButtonStyleConfiguration) -> some View {
         PlateIcon(configuration: configuration, lifted: lifted)
     }
 
     private struct PlateIcon: View {
-        let configuration: Configuration
+        let configuration: ButtonStyleConfiguration
         let lifted: Bool
         @Environment(\.isEnabled) private var isEnabled
 
@@ -223,7 +252,7 @@ struct PlateIconButtonStyle: ButtonStyle {
     }
 }
 
-extension ButtonStyle where Self == PlateIconButtonStyle {
+extension PrimitiveButtonStyle where Self == PlateIconButtonStyle {
     static var plateIcon: PlateIconButtonStyle { PlateIconButtonStyle() }
 
     static func plateIcon(lifted: Bool) -> PlateIconButtonStyle { PlateIconButtonStyle(lifted: lifted) }

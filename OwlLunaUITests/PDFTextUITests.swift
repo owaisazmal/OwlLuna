@@ -72,10 +72,10 @@ final class PDFTextUITests: XCTestCase {
 
         // A pen's line down through the fifth line of print, then the highlighter along that line.
         drag(on: canvas, from: line(4, x: 200), to: line(6, x: 200))
-        wait(for: [expectation(for: NSPredicate(format: "value == '1 stroke'"), evaluatedWith: canvas)], timeout: 5)
+        wait(for: canvas, until: NSPredicate(format: "value == '1 stroke'"), timeout: 5)
         app.buttons["editor.tools.4"].tap()
         drag(on: canvas, from: line(5, x: 74), to: line(5, x: 260))
-        wait(for: [expectation(for: NSPredicate(format: "value == '2 strokes'"), evaluatedWith: canvas)], timeout: 5)
+        wait(for: canvas, until: NSPredicate(format: "value == '2 strokes'"), timeout: 5)
         sleep(2)
         attach(app, "highlighted-print")
         let marked = try tones(on: canvas, from: words.from, to: words.to, in: app)
@@ -84,7 +84,7 @@ final class PDFTextUITests: XCTestCase {
 
         // Kept to the highlighter, the eraser takes the highlight and leaves the pen's line that crosses it.
         eraser.tap()
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: eraser)], timeout: 5)
+        wait(for: eraser, until: NSPredicate(format: "isSelected == true"), timeout: 5)
         XCTAssertLessThan(try tones(on: canvas, from: words.from, to: words.to, in: app).darkest, 0.1, "with the eraser in hand too")
         eraser.tap()
         XCTAssertTrue(only.waitForExistence(timeout: 5))
@@ -96,14 +96,14 @@ final class PDFTextUITests: XCTestCase {
         XCTAssertTrue(only.waitForNonExistence(timeout: 5))
         XCTAssertEqual(eraser.value as? String, "Whole Strokes, Highlighter Only")
         drag(on: canvas, from: line(5, x: 150), to: line(5, x: 250))
-        wait(for: [expectation(for: NSPredicate(format: "value == '1 stroke'"), evaluatedWith: canvas)], timeout: 5)
+        wait(for: canvas, until: NSPredicate(format: "value == '1 stroke'"), timeout: 5)
         XCTAssertEqual(try tones(on: canvas, from: words.from, to: words.to, in: app).yellow, 0, "the highlight is gone")
         let crossing = (from: CGVector(dx: 190.0 / 612, dy: 221.0 / 792), to: CGVector(dx: 210.0 / 612, dy: 228.0 / 792))
         XCTAssertLessThan(try tones(on: canvas, from: crossing.from, to: crossing.to, in: app).darkest, 0.3, "the pen's line is still there")
 
         // Undo brings the highlight back, and with the switch off the eraser takes both.
         app.buttons["editor.undo"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "value == '2 strokes'"), evaluatedWith: canvas)], timeout: 5)
+        wait(for: canvas, until: NSPredicate(format: "value == '2 strokes'"), timeout: 5)
         eraser.tap()
         XCTAssertTrue(only.waitForExistence(timeout: 5))
         XCTAssertEqual(only.value as? String, "1")
@@ -112,7 +112,7 @@ final class PDFTextUITests: XCTestCase {
         XCTAssertTrue(only.waitForNonExistence(timeout: 5))
         XCTAssertEqual(eraser.value as? String, "Whole Strokes")
         drag(on: canvas, from: line(5, x: 150), to: line(5, x: 250))
-        wait(for: [expectation(for: NSPredicate(format: "value == 'Empty'"), evaluatedWith: canvas)], timeout: 5)
+        wait(for: canvas, until: NSPredicate(format: "value == 'Empty'"), timeout: 5)
     }
 
     func testTextIsSelectedCopiedAndHighlightedAndAHighlighterSnapsToItsLine() throws {
@@ -142,13 +142,13 @@ final class PDFTextUITests: XCTestCase {
 
         // Down the page it takes in the lines between.
         drag(on: canvas, from: line(5, x: 74), to: line(7, x: 150))
-        wait(for: [expectation(for: NSPredicate(format: "value BEGINSWITH '1' OR value BEGINSWITH '2'"), evaluatedWith: copy)], timeout: 5)
+        wait(for: copy, until: NSPredicate(format: "value BEGINSWITH '1' OR value BEGINSWITH '2'"), timeout: 5)
         attach(app, "text-lines")
         try audit(app, screen: "select text", bar: app.otherElements["editor.text.bar"])
         copy.tap()
 
         highlight.tap()
-        wait(for: [expectation(for: NSPredicate(format: "value == '3 strokes'"), evaluatedWith: canvas)], timeout: 10)
+        wait(for: canvas, until: NSPredicate(format: "value == '3 strokes'"), timeout: 10)
         XCTAssertFalse(copy.exists, "highlighted, the selection is let go")
         attach(app, "text-highlighted")
 
@@ -164,13 +164,13 @@ final class PDFTextUITests: XCTestCase {
 
         // One undo takes the whole highlight off.
         app.buttons["editor.undo"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "value == 'Empty'"), evaluatedWith: canvas)], timeout: 5)
+        wait(for: canvas, until: NSPredicate(format: "value == 'Empty'"), timeout: 5)
 
         // The highlighter from the tool tray, drawn roughly along a line, is laid over that line as a
         // second undo step: the first undo gives the hand-drawn stroke back, the second takes it away.
         app.buttons["editor.tools.4"].tap()
         drag(on: canvas, from: line(9, x: 80), to: line(9, x: 200))
-        wait(for: [expectation(for: NSPredicate(format: "value == '1 stroke'"), evaluatedWith: canvas)], timeout: 5)
+        wait(for: canvas, until: NSPredicate(format: "value == '1 stroke'"), timeout: 5)
         sleep(2)
         attach(app, "highlighter-snapped")
         app.buttons["editor.undo"].tap()
@@ -178,13 +178,13 @@ final class PDFTextUITests: XCTestCase {
         XCTAssertEqual(strokeCount(canvas), 1, "the first undo gives back the stroke as it was drawn")
         attach(app, "highlighter-drawn")
         app.buttons["editor.undo"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "value == 'Empty'"), evaluatedWith: canvas)], timeout: 5)
+        wait(for: canvas, until: NSPredicate(format: "value == 'Empty'"), timeout: 5)
 
         // Off the text, a highlighter stroke is left as drawn: one undo removes it.
         drag(on: canvas, from: CGVector(dx: 0.6, dy: 0.5), to: CGVector(dx: 0.9, dy: 0.5))
-        wait(for: [expectation(for: NSPredicate(format: "value == '1 stroke'"), evaluatedWith: canvas)], timeout: 5)
+        wait(for: canvas, until: NSPredicate(format: "value == '1 stroke'"), timeout: 5)
         sleep(2)
         app.buttons["editor.undo"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "value == 'Empty'"), evaluatedWith: canvas)], timeout: 5)
+        wait(for: canvas, until: NSPredicate(format: "value == 'Empty'"), timeout: 5)
     }
 }

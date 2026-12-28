@@ -191,13 +191,13 @@ struct SettingsRowGlyph: View {
     }
 }
 
-struct SettingsRowButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
+struct SettingsRowButtonStyle: AppButtonStyle {
+    func look(_ configuration: ButtonStyleConfiguration) -> some View {
         Row(configuration: configuration)
     }
 
     private struct Row: View {
-        let configuration: Configuration
+        let configuration: ButtonStyleConfiguration
         @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
@@ -226,6 +226,6 @@ struct SettingsRowButtonStyle: ButtonStyle {
     }
 }
 
-extension ButtonStyle where Self == SettingsRowButtonStyle {
+extension PrimitiveButtonStyle where Self == SettingsRowButtonStyle {
     static var settingsRow: SettingsRowButtonStyle { SettingsRowButtonStyle() }
 }

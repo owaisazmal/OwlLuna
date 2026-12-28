@@ -96,18 +96,18 @@ struct ToolSwatchButtonStyle: ButtonStyle {
 }
 
 /// An icon in the tray. The tool in hand, and a helper that is on, wears the frame the pen in hand does.
-struct TrayIconStyle: ButtonStyle {
+struct TrayIconStyle: AppButtonStyle {
     var isOn = false
     var width = ToolTray.button
     /// Mustard, for a plate whose helpers are changing what the pen does.
     var mustard = false
 
-    func makeBody(configuration: Configuration) -> some View {
+    func look(_ configuration: ButtonStyleConfiguration) -> some View {
         Icon(configuration: configuration, isOn: isOn, width: width, mustard: mustard)
     }
 
     private struct Icon: View {
-        let configuration: Configuration
+        let configuration: ButtonStyleConfiguration
         let isOn: Bool
         let width: CGFloat
         let mustard: Bool

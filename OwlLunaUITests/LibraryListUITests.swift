@@ -61,10 +61,10 @@ final class LibraryListUITests: XCTestCase {
         field.typeText("exam\n")
         XCTAssertTrue(app.buttons["tags.chip.exam"].waitForExistence(timeout: 5))
         attach(app, "library-list-tags")
-        app.buttons["tags.done"].tap()
+        app.buttons["tags.done"].tapWhenStill()
         XCTAssertTrue(field.waitForNonExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Select"].waitForExistence(timeout: 5), "tagging ends the selection")
-        wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'tagged exam'"), evaluatedWith: notebook)], timeout: 10)
+        wait(for: notebook, until: NSPredicate(format: "label CONTAINS 'tagged exam'"), timeout: 10)
         let tag = app.descendants(matching: .any)["tag.exam"]
         if !tag.exists || !tag.isHittable { app.buttons["ToggleSidebar"].firstMatch.tap() }
         XCTAssertTrue(tag.waitForExistence(timeout: 10))
