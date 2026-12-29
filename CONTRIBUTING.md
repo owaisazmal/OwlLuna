@@ -16,6 +16,16 @@ Every pull request runs [CI](.github/workflows/ci.yml): a Debug build, the unit 
 
 CI builds with Xcode 27.2. When the app moves to a newer Xcode, change `DEVELOPER_DIR` in `ci.yml` and `release.yml` too.
 
+## Waiting in tests
+
+CI's machines can take twice as long as your Mac and sometimes stand still for seconds, so a wait that is plenty for you can run out there.
+
+- Wait for what the test needs, not for a fixed time: with `waitUntil` in the unit tests, with `waitForExistence` or `wait(for:until:)` in the UI tests. A long limit costs nothing while the test passes.
+- Wait for a value that a tap or a drag changes, too. A single look right after it can come too early.
+- After typing on a sheet or in an alert, press its button with `tapWhenStill()`. The keyboard comes back about a second later and moves it.
+- Hold a drag at its end before letting go: two seconds for a drop, about half a second for a swipe that turns a page.
+- A fixed pause is right only before checking that nothing happened.
+
 ## Code style
 
 - Swift and SwiftUI, with UIKit where PencilKit needs it (`Canvas/`).

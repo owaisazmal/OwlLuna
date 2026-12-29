@@ -224,6 +224,10 @@ struct PlaybackScrubber: View {
     @State private var dragging = false
     @State private var held: TimeInterval?
 
+    private var length: TimeInterval { max(duration, 0.1) }
+    /// The slider has to read this as it is now. Given back what was last drawn, iOS 27's never says that a drag is over.
+    private var shown: TimeInterval { min(max(held ?? time, 0), length) }
+
     static func clock(_ seconds: TimeInterval) -> String {
         Duration.seconds(Int(seconds.rounded(.down))).formatted(.time(pattern: .minuteSecond))
     }
@@ -232,7 +236,6 @@ struct PlaybackScrubber: View {
     static func step(in duration: TimeInterval) -> TimeInterval { min(10, max(duration / 10, 1)) }
 
     var body: some View {
-        let length = max(duration, 0.1), shown = min(max(held ?? time, 0), length)
         Slider(value: Binding(get: { shown }, set: { value in
             if dragging {
                 held = value

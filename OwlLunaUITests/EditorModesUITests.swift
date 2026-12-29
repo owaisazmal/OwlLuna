@@ -500,7 +500,10 @@ final class EditorModesUITests: XCTestCase {
         app.buttons["Link…"].firstMatch.tap()
         let target = app.buttons["link.page.3"]
         XCTAssertTrue(target.waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["link.page.1"].isEnabled, "a page can't link to itself")
+        let own = app.buttons["link.page.1"]
+        XCTAssertFalse(own.isEnabled, "a page can't link to itself")
+        own.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        XCTAssertFalse(app.buttons["editor.arrange.done"].waitForExistence(timeout: 2), "and a tap at its edge doesn't link to the page beside it")
         attach(app, "link-picker")
         target.tap()
         let link = app.links["Link to Page 3"]

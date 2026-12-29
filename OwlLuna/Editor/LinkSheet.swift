@@ -84,6 +84,7 @@ private struct LinkPagePicker: View {
             }
             .buttonStyle(PageCellButtonStyle())
             .hoverEffect(.lift, isEnabled: !isCurrent)
+            .keepsTaps()
             .disabled(isCurrent)
             .accessibilityLabel(Text(isCurrent ? "Page \(index + 1), this page" : "Page \(index + 1)"))
             .accessibilityValue(Text(page.bookmark.flatMap { $0.isEmpty ? nil : $0 } ?? ""))

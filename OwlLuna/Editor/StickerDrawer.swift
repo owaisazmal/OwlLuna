@@ -125,6 +125,7 @@ struct StickerDrawer: View {
         }
         .buttonStyle(.plain)
         .hoverEffect(.lift)
+        .keepsTaps()
         .disabled(isCutting)
         .accessibilityLabel(Text(isCutting ? "Cutting out the sticker" : "New Sticker from Photo"))
         .accessibilityHint(Text("Lifts the subject out of a photo you pick"))

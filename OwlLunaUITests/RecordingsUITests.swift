@@ -22,6 +22,31 @@ final class RecordingsUITests: XCTestCase {
         return parts.count == 2 ? parts[0] * 60 + parts[1] : -1
     }
 
+    func testAReplayPlaysOnFromWhereItIsDragged() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-storageRoot", "recordings", "-resetStorage", "-seedLibrary", "2", "-seedReplay", "-drawingInput", "anyInput"]
+        app.launch()
+        let notebook = app.buttons["notebook.Lecture Replay"]
+        XCTAssertTrue(notebook.waitForExistence(timeout: 30))
+        notebook.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["page.canvas.1"].waitForExistence(timeout: 20))
+        app.buttons["Recordings"].firstMatch.tap()
+        let replay = app.buttons["recording.replay.1"]
+        XCTAssertTrue(replay.waitForExistence(timeout: 10))
+        replay.tap()
+
+        let position = app.sliders["editor.replay.position"]
+        XCTAssertTrue(position.waitForExistence(timeout: 10))
+        // It lasts 20 seconds and plays on meanwhile, so both drags stay near its start.
+        for goal in [0.25, 0.1] {
+            position.adjust(toNormalizedSliderPosition: goal)
+            // Four seconds, as the slider itself still glides on a little after the finger has gone.
+            let later = seconds(position) + 4, end = Date.now + 15
+            while seconds(position) < later, Date.now < end { usleep(250_000) }
+            XCTAssertGreaterThanOrEqual(seconds(position), later, "let go, it plays on from there")
+        }
+    }
+
     func testARecordingIsNamedScrubbedPlayedFasterAndShared() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-storageRoot", "recordings", "-resetStorage", "-seedLibrary", "2", "-seedReplay", "-drawingInput", "anyInput"]

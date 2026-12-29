@@ -8,8 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- While a recording is replayed with its ink, letting go of the position slider takes the sound there, and the bar and the page follow it again. On iOS 27 they mostly stayed where the slider was dragged, while the sound played on from its old place.
 - In the Recordings list, the position of a recording that is playing can be dragged all the way, forwards and back. The drag stopped after a short way, and dragging back also pulled the row open on its Delete button.
-- On an iPad, a tap on a greyed-out button does nothing. It used to press a live button within a finger's width: with nothing left to undo, another tap on Undo redid a step, and a tap on a greyed-out Redo undid one. The same happened in the ink dish and the writing calendar, and in menus, where a tap on a greyed-out row ran the one next to it.
+- On an iPad, a tap on a greyed-out button does nothing. It used to press a live button within a finger's width: with nothing left to undo, another tap on Undo redid a step, and a tap on a greyed-out Redo undid one. The same happened in the ink dish and the writing calendar, and in menus, where a tap on a greyed-out row ran the one next to it. In the link card, a tap at the edge of the page you are on linked to the page beside it, and in the sticker drawer, a tap at the edge of the tile that is cutting out a photo put the sticker beside it on the page.
 
 ## [1.0.1-build.12] - 2026-12-27
 

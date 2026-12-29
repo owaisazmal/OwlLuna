@@ -36,7 +36,7 @@ private struct Drawn<Style: AppButtonStyle>: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { style.look(configuration) }
 }
 
-/// An iPad passes over a greyed-out button and all in it, and gives the tap to a live one within a finger's width. This lies behind it and takes the tap.
+/// An iPad passes over a greyed-out button with a hover effect and all in it, and gives the tap to a live one within a finger's width. This lies behind it and takes the tap.
 private struct KeepsTaps: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -45,6 +45,11 @@ private struct KeepsTaps: ViewModifier {
             if !isEnabled { Color.clear.contentShape(Rectangle()).onTapGesture {}.environment(\.isEnabled, true) }
         }
     }
+}
+
+extension View {
+    /// For a button in a style that isn't the app's own. It goes after the button's hover effect, or it does nothing, and before `disabled`.
+    func keepsTaps() -> some View { modifier(KeepsTaps()) }
 }
 
 struct OwlLunaButtonStyle: AppButtonStyle {
