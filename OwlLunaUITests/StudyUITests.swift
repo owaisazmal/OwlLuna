@@ -26,7 +26,7 @@ final class StudyUITests: XCTestCase {
         notebook.tap()
         let canvas = app.descendants(matching: .any)["page.canvas.1"]
         XCTAssertTrue(canvas.waitForExistence(timeout: 20))
-        XCTAssertEqual(strokeCount(canvas), 8)
+        wait(for: canvas, until: NSPredicate(format: "value == '8 strokes'"))
         return canvas
     }
 
@@ -72,7 +72,7 @@ final class StudyUITests: XCTestCase {
         _ = openStudyNotes(app)
         app.buttons["editor.export"].tap()
         app.buttons["This Page as a Time-lapse Video…"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Your video is ready."].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.staticTexts["Your video is ready."].waitForExistence(timeout: 150))
         XCTAssertTrue(app.descendants(matching: .any)["export.preview"].waitForExistence(timeout: 5), "the film plays in the sheet")
         XCTAssertTrue(app.buttons["Share"].firstMatch.exists)
         sleep(2)

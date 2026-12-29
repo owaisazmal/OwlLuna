@@ -398,3 +398,18 @@ jobs:
           path: |
             ${{ runner.temp }}/*.log
             ${{ runner.temp }}/*.xcresult
+
+      # A part that passed keeps only what its failed first tries left, if there were any. Nothing here may fail it.
+      - name: Gather the first failures
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python3 .github/scripts/first-failures.py "$RUNNER_TEMP"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          name: nightly-${{ matrix.part }}-first-failures
+          retention-days: 14
+          path: ${{ runner.temp }}/first-failures
+          if-no-files-found: ignore

@@ -32,7 +32,7 @@ final class ZoomWindowUITests: XCTestCase {
         notebook.tap()
         let page = app.descendants(matching: .any)["page.canvas.1"]
         XCTAssertTrue(page.waitForExistence(timeout: 20))
-        XCTAssertEqual(strokeCount(page), 8)
+        wait(for: page, until: NSPredicate(format: "value == '8 strokes'"))
 
         app.chooseFromMore("Zoom Window", in: "View")
         let strip = app.descendants(matching: .any)["zoom.canvas"]

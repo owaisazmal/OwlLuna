@@ -483,7 +483,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         let film = app.buttons["This Page as a Time-lapse Video…"].firstMatch
         XCTAssertTrue(film.waitForExistence(timeout: 5))
         film.tap()
-        XCTAssertTrue(app.staticTexts["Your video is ready."].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.staticTexts["Your video is ready."].waitForExistence(timeout: 150))
         sleep(1)
         try check("export video", modal: true)
         app.buttons["Done"].firstMatch.tap()

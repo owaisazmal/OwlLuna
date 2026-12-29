@@ -110,7 +110,8 @@ final class FlashcardUITests: XCTestCase {
         launch(app, extra: ["-fakeModel"])
         openMore(app, "Study Guide…")
         let point = app.element("guide.point.1")
-        XCTAssertTrue(point.waitForExistence(timeout: 20))
+        // The page's handwriting is read first, and the recogniser can stall for over a minute on a cold simulator.
+        XCTAssertTrue(point.waitForExistence(timeout: 150))
         XCTAssertTrue(app.staticTexts["Mitochondria make ATP, the cell's energy."].exists)
         attach(app, "summary")
 
