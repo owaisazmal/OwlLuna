@@ -153,6 +153,8 @@ enum SettingsKey {
     static let evenHighlights = "evenHighlights"
     static let highlightColor = "highlightColor"
     static let toolbox = "toolbox"
+    /// The notebooks whose zoom is locked, each with the zoom its pages are kept at.
+    static let lockedZooms = "lockedZooms"
     static let appearance = "appearance"
     static let leftHanded = "leftHanded"
     static let trashLength = "trashLength"

@@ -31,6 +31,8 @@ enum Motion {
     static let standard = Animation.easeOut(duration: standardDuration)
     static let quick = Animation.easeOut(duration: 0.15)
     static let ribbon = Animation.spring(response: 0.34, dampingFraction: 0.62)
+    /// As quick, but for what must not swing past its place, with the window's edge right behind it.
+    static let landing = Animation.spring(response: 0.34, dampingFraction: 0.86)
 
     /// Everything becomes a short cross-fade when Reduce Motion is on.
     static func adaptive(_ animation: Animation, reduceMotion: Bool) -> Animation {

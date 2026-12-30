@@ -125,6 +125,8 @@ struct PanelPresenter<Panel: View>: ViewModifier {
     var notice = false
     /// The part of the view the panel hangs from, in the view's own points; all of it when nil.
     var within: CGRect?
+    /// Off for a panel that comes in with a movement of its own.
+    var fades = true
     @ViewBuilder var panel: () -> Panel
     @State private var spot = PanelSpot()
     @State private var covering = false
@@ -195,7 +197,7 @@ struct PanelPresenter<Panel: View>: ViewModifier {
 
     @ViewBuilder
     private var stage: some View {
-        if notice { NoticeStage(panel: panel) } else { PanelStage(anchor: anchor, beside: beside || opensBeside, close: close, panel: panel) }
+        if notice { NoticeStage(panel: panel) } else { PanelStage(anchor: anchor, beside: beside || opensBeside, fades: fades, close: close, panel: panel) }
     }
 
     private func close(then action: (() -> Void)?) {
@@ -217,6 +219,7 @@ struct PanelPresenter<Panel: View>: ViewModifier {
 private struct PanelStage<Panel: View>: View {
     let anchor: CGRect
     let beside: Bool
+    let fades: Bool
     let close: (_ then: (() -> Void)?) -> Void
     @ViewBuilder var panel: () -> Panel
     @State private var shown = false
@@ -225,7 +228,7 @@ private struct PanelStage<Panel: View>: View {
     var body: some View {
         GeometryReader { proxy in
             PanelPlacement(anchor: place(in: proxy), beside: beside) {
-                panel().opacity(shown ? 1 : 0)
+                panel().opacity(shown || !fades ? 1 : 0)
             }
         }
         .background {

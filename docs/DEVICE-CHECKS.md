@@ -177,6 +177,30 @@ To finish, compare the two libraries notebook by notebook.
 
 Expect: each kind looks like its picture in the roll and marks even at the thinnest Width. Low opacity is fainter, never darker. Ink keeps up with the tip, doesn't change on lift, and is sharp at 5×. Swatches match the ink in light, dark and on Chalkboard. The calligraphy pen only appears on iPadOS 26. Whole Strokes takes exactly the strokes touched, Part of a Stroke cuts only under the width shown, one Undo restores one rub, and erasing never scrolls. Print under a highlight stays as dark as beside it, also while the stroke is drawn, and a highlight is always under the pens' ink. Nothing blinks or changes shade when the tool changes: light ink keeps its colour with the eraser in hand on every paper. A highlight goes under the eraser at the same moment as the writing, and nothing rubbed comes back at lift. Highlighter Only takes highlighter and leaves the writing. After coming back, every pen is in its own slot and no pen is left highlighted. Once the Pencil is away, no button in the tray is left grey, and a shortcut that is on has one clean blue frame.
 
+## Moving the tool tray
+
+1. Hold the tray for half a second with a finger, between two buttons and then on a pen, and slide it to each side, to the top and back to the bottom. Do it again with the Pencil, and with a mouse or trackpad.
+2. At each place take up a pen, open its options, turn on Shapes and draw one. Write right beside the tray for a minute, with your hand resting on the page and then on the tray itself.
+3. Hold a pen without moving and let go, then the eraser. Swipe quickly along the pens with eight of them in the tray.
+4. With the tray at a side: turn the iPad, open a second notebook beside this one, open the zoom window, open a whiteboard, and go through Focus Mode, Select Ink, Find and Present.
+5. With the tray at the top, on an iPad that shows apps in windows: slide it away from there, once with the app filling the screen, once in a smaller window and once in Focus Mode.
+6. Move it from Customise Tools › Tray Position, with VoiceOver on too. Close the app and open it again.
+7. With a keyboard and two notebooks side by side, catch ink in the first and then in the second, slide the tray to a side and press ⌘X.
+
+Expect: it lifts with a tick and stays under the finger, the nearest place is mustard, and a slide never takes a pen or presses a button. A hand resting on the tray while you write does nothing. At 100% no page lies under a tray at a side or at the top, and nothing drifts sideways. The page you were reading stays where it was. Holding a pen without moving opens its options, holding the eraser takes it, and a swipe scrolls the pens. The window never moves in place of the tray. ⌘X cuts the ink caught last, in the second notebook.
+
+## Zoom and its lock
+
+1. Pinch in and out and watch the figure after the title. Tap it and pick 100%, then 25%, 90% and 500%.
+2. Write a line at 100%, pinch, write another, pick 100% again and write a third.
+3. Close the lock. Pinch, scroll with two fingers, turn the iPad, turn pages one at a time, open and close a whiteboard, present and come back. Pick another value while it is locked.
+4. Leave the notebook locked, close the app, and open the notebook again. Then unlock it and pinch. Do the same with a notebook that is only a whiteboard.
+5. On an iPhone held upright and in a narrow window, do the same from ⋯ › View. Then set a larger text size, open a notebook with a long title and look at the bar. Do it again in one of the accessibility sizes.
+6. On an iPad that shows apps in windows, make the window narrower bit by bit.
+7. On the oldest iPad and iPhone you have, scroll fast at 25% through a long notebook full of ink.
+
+Expect: the figure follows the fingers and never makes the bar jump. The first and third lines are the same size to the eye and in an export. Locked, only a picked value or Fit Width and Fit Page change the zoom, and the notebook opens at it again. The values are dark on light by day and light on dark at night. The title and the zoom never touch a button, in any window or text size, and where the zoom has no room it is in ⋯ › View. With larger text a title is never cut short for the zoom. At 25% the scroll keeps up with the finger.
+
 ## Undo wheel
 
 1. Write three lines of small writing with an Apple Pencil Pro. Hold Undo with a finger and drag left without lifting, then right. Do it again with the Pencil.

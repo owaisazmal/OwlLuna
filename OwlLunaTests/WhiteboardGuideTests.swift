@@ -25,20 +25,20 @@ final class WhiteboardGuideTests: XCTestCase {
     }
 
     func testBarLayoutIsTheBarAndTrayGuide() {
-        XCTAssertEqual(WhiteboardGuide.parts(for: .bar).map(\.title), ["Moving Around", "The Whiteboard Button", "At the Top", "At the Bottom"])
+        XCTAssertEqual(WhiteboardGuide.parts(for: .bar).map(\.title), ["Moving Around", "The Whiteboard Button", "At the Top", "Pen Tray"])
         XCTAssertEqual(titles("The Whiteboard Button", in: .bar), ["Whiteboard", "Show Everything", "Actual Size", "Pages"])
         XCTAssertEqual(titles("At the Top", in: .bar), ["Library", "Back to Pages", "Undo and Redo", "Add", "Record Audio", "Recordings", "Tools", "More", "Bookmark", "Page Number"])
-        XCTAssertEqual(titles("At the Bottom", in: .bar), ["Pens", "New Pen", "Eraser", "Lasso", "Customise Tools", "Shapes"])
+        XCTAssertEqual(titles("Pen Tray", in: .bar), ["Pens", "New Pen", "Eraser", "Lasso", "Customise Tools", "Shapes"])
     }
 
     func testNarrowLayoutKeepsTheWhiteboardRowsInMore() {
         let parts = WhiteboardGuide.parts(for: .narrow)
-        XCTAssertEqual(parts.map(\.title), ["Moving Around", "At the Top", "In More, Under Whiteboard", "Also in More", "At the Bottom"])
+        XCTAssertEqual(parts.map(\.title), ["Moving Around", "At the Top", "In More, Under Whiteboard", "Also in More", "Pen Tray"])
         XCTAssertNil(part("The Whiteboard Button", in: .narrow), "a narrow bar has no button for the whiteboard")
         XCTAssertEqual(titles("In More, Under Whiteboard", in: .narrow), ["Back to Pages", "Show Everything", "Actual Size", "Pages", "Whiteboard Guide"])
         XCTAssertEqual(titles("At the Top", in: .narrow), ["Library", "Undo and Redo", "Add", "More", "Bookmark", "Page Number"])
         XCTAssertEqual(titles("Also in More", in: .narrow), ["Record Audio", "Recordings", "Tools", "Export"])
-        XCTAssertEqual(titles("At the Bottom", in: .narrow), ["Pens", "New Pen", "Eraser", "Lasso", "Customise Tools", "Shapes"], "the tray is still at the foot")
+        XCTAssertEqual(titles("Pen Tray", in: .narrow), ["Pens", "New Pen", "Eraser", "Lasso", "Customise Tools", "Shapes"], "the tray is still there")
         XCTAssertFalse(everyWord(in: .narrow).contains("at the top while a whiteboard is open"))
     }
 
@@ -57,11 +57,18 @@ final class WhiteboardGuideTests: XCTestCase {
         for layout in strips {
             let parts = WhiteboardGuide.parts(for: layout)
             XCTAssertFalse(parts.map(\.title).contains("At the Top"), "\(layout)")
-            XCTAssertFalse(parts.map(\.title).contains("At the Bottom"), "\(layout)")
+            XCTAssertFalse(parts.map(\.title).contains("Pen Tray"), "\(layout)")
             let words = everyWord(in: layout)
             for phrase in ["at the top", "at the bottom", "tray", "customise tools", "whiteboard button"] {
                 XCTAssertFalse(words.contains(phrase), "\(layout) says \"\(phrase)\"")
             }
+        }
+    }
+
+    func testEveryLayoutSaysHowTheZoomIsSetAndLocked() throws {
+        for layout in layouts {
+            let zoom = try XCTUnwrap(part("Moving Around", in: layout)?.entries.first { $0.title == "Zoom" }, "\(layout)")
+            for word in ["percentage", "beside the title", "in More under View", "lock"] { XCTAssertTrue(zoom.detail.contains(word), "\(layout): \(word)") }
         }
     }
 

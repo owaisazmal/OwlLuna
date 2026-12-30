@@ -59,6 +59,18 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private(set) var zoom: CGFloat = 1
     private(set) var minimumZoom: CGFloat = 1
     let maximumZoom: CGFloat = 5
+    /// A zoom picked or locked for the pages. It holds though a pinch can't reach it, until a pinch or a fit ends it.
+    private var pickedZoom: CGFloat?
+    /// The middle a picked zoom kept and where that left the scroll, so that picking another comes back to it.
+    private var pickedAbout: (middle: CGPoint, area: CGRect, offset: CGPoint)?
+    /// The lane the tool tray has at the top or a side, as the pages are laid out for it.
+    private var lane = UIEdgeInsets.zero
+    /// The lane's depth at the top, with what the tray there stands lower by while the bar is away.
+    private var topLane: CGFloat { lane.top > 0 ? lane.top + session.trayDrop : 0 }
+    /// The tray's lane or the widest page changed during a stroke. The pages follow once it has ended.
+    private var refitWaits = false
+    /// `readableArea` as the pages are laid out for it, which a tray that moves changes before they follow.
+    private var readArea = CGRect.zero
 
     private var slots: [UUID: PageSlotView] = [:]
     private var canvases: [UUID: PageCanvasView] = [:]
@@ -85,6 +97,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private let laser = LaserTrailView()
     private lazy var laserGesture = UILongPressGestureRecognizer(target: self, action: #selector(pointLaser))
     private(set) var isPresenting = false
+    /// The page presenting ended at, which stays at its top as the bar comes back, until the reader scrolls.
+    private var presented: Int?
     /// The recording being replayed with its ink, and how far it has got.
     private var replay: (timeline: ReplayTimeline, time: TimeInterval)?
     /// The ink each live canvas shows for the replay.
@@ -226,7 +240,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// at the new width once it rests.
     private var resizeSettle: DispatchWorkItem?
     private var lastWidthChange: CFTimeInterval = 0
-    /// The place a drag of the width keeps from its first step, and where that left the scroll, so the steps don't drift.
+    /// The place a drag of the width or a tray that moves keeps from its first step, and where that left the scroll, so the steps don't drift.
     private var heldPlace: (place: ReadersPlace, offset: CGPoint)?
     private var firstInkPage: UUID?
     /// The place the tab was left at, kept until the pages appear so a change of size before then goes back to it.
@@ -256,7 +270,14 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         pageFlow = session.pageFlow
         if let place = session.initialPlace {
             stackZoom = place.stackZoom
+            pickedZoom = place.pickedZoom
             boardViews = place.boards.mapValues { ($0.middle, $0.zoom) }
+        }
+        // A locked notebook opens at the zoom it is kept at, wherever it was left.
+        if session.isZoomLocked, let kept = ZoomLocks.zoom(for: document.id) {
+            zoom = kept
+            stackZoom = kept
+            pickedZoom = kept
         }
         rebuildLayout()
     }
@@ -342,6 +363,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         strokeHold.onPencilDown = { [weak self] in
             FingerDrawHint.pencilTouched()
             self?.session.undoTurn = nil
+            self?.session.onPencilDown?()
         }
         strokeHold.onFingerDrag = { [weak self] in self?.fingerDragged() }
         strokeHold.onPencilRest = { [weak self] in self?.pencilRested(along: $0) }
@@ -355,7 +377,10 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         scrollView.addGestureRecognizer(heldScroll)
         lassoTap.allowedTouchTypes = lassoPan.allowedTouchTypes
         scrollView.yieldsDrag = { [weak self] pan in self?.fingerMovesInk(pan) ?? false }
-        scrollView.holdsZoom = { [weak self] in self?.inkShaping != nil || self?.reshaping != nil }
+        scrollView.holdsZoom = { [weak self] in
+            guard let self else { return false }
+            return inkShaping != nil || reshaping != nil || session.isZoomLocked && !isPresenting
+        }
         shapePan.maximumNumberOfTouches = 1
         shapePan.delegate = self
         NotificationCenter.default.addObserver(self, selector: #selector(toolChanged), name: Toolbox.didChange, object: toolbox)
@@ -427,6 +452,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
+        // A lane at a side takes the margin there too. With a new size it is taken as the pages are laid out.
+        if view.bounds.size == lastBounds.size { refit() }
         let top = view.safeAreaInsets.top
         guard lastBounds != .zero, top != lastSafeTop else { return }
         lastSafeTop = top
@@ -474,15 +501,17 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             // A place left at Fit Page can be below the smallest zoom; the page's own Fit Page zoom is as far as it goes.
             minimumZoom = min(minimumZoom, max(place.zoom, fitZoom(.page, page: index)))
         }
-        bake(zoom: isSolo ? zoom : opening?.0.zoom ?? zoom)
+        bake(zoom: isSolo || session.isZoomLocked ? zoom : opening?.0.zoom ?? zoom)
         if let middle {
             center(on: middle)
         } else if isSolo {
             placeBoard()
         } else if case let (place, index)? = opening {
             let frame = layout.frames[index]
+            pendingPage = zoom < smallestZoom ? index : nil
             restore(ReadersPlace(point: CGPoint(x: frame.minX + place.point.x, y: frame.minY + place.point.y),
                                  share: place.share, pageTop: place.isAtPageTop ? index : nil))
+            endScroll()
             if isFirst { firstInkPage = pages[currentPage].id }
         } else {
             scrollToPage(page, animated: false)
@@ -502,16 +531,17 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     /// Only the height changed, as when the tabs, a bar or a keyboard come or go: nothing moves and nothing is laid out again.
     private func keepPlace(fromHeight old: CGFloat, top: CGFloat?) {
+        let staysAtTop = restsAtTop
         var offset = scrollView.contentOffset
         // When it was the top edge that moved, the pages stay where they were on the screen.
         if let top, let lastTop, abs(top - lastTop) <= abs(view.bounds.height - old) + 0.5 { offset.y += top - lastTop }
         if resizeSettle == nil {
-            minimumZoom = min(smallestZoom, zoom)
+            minimumZoom = min(smallestZoom, zoom, pickedZoom ?? zoom)
             scrollView.minimumZoomScale = minimumZoom / zoom
         }
         layoutZoomPanel()
         updateInsets()
-        scrollView.contentOffset = clamped(offset)
+        scrollView.contentOffset = clamped(staysAtTop ? scrollView.contentOffset : offset)
         updateWindow()
         resizeZoomWindow()
     }
@@ -520,10 +550,10 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// spot of the view, at the same zoom. While the width keeps changing the pages are magnified as they are, and laid
     /// out again once it rests or they have grown or shrunk too far.
     private func keepPlace(from old: CGSize) {
-        scrollView.setContentOffset(scrollView.contentOffset, animated: false)
         let now = CACurrentMediaTime(), ratio = fitScale(forWidth: view.bounds.width) / fitScale
         let dragging = now - lastWidthChange < 0.3, magnifies = dragging && abs(log2(ratio)) < 0.5
-        let place = dragging ? held ?? readersPlace(in: old) : readersPlace(in: old)
+        let area = CGRect(origin: .zero, size: old), place = dragging ? held ?? readersPlace(in: area) : readersPlace(in: area)
+        scrollView.setContentOffset(scrollView.contentOffset, animated: false)
         lastWidthChange = now
         layoutZoomPanel()
         if magnifies {
@@ -550,10 +580,9 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// The width has rested: the pages are laid out at the scale they are already shown at.
     private func settleResize() {
         guard resizeSettle != nil, !scrollView.isZooming else { return }
-        let place = held ?? readersPlace(in: view.bounds.size)
+        let place = held ?? readersPlace(in: view.bounds)
         bake(zoom: zoom)
         restore(place)
-        heldPlace = nil
         updateWindow(force: true)
     }
 
@@ -562,12 +591,17 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         heldPlace.flatMap { $0.offset == scrollView.contentOffset ? $0.place : nil }
     }
 
-    /// Measures the view again if the pages are still magnified from a change of width.
+    /// Measures the view again if the pages are still magnified from a change of width, or another page is the widest.
     private func catchUpWithWidth() {
-        guard let settle = resizeSettle else { return }
-        settle.cancel()
+        guard resizeSettle != nil || widestChanged else { return }
+        resizeSettle?.cancel()
         resizeSettle = nil
         measure()
+    }
+
+    /// The pages are laid out for another widest page than there is now. While the view's width changes, they are measured once it rests.
+    private var widestChanged: Bool {
+        lastBounds != .zero && resizeSettle == nil && fitScale != fitScale(forWidth: lastBounds.width)
     }
 
     /// A point of the stack and where it was in the view, as a share of the view's size; or the top of a page, when
@@ -576,28 +610,32 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         let point: CGPoint
         let share: CGPoint
         let pageTop: Int?
+        /// The share is of what can be read, which changes as the tray moves, not of the whole view.
+        var ofReadArea = false
     }
 
-    /// What is being worked on, if it shows, else the page being gone to, else the middle of the view.
-    private func readersPlace(in size: CGSize) -> ReadersPlace {
+    /// What is being worked on, if it shows, else the page being gone to, else the middle of `area` of the view.
+    private func readersPlace(in area: CGRect, ofReadArea: Bool = false) -> ReadersPlace {
         let scale = max(effectiveScale, 0.001), offset = scrollView.contentOffset
-        var spot = CGPoint(x: size.width / 2, y: size.height / 2)
+        var spot = CGPoint(x: area.midX, y: area.midY)
         var pageTop: Int?
-        if let focus = focusRect.map({ CGPoint(x: $0.midX, y: $0.midY) }), CGRect(origin: .zero, size: size).contains(focus) {
+        if let focus = focusRect.map({ CGPoint(x: $0.midX, y: $0.midY) }), area.contains(focus) {
             spot = focus
-        } else if let pendingPage, layout.frames.indices.contains(pendingPage) {
+        } else if let pendingPage, scrollView.isScrollAnimating, layout.frames.indices.contains(pendingPage) {
             pageTop = pendingPage
         } else if !pages.isEmpty {
             let index = layout.pageIndex(atY: (offset.y + scrollView.contentInset.top) / scale + PageStackLayout.margin / 2)
             if abs(offset.y - pageTopOffset(index)) < 1 { pageTop = index }
         }
         return ReadersPlace(point: CGPoint(x: (offset.x + spot.x) / scale, y: (offset.y + spot.y) / scale),
-                            share: CGPoint(x: spot.x / size.width, y: spot.y / size.height), pageTop: pageTop)
+                            share: CGPoint(x: (spot.x - area.minX) / area.width, y: (spot.y - area.minY) / area.height),
+                            pageTop: pageTop, ofReadArea: ofReadArea)
     }
 
     private func restore(_ place: ReadersPlace) {
-        let scale = effectiveScale, size = view.bounds.size
-        var offset = CGPoint(x: place.point.x * scale - place.share.x * size.width, y: place.point.y * scale - place.share.y * size.height)
+        let scale = effectiveScale, area = place.ofReadArea ? readableArea : view.bounds
+        var offset = CGPoint(x: place.point.x * scale - area.minX - place.share.x * area.width,
+                             y: place.point.y * scale - area.minY - place.share.y * area.height)
         if let page = place.pageTop, layout.frames.indices.contains(page) { offset.y = pageTopOffset(page) }
         scrollView.contentOffset = clamped(offset)
     }
@@ -727,6 +765,9 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private func bake(zoom newZoom: CGFloat) {
         catchUpWithWidth()
         bakeCount += 1
+        heldPlace = nil
+        pickedAbout = nil
+        if let pickedZoom, !isSolo, !isPresenting { minimumZoom = min(minimumZoom, pickedZoom) }
         zoom = min(max(newZoom, minimumZoom), maximumZoom)
         bakedScale = zoom * fitScale
         paperLevel = 0
@@ -754,27 +795,49 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         layoutZoomTarget()
         updateInsets()
         isBaking = false
+        mirrorZoom()
+    }
+
+    /// Tells the chrome the zoom in whole per cent, held to the limits while a pinch gives past them.
+    private func mirrorZoom() {
+        let fitScale = fitScale(forWidth: view.bounds.width)
+        guard fitScale > 0 else { return }
+        let percent = Int((min(max(effectiveScale / fitScale, minimumZoom), maximumZoom) * 100).rounded())
+        if session.zoomPercent != percent { session.zoomPercent = percent }
     }
 
     private func position(_ slot: PageSlotView, at index: Int) {
         slot.frame = layout.frames[index].scaled(by: bakedScale)
     }
 
+    /// The stack is as far up as it goes, where its first page is gone to, or at the page just presented.
+    private var restsAtTop: Bool {
+        guard layout.alone == nil, !layout.frames.isEmpty, !isBaking, !isPinching, !scrollView.isDragging else { return false }
+        let y = scrollView.contentOffset.y
+        if let presented, layout.frames.indices.contains(presented), abs(y - pageTopOffset(presented)) < 1 { return true }
+        return y <= pageTopOffset(0) + 1
+    }
+
+    /// Pages that rest at their top still do once a bar or the tray there has come or gone.
     private func updateInsets() {
-        let horizontal = max(0, (scrollView.bounds.width - scrollView.contentSize.width) / 2)
+        let staysAtTop = restsAtTop, offset = scrollView.contentOffset, inset = scrollView.contentInset
+        let width = scrollView.bounds.width - lane.left - lane.right, height = scrollView.bounds.height - topLane
+        let horizontal = max(0, (width - scrollView.contentSize.width) / 2)
         // On an iPhone a page shorter than the screen sits under the bar rather than in the middle of it.
-        let vertical = Device.isPhone && !isPresenting ? 0 : max(0, (scrollView.bounds.height - scrollView.contentSize.height) / 2)
+        let vertical = Device.isPhone && !isPresenting ? 0 : max(0, (height - scrollView.contentSize.height) / 2)
         // Room to centre the first and last page while presenting.
         let slack = isPresenting ? scrollView.bounds.height / 2 : 0
         let panel = zoomPanel.map { view.bounds.maxY - $0.frame.minY } ?? 0
         if !scrollView.isZooming && !scrollView.isZoomBouncing {
-            let free = scrollView.bounds.height - view.safeAreaInsets.top - scrollView.contentSize.height - toolsObscured
+            let free = height - view.safeAreaInsets.top - scrollView.contentSize.height - toolsObscured
             addPageRoom = showsAddPage ? max(free, Self.addPageHeight + Space.x3) : 0
         }
-        scrollView.contentInset = UIEdgeInsets(top: max(vertical + view.safeAreaInsets.top, slack), left: horizontal,
+        scrollView.contentInset = UIEdgeInsets(top: max(vertical + view.safeAreaInsets.top + topLane, slack), left: lane.left + horizontal,
                                                bottom: max(vertical, toolsObscured + addPageRoom, slack, panel,
                                                            textView != nil ? typingObscured : isFinding ? keyboardOverlap : 0),
-                                               right: horizontal)
+                                               right: lane.right + horizontal)
+        if staysAtTop, scrollView.contentInset.top != inset.top { scrollView.contentOffset.y = offset.y + inset.top - scrollView.contentInset.top }
+        if trayLane == lane { readArea = readableArea }
         layoutAddPage()
     }
 
@@ -813,13 +876,16 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private func index(of id: UUID) -> Int? { pages.firstIndex { $0.id == id } }
 
     /// The page under a line 30% down the viewport, or the last page once the scroll can't go further,
-    /// so a short last page can still become current.
+    /// so a short last page can still become current. Below the smallest zoom the first page has its turn at the top.
     var currentPage: Int {
         if let alone = layout.alone { return alone }
         guard effectiveScale > 0, !pages.isEmpty else { return 0 }
         let inset = scrollView.adjustedContentInset
         let maxY = scrollView.contentSize.height + inset.bottom - scrollView.bounds.height
-        if maxY > -inset.top + 1, scrollView.contentOffset.y >= maxY - 1 { return pages.count - 1 }
+        if maxY > -inset.top + 1 {
+            if scrollView.contentOffset.y >= maxY - 1 { return pages.count - 1 }
+            if scrollView.contentOffset.y <= pageTopOffset(0) + 1, zoom < smallestZoom { return 0 }
+        }
         return layout.pageIndex(atY: (scrollView.contentOffset.y + scrollView.adjustedContentInset.top + scrollView.bounds.height * 0.3) / effectiveScale)
     }
 
@@ -839,6 +905,66 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         updateWindow(force: true)
     }
 
+    func zoom(to newZoom: CGFloat) {
+        guard !pages.isEmpty, lastBounds != .zero else { return }
+        let area = readableArea, offset = scrollView.contentOffset
+        let page = pendingPage ?? currentPage, goesToPage = pendingPage != nil && scrollView.isScrollAnimating
+        let middle = pickedAbout.flatMap { $0.area == area && $0.offset == offset ? $0.middle : nil }
+            ?? CGPoint(x: (offset.x + area.midX) / effectiveScale, y: (offset.y + area.midY) / effectiveScale)
+        cancelEndPull()
+        scrollView.setContentOffset(offset, animated: false)
+        if view.window != nil { Motion.crossFade(scrollView.layer) }
+        catchUpWithWidth()
+        measure()
+        minimumZoom = min(minimumZoom, newZoom)
+        if !isSolo, !isPresenting { pickedZoom = newZoom }
+        pendingPage = page
+        bake(zoom: newZoom)
+        center(on: middle, in: readableArea)
+        if goesToPage { scrollView.contentOffset = clamped(CGPoint(x: scrollView.contentOffset.x, y: pageTopOffset(page))) }
+        pickedAbout = (middle, readableArea, scrollView.contentOffset)
+        keepCurrent(page)
+        updateWindow(force: true)
+        keepLockedZoom()
+        revealTextEditor()
+    }
+
+    /// A page at least half in view stays current until the next scroll, though the line that picks the current page is off it.
+    private func keepCurrent(_ index: Int) {
+        pendingPage = nil
+        guard currentPage != index, layout.frames.indices.contains(index) else { return }
+        let offset = scrollView.contentOffset, area = readableArea
+        let page = layout.frames[index].scaled(by: bakedScale).offsetBy(dx: -offset.x, dy: -offset.y)
+        if page.intersection(area).height >= min(page.height, area.height) / 2 { pendingPage = index }
+    }
+
+    /// The reader moves the pages, which lets go of the one held current, unless every page shows and there is nothing to scroll to.
+    private func letGoOfPage() {
+        presented = nil
+        let showsAll = layout.alone == nil && zoom < smallestZoom && scrollView.contentSize.height <= readableArea.height
+        pendingPage = showsAll && pages.indices.contains(session.currentPage) ? pendingPage ?? session.currentPage : nil
+    }
+
+    func zoomLockDidChange() {
+        if session.isZoomLocked { keepLockedZoom() } else { ZoomLocks.unlock(document.id) }
+    }
+
+    /// The lock keeps the zoom the pages are at, or were left at for a whiteboard or presenting, and an open whiteboard's. A pinch under way ends first.
+    private func keepLockedZoom() {
+        guard session.isZoomLocked, !isPinching else { return }
+        let kept = isSolo || isPresenting ? stackZoom : zoom
+        pickedZoom = kept
+        ZoomLocks.keep(kept, for: document.id)
+        if let soloID, !isPresenting { ZoomLocks.keep(zoom, for: document.id, board: soloID) }
+    }
+
+    /// The pages are taken from the zoom that was picked, and the limits are the usual ones again.
+    private func dropPickedZoom() {
+        guard pickedZoom != nil, !isSolo, !isPresenting else { return }
+        pickedZoom = nil
+        minimumZoom = smallestZoom
+    }
+
     /// The part of the view the pages show in: below the bar, above the zoom window. A whiteboard is kept by the
     /// middle of this, so it stays where it is when the tool tray comes and goes.
     private var pageArea: CGRect {
@@ -849,18 +975,21 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     /// The part of it pages can be read in: clear of the tool tray as well. A page is fitted into this.
     private var readableArea: CGRect {
-        var area = pageArea
+        var area = pageArea.inset(by: UIEdgeInsets(top: topLane, left: lane.left, bottom: 0, right: lane.right))
         area.size.height = max(min(area.height, view.bounds.maxY - toolsObscured - area.minY), 80)
         return area
     }
 
-    /// How far below the app's bar the bar for a selected item and the page ribbons reach over the pages.
-    private static let barsDepth: CGFloat = 62
+    /// How far below the app's bar the bar for a selected item and the page ribbons reach over the pages, under a tray at the top.
+    private var barsDepth: CGFloat {
+        let isAtTop = session.showsToolTray && session.trayLane(at: toolbox.edge) == .top
+        return 62 + (isAtTop ? session.trayDrop + ToolTray.lane * (toolbox.shape == nil ? 1 : 2) : 0)
+    }
 
     /// What the tool tray takes of the foot of the view while it shows: itself, the gap under it and what it stands on,
     /// the home indicator's margin or the zoom window.
     private var toolsObscured: CGFloat {
-        guard session.showsToolTray, !session.toolsInRail else { return 0 }
+        guard session.showsToolTray, !session.toolsInRail, toolbox.edge == .bottom else { return 0 }
         return ToolTray.height + ToolTray.gap + max(view.safeAreaInsets.bottom, zoomPanel.map { view.bounds.maxY - $0.frame.minY } ?? 0)
     }
 
@@ -893,6 +1022,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         let line = scrollView.bounds.height * 0.3
         let anchor = (scrollView.contentOffset.y + scrollView.adjustedContentInset.top + line) / effectiveScale
         let target = min(fitZoom(fit, page: index), maximumZoom)
+        dropPickedZoom()
         minimumZoom = min(minimumZoom, target)
         pendingPage = nil
         bake(zoom: target)
@@ -908,23 +1038,33 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         if currentPage != index { pendingPage = index }
         updateWindow(force: true)
         session.pageDidChange(index)
+        keepLockedZoom()
     }
 
-    /// The page an animated scroll is heading for. While it's set, the pages passed on the way don't become current.
+    /// The page an animated scroll is heading for, or one held current until the next scroll. While it's set, no other page becomes current.
     private var pendingPage: Int?
 
     func scrollToPage(_ index: Int, animated: Bool = false) {
         guard layout.frames.indices.contains(index), pages.indices.contains(index) else { return }
         opening = nil
+        presented = nil
         if pages[index].isBoard { return openBoard(index) }
         let animated = animated && !isSolo
         closeBoard()
         if layout.single != nil { return turn(to: index, animated: animated) }
         let target = clamped(CGPoint(x: scrollView.contentOffset.x, y: pageTopOffset(index)))
         let moves = Motion.slides(animated && abs(target.y - scrollView.contentOffset.y) > 0.5, fading: scrollView.layer)
-        pendingPage = moves ? index : nil
+        pendingPage = moves || zoom < smallestZoom ? index : nil
         scrollView.setContentOffset(target, animated: moves)
-        if !moves { updateWindow() }
+        if !moves { endScroll() }
+    }
+
+    /// The scroll to a page is over. Below the smallest zoom the line that picks the current page can be past the page gone to.
+    private func endScroll() {
+        let page = pendingPage
+        pendingPage = nil
+        if let page, zoom < smallestZoom { keepCurrent(page) }
+        updateWindow()
     }
 
     /// Where the scroll puts a page's top just under the bar.
@@ -937,6 +1077,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         let visible = scrollView.bounds.inset(by: scrollView.adjustedContentInset).height
         let target = clamped(CGPoint(x: offset.x, y: offset.y + viewportFraction * visible))
         let animated = Motion.slides(animated && target != offset, fading: scrollView.layer)
+        if target != offset { pendingPage = nil }
         scrollView.setContentOffset(target, animated: animated)
         if !animated { updateWindow() }
     }
@@ -1746,7 +1887,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         slot.bringSubviewToFront(view)
         view.pageSize = slot.page.size
         view.scale = bakedScale
-        view.covered = max(0, self.view.safeAreaInsets.top + Self.barsDepth - scrollView.contentInset.top - slot.frame.minY)
+        view.covered = max(0, self.view.safeAreaInsets.top + barsDepth - scrollView.contentInset.top - slot.frame.minY)
         view.naturalAspect = { [weak slot, id = item.id] in slot?.itemViews[id]?.naturalAspect }
         if !view.isChanging { view.show(item) }
         view.onChange = { [weak self] item, final in self?.selectedItemChanged(item, final: final) }
@@ -2368,14 +2509,13 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     private func relayout(_ updated: [NotebookPage], changed: Set<UUID>) {
         cancelEndPull()
-        let anchorID = pages.indices.contains(currentPage) ? pages[currentPage].id : nil
+        let anchor = pendingPage ?? currentPage, anchorID = pages.indices.contains(anchor) ? pages[anchor].id : nil
         let successorID = anchorID.flatMap { survivor(replacing: $0, in: updated) }
         let anchorOffset = anchorID.flatMap { id in index(of: id).map { scrollView.contentOffset.y - layout.frames[$0].minY * effectiveScale } }
-        let pendingID = pendingPage.flatMap { pages.indices.contains($0) ? pages[$0].id : nil }
-        let wasSolo = layout.solo
+        let offset = scrollView.contentOffset, width = scrollView.contentSize.width, wasSolo = layout.solo
         pages = updated
         // A page held current follows itself to its new place, and is let go if it was deleted.
-        pendingPage = pendingID.flatMap(index(of:))
+        if pendingPage != nil { pendingPage = anchorID.flatMap(index(of:)) }
         if let wasSolo, soloID.flatMap(index(of:)) == nil {
             // The open whiteboard was deleted: the page that took its place is shown.
             arrange(solo: nil)
@@ -2398,25 +2538,32 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             measure()
             bake(zoom: zoom)
         } else {
+            isBaking = true
             contentView.frame = CGRect(x: 0, y: 0, width: layout.size.width * effectiveScale, height: layout.size.height * effectiveScale)
             scrollView.contentSize = contentView.frame.size
+            updateInsets()
+            isBaking = false
         }
+        // The pages are centred on the widest: where that is another now, they stay where they were on the screen.
+        let x = offset.x + (scrollView.contentSize.width - width) / 2
         if let anchorID, let index = index(of: anchorID), let anchorOffset {
-            scrollView.contentOffset = clamped(CGPoint(x: scrollView.contentOffset.x, y: layout.frames[index].minY * effectiveScale + anchorOffset))
+            scrollView.contentOffset = clamped(CGPoint(x: x, y: layout.frames[index].minY * effectiveScale + anchorOffset))
         } else {
-            scrollView.contentOffset = clamped(scrollView.contentOffset)
+            scrollView.contentOffset = clamped(CGPoint(x: x, y: offset.y))
         }
-        updateInsets()
+        // The page being read may be off the line that picks the current page now.
+        if pendingPage == nil, let index = anchorID.flatMap(index(of:)) { keepCurrent(index) }
         updateWindow(force: true)
         if !inkSelection.isEmpty { setInkSelection(inkSelection.filter { index(of: $0.key) != nil }, turn: inkTurn) }
         if layout.single == nil, let target = successorID.flatMap(index(of:)) {
             // Not scrollToPage, which opens a whiteboard: one that takes a deleted page's place stays a card.
-            pendingPage = nil
+            pendingPage = zoom < smallestZoom ? target : nil
             scrollView.setContentOffset(clamped(CGPoint(x: scrollView.contentOffset.x, y: pageTopOffset(target))), animated: false)
-            updateWindow()
+            endScroll()
             session.pageDidChange(target)
         }
         if let pendingPage { session.pageDidChange(pendingPage) }
+        refit()
     }
 
     // MARK: Whiteboards
@@ -2431,18 +2578,20 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         // pull past the last page can add one even when every page fits.
         scrollView.alwaysBounceHorizontal = layout.single != nil
         scrollView.alwaysBounceVertical = layout.alone == nil && !Device.isMac
+        lane = trayLane
         fitScale = fitScale(forWidth: bounds.width)
         minimumZoom = isSolo ? Whiteboard.minimumZoom : smallestZoom
     }
 
+    /// The pages fill the width a lane at a side leaves; an open whiteboard runs on under the tray.
     private func fitScale(forWidth width: CGFloat) -> CGFloat {
-        width / (isSolo ? PageStackLayout.sheetWidth(pages) + PageStackLayout.margin * 2 : layout.size.width)
+        isSolo ? width / (PageStackLayout.sheetWidth(pages) + PageStackLayout.margin * 2) : max(width - lane.left - lane.right, 0) / layout.size.width
     }
 
     /// The zoom the tallest page fits the view's height at, if that is below 1.
     private var smallestZoom: CGFloat {
         let tallest = layout.frames.map(\.height).max() ?? 1
-        return min(1, view.bounds.height / (tallest + PageStackLayout.margin * 2) / fitScale)
+        return min(1, view.bounds.height / (tallest + PageStackLayout.margin * 2) / fitScale(forWidth: view.bounds.width))
     }
 
     /// The point of the open whiteboard in the middle of what can be read.
@@ -2520,33 +2669,34 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         }
     }
 
-    /// Where an opened whiteboard starts: where it was left, or on everything that is on it, or its middle while it is empty.
+    /// Where an opened whiteboard starts: where it was left, or on everything that is on it, or its middle while it is empty. A zoom it is locked at is kept.
     private func placeBoard() {
         guard let id = soloID, let index = layout.solo else { return }
         if let left = boardViews[id] {
             bake(zoom: left.zoom)
             return center(on: left.center)
         }
-        bake(zoom: 1)
-        if let ink = document.loadedInk(id) { return showContent(of: index, ink: ink) }
+        let kept = session.isZoomLocked ? ZoomLocks.zoom(for: document.id, board: id) : nil, first = kept ?? 1
+        bake(zoom: first)
+        if let ink = document.loadedInk(id) { return showContent(of: index, ink: ink, at: kept) }
         // A board opened for the first time shows what is on it, or its middle, clear of the tool tray.
         center(on: Whiteboard.contentBounds(of: pages[index], ink: PKDrawing()).map { CGPoint(x: $0.midX, y: $0.midY) } ?? Whiteboard.center, in: readableArea)
         let placed = scrollView.contentOffset
         Task { [weak self] in
             guard let self else { return }
             let ink = await document.ink(id)
-            guard soloID == id, zoom == 1, scrollView.contentOffset == placed, !isPresenting, let index = self.index(of: id) else { return }
-            showContent(of: index, ink: ink)
+            guard soloID == id, zoom == first, scrollView.contentOffset == placed, !isPresenting, let index = self.index(of: id) else { return }
+            showContent(of: index, ink: ink, at: kept)
             updateWindow(force: true)
         }
     }
 
-    private func showContent(of index: Int, ink: PKDrawing) {
+    private func showContent(of index: Int, ink: PKDrawing, at kept: CGFloat? = nil) {
         let area = readableArea
         guard Whiteboard.contentBounds(of: pages[index], ink: ink) != nil else { return center(on: Whiteboard.center, in: area) }
         let frame = Whiteboard.frame(of: pages[index], ink: ink)
         let fits = min(area.width / (frame.width * fitScale), area.height / (frame.height * fitScale))
-        bake(zoom: min(max(fits, minimumZoom), 1))
+        bake(zoom: kept ?? min(max(fits, minimumZoom), 1))
         center(on: CGPoint(x: frame.midX, y: frame.midY), in: area)
     }
 
@@ -2584,6 +2734,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     // MARK: EditorCanvasControlling
 
+    var pencilIsNear: Bool { strokeHold.pencilIsNear() }
+
     func place() -> EditorPlace? {
         guard isViewLoaded, lastBounds != .zero, !isPresenting, effectiveScale > 0, !pages.isEmpty else { return nil }
         let size = view.bounds.size, zoom = effectiveScale / fitScale(forWidth: size.width)
@@ -2592,23 +2744,84 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             let middle = boardMiddle(), area = pageArea
             boards[soloID] = EditorPlace.Board(middle: middle, zoom: zoom)
             return EditorPlace(pageID: soloID, point: middle, share: CGPoint(x: area.midX / size.width, y: area.midY / size.height),
-                               zoom: zoom, isBoardOpen: true, stackZoom: stackZoom, boards: boards)
+                               zoom: zoom, pickedZoom: pickedZoom, isBoardOpen: true, stackZoom: stackZoom, boards: boards)
         }
-        let reader = readersPlace(in: size), index = reader.pageTop ?? layout.pageIndex(atY: reader.point.y)
+        let reader = readersPlace(in: view.bounds), index = reader.pageTop ?? pendingPage ?? layout.pageIndex(atY: reader.point.y)
         guard layout.frames.indices.contains(index), pages.indices.contains(index) else { return nil }
         let frame = layout.frames[index]
         return EditorPlace(pageID: pages[index].id, point: CGPoint(x: reader.point.x - frame.minX, y: reader.point.y - frame.minY),
-                           share: reader.share, zoom: zoom, isAtPageTop: reader.pageTop != nil, stackZoom: zoom, boards: boards)
+                           share: reader.share, zoom: zoom, pickedZoom: pickedZoom, isAtPageTop: reader.pageTop != nil, stackZoom: zoom, boards: boards)
     }
 
-    /// The tool tray came or went: the pages make room for it, and "System Setting" is read again.
+    /// The tool tray came, went or moved: the pages make room for it, and "System Setting" is read again.
     func toolTrayDidChange() {
         setDrawingPolicy(drawingPolicy)
         updateShapeOverlay()
         updateInkLasso()
         layoutZoomPanel()
+        refit()
         updateInsets()
-        if !isModalShowing, textView == nil { anchor.becomeFirstResponder() }
+        // The tray's edge is every pane's, and the keys are only for the one being worked in.
+        if !isModalShowing, textView == nil, session.isActivePane() { anchor.becomeFirstResponder() }
+    }
+
+    /// The lane the tray has now. It stands inside the safe area, whose top `updateInsets` counts itself.
+    private var trayLane: UIEdgeInsets {
+        let edge = isPresenting ? nil : session.trayLane(at: toolbox.edge), safe = view.safeAreaInsets
+        switch edge {
+        case .top: return UIEdgeInsets(top: ToolTray.lane, left: 0, bottom: 0, right: 0)
+        case .leading, .trailing:
+            let isLeft = (edge == .leading) != (view.effectiveUserInterfaceLayoutDirection == .rightToLeft)
+            return UIEdgeInsets(top: 0, left: isLeft ? ToolTray.lane + safe.left : 0, bottom: 0, right: isLeft ? 0 : ToolTray.lane + safe.right)
+        case .bottom, nil: return .zero
+        }
+    }
+
+    /// Lays the pages out again when the tray's lane or the widest page has changed: the same zoom, and the same point at the same spot of what can be read.
+    private func refit() {
+        guard lastBounds != .zero, !isPinching, trayLane != lane || widestChanged else { return }
+        guard !isInHand else {
+            guard !refitWaits else { return }
+            refitWaits = true
+            return DispatchQueue.main.asyncAfter(deadline: .now() + CanvasRest.liftPause) { [weak self] in
+                self?.refitWaits = false
+                self?.refit()
+            }
+        }
+        guard !isPresenting else { return present(page: pendingPage ?? currentPage) }
+        guard !isSolo else {
+            // The tray lies over an open whiteboard: only another widest page gives it another size.
+            let middle = widestChanged ? boardMiddle() : nil
+            lane = trayLane
+            guard let middle else {
+                updateInsets()
+                scrollView.contentOffset = clamped(scrollView.contentOffset)
+                return updateWindow()
+            }
+            bake(zoom: zoom)
+            center(on: middle)
+            return updateWindow(force: true)
+        }
+        let place = held.flatMap { $0.ofReadArea ? $0 : nil } ?? readersPlace(in: readArea, ofReadArea: true)
+        let page = pendingPage ?? currentPage
+        cancelEndPull()
+        scrollView.setContentOffset(scrollView.contentOffset, animated: false)
+        if hasAppeared, view.window != nil { Motion.crossFade(scrollView.layer) }
+        pendingPage = page
+        catchUpWithWidth()
+        measure()
+        minimumZoom = min(minimumZoom, zoom)
+        bake(zoom: zoom)
+        restore(place)
+        if currentPage == page { pendingPage = nil }
+        heldPlace = (place, scrollView.contentOffset)
+        updateWindow(force: true)
+    }
+
+    /// Something is being drawn, dragged or shaped on the pages, so they can't be laid out again under it.
+    private var isInHand: Bool {
+        scrollView.isDragging || shapeDrag != nil || lassoMoveOrigin != nil || inkShaping != nil || reshaping != nil
+            || selectionView?.isChanging == true || allCanvases.contains { $0.isInUse || $0.canvasRest.isTouched }
     }
 
     func setModalShowing(_ showing: Bool) {
@@ -3168,7 +3381,9 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         gesture.setTranslation(.zero, in: view)
         guard gesture.state == .changed, lassoMoveOrigin != nil, !scrollView.isZooming, !isBaking else { return }
         let target = clamped(CGPoint(x: scrollView.contentOffset.x - moved.x, y: scrollView.contentOffset.y - moved.y))
-        if target != scrollView.contentOffset { scrollView.contentOffset = target }
+        guard target != scrollView.contentOffset else { return }
+        letGoOfPage()
+        scrollView.contentOffset = target
     }
 
     /// How near the top or the foot of the pages held ink starts to scroll them, and how fast at the very edge, in points a second.
@@ -3184,7 +3399,9 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         guard depth != 0 else { return }
         let step = max(-1, min(1, depth / reach)) * Self.heldInkSpeed * CGFloat(link.targetTimestamp - link.timestamp)
         let target = clamped(CGPoint(x: scrollView.contentOffset.x, y: scrollView.contentOffset.y + step))
-        if target != scrollView.contentOffset { scrollView.contentOffset = target }
+        guard target != scrollView.contentOffset else { return }
+        letGoOfPage()
+        scrollView.contentOffset = target
     }
 
     /// Selects the ink inside an outline given in the page stack's points, as if a lasso had been drawn there.
@@ -3826,8 +4043,9 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         let x = visible.minX <= target.minX && target.maxX <= visible.maxX ? scrollView.contentOffset.x : target.midX - area.midX
         let offset = clamped(CGPoint(x: x, y: target.midY - area.midY))
         let moves = Motion.slides(abs(offset.y - scrollView.contentOffset.y) + abs(offset.x - scrollView.contentOffset.x) > 0.5, fading: scrollView.layer)
-        pendingPage = moves ? index : nil
+        pendingPage = moves || zoom < smallestZoom ? index : nil
         scrollView.setContentOffset(offset, animated: moves)
+        if !moves { endScroll() }
     }
 
     // MARK: Zoom window
@@ -4401,7 +4619,13 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     func setPresenting(_ presenting: Bool) {
         guard presenting != isPresenting else { return }
+        // Before the insets and the tray's lane change, which move the line that picks the current page.
+        let page = pendingPage ?? currentPage
         isPresenting = presenting
+        if lastBounds != .zero, trayLane != lane || widestChanged {
+            lane = trayLane
+            fitScale = fitScale(forWidth: view.bounds.width)
+        }
         laserGesture.isEnabled = presenting
         laser.clear()
         updateSecondScreen()
@@ -4411,16 +4635,18 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         guard isViewLoaded, lastBounds != .zero else { return }
         if presenting {
             rememberView(evenPresenting: true)
+            // The limits make room for a picked zoom only while writing.
+            if pickedZoom != nil, !isSolo { minimumZoom = smallestZoom }
             updateInsets()
-            present(page: currentPage)
+            present(page: page)
         } else {
-            let page = currentPage
             updateInsets()
             if isSolo {
                 placeBoard()
             } else {
                 bake(zoom: stackZoom)
                 scrollToPage(page, animated: false)
+                presented = page
             }
             updateWindow(force: true)
         }
@@ -4725,13 +4951,15 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         trackEndPull()
     }
 
-    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
-        pendingPage = nil
-        updateWindow()
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { endScroll() }
+
+    func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool {
+        letGoOfPage()
+        return true
     }
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
-        pendingPage = nil
+        letGoOfPage()
         noteEdges()
         beginEndPull()
         dropLaser()
@@ -4749,7 +4977,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
         isPinching = true
-        pendingPage = nil
+        letGoOfPage()
         cancelEndPull()
         dropLaser()
         addPageCard?.isHidden = true
@@ -4759,6 +4987,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
         guard !isBaking else { return }
         updateInsets()
+        mirrorZoom()
         // Springing back from below the smallest zoom, pages only slide off, so they stay as they are until it ends.
         if !self.scrollView.isZoomBouncing || self.scrollView.zoomScale < placedScale { updateWindow() }
         trackInkDrag()
@@ -4770,11 +4999,15 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         let offset = scrollView.contentOffset
         let inset = scrollView.contentInset
         catchUpWithWidth()
+        if before / fitScale >= smallestZoom { dropPickedZoom() }
         bake(zoom: before / fitScale)
         let ratio = bakedScale / before
         scrollView.contentOffset = clamped(CGPoint(x: (offset.x + inset.left) * ratio - scrollView.contentInset.left,
                                                    y: (offset.y + inset.top) * ratio - scrollView.contentInset.top))
+        if let pendingPage, !scrollView.isScrollAnimating { keepCurrent(pendingPage) }
         updateWindow(force: true)
         trackInkDrag()
+        keepLockedZoom()
+        refit()
     }
 }

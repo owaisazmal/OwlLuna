@@ -185,11 +185,16 @@ struct HeldTouch {
     let to: CGPoint
     let isPencil: Bool
     let view: UIView
+    /// It ended without lifting: something else took the touch.
+    var isCancelled = false
 
     /// How far it has gone the way the words run.
     var forward: Double {
         Double(view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? from.x - to.x : to.x - from.x)
     }
+
+    /// Takes it from the button under it, or from a scroll alone. A probe of what can be dragged leaves it to both.
+    func take(fromScrollOnly: Bool = false) { (view as? HoldProbe.HoldView)?.takeTouch(fromScrollOnly: fromScrollOnly) }
 }
 
 /// Watches its window for a touch held over it. What can be dragged opens its menu when it is let go, so a drag can begin instead.
@@ -213,6 +218,8 @@ struct HoldProbe: UIViewRepresentable {
         var held: ((UIView) -> Void)?
         var followed: ((HeldTouch) -> Void)?
         private weak var touch: UITouch?
+        /// The screen it landed in, known also once this view has gone from it.
+        private weak var screen: UIView?
         private var start = CGPoint.zero
         private var last = CGPoint.zero
         /// This view, kept until a touch it follows has lifted.
@@ -250,51 +257,55 @@ struct HoldProbe: UIViewRepresentable {
             }
         }
 
-        @objc private func pressed() {
-            if press.state == (draggable ? .ended : .began) {
+        @objc private func pressed() { hold(press.state, at: press.location(in: nil)) }
+
+        func hold(_ state: UIGestureRecognizer.State, at place: CGPoint) {
+            if state == (draggable ? .ended : .began) {
                 if !draggable { takeTouch() }
                 held?(self)
             }
-            if followed != nil { follow() }
+            if followed != nil { follow(state, at: place) }
         }
 
-        private func follow() {
-            let place = press.location(in: nil)
-            switch press.state {
+        private func follow(_ state: UIGestureRecognizer.State, at place: CGPoint) {
+            switch state {
             case .began:
                 following = self
                 start = place
                 tell(.began, at: place)
             case .changed: tell(.changed, at: place)
             case .ended, .cancelled, .failed:
-                tell(.ended, at: press.state == .ended ? place : nil)
+                tell(.ended, at: state == .ended ? place : nil, cancelled: state != .ended)
                 following = nil
                 if press.view !== window { watch() }
             default: break
             }
         }
 
-        private func tell(_ stage: HeldTouch.Stage, at place: CGPoint?) {
+        private func tell(_ stage: HeldTouch.Stage, at place: CGPoint?, cancelled: Bool = false) {
             last = place ?? last
-            followed?(HeldTouch(stage: stage, from: start, to: last, isPencil: touch?.type == .pencil, view: self))
+            followed?(HeldTouch(stage: stage, from: start, to: last, isPencil: touch?.type == .pencil, view: self, isCancelled: cancelled))
         }
 
         @objc private func clicked() { held?(self) }
 
         /// The screen's own gestures let go of a held touch, so a button under it doesn't take its lifting for a tap.
-        private func takeTouch() {
-            guard let screen = hostScreen else { return }
+        fileprivate func takeTouch(fromScrollOnly: Bool = false) {
+            guard let screen else { return }
             for other in touch?.gestureRecognizers ?? [] where other !== press && other.view?.isDescendant(of: screen) == true {
+                if fromScrollOnly, !(other is UIPanGestureRecognizer) { continue }
                 other.isEnabled = false
                 other.isEnabled = true
             }
         }
 
-        /// A touch over this view counts only if it lands in the screen this view is on, not in one that covers it.
+        /// A touch over this view counts only if no other is followed and it lands in the screen this view is on, not in one that covers it.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            guard bounds.contains(touch.location(in: self)) else { return false }
-            if let screen = hostScreen, touch.view?.isDescendant(of: screen) != true { return false }
+            guard following == nil, bounds.contains(touch.location(in: self)) else { return false }
+            let screen = hostScreen
+            if let screen, touch.view?.isDescendant(of: screen) != true { return false }
             self.touch = touch
+            self.screen = screen
             return true
         }
 

@@ -11,6 +11,9 @@ protocol EditorCanvasControlling: AnyObject {
     func reclaimKeys()
     func setDrawingPolicy(_ policy: PKCanvasViewDrawingPolicy)
     func fit(_ fit: PageFit)
+    /// Puts the pages at a zoom, 1 filling the width, with the middle of what shows of them kept there.
+    func zoom(to zoom: CGFloat)
+    func zoomLockDidChange()
     func setPresenting(_ presenting: Bool)
     /// The notebook was covered by its lock, or uncovered.
     func coverDidChange()
@@ -22,6 +25,8 @@ protocol EditorCanvasControlling: AnyObject {
     func isOnScreen(page index: Int) -> Bool
     /// Whether a finger on the pages leaves a mark, rather than scrolling them.
     var fingersDraw: Bool { get }
+    /// Whether the Pencil is on the pages, or was a moment ago: what rests on the tools then is the writing hand.
+    var pencilIsNear: Bool { get }
     func select(_ selection: ItemSelection?)
     func editText()
     func beginCrop()
@@ -126,6 +131,10 @@ final class EditorSession {
     var inkIsLight = false
     /// The page being written on is light paper shown dark, where ink is light too.
     var paperIsNight = false
+    /// The pages' zoom in whole per cent, 100 when they fill the width. The canvas owns it; it's mirrored here for the chrome.
+    var zoomPercent: Int
+    /// Whether a pinch leaves the zoom as it is. Kept for the notebook on this device, with the zoom its pages are locked at.
+    private(set) var isZoomLocked: Bool
     /// How far the zoom window stands above the foot of the editor's safe area, for the tray to stand on it.
     var zoomPanelLift: CGFloat = 0
     /// How much of the editor's foot the type strip covers while a box is typed in, the keyboard under it included, for the canvas to keep the words clear of it.
@@ -191,6 +200,8 @@ final class EditorSession {
     }
     /// Called when a touch lands on the pages, so a window showing two notebooks knows which one is being worked on.
     @ObservationIgnored var onTouchDown: (() -> Void)?
+    /// Called as the Pencil lands on the pages, for the tray to be put back if the writing hand has lifted it.
+    @ObservationIgnored var onPencilDown: (() -> Void)?
     /// Whether this is the pane being worked in: a double-tap of the Pencil reaches both panes of a window.
     @ObservationIgnored var isActivePane: () -> Bool = { true }
     @ObservationIgnored var openURL: (URL) -> Void = { UIApplication.shared.open($0) }
@@ -207,6 +218,9 @@ final class EditorSession {
     init(document: NotebookDocument, initialPageID: UUID? = nil, initialPlace: EditorPlace? = nil) {
         self.document = document
         isCovered = document.manifest.library.isLocked
+        let lockedZoom = ZoomLocks.zoom(for: document.id)
+        isZoomLocked = lockedZoom != nil
+        zoomPercent = lockedZoom.map { Int(($0 * 100).rounded()) } ?? 100
         recorder = NotebookRecorder(document: document)
         finder = NotebookFinder(document: document)
         let saved = document.manifest.library.currentPage
@@ -302,7 +316,14 @@ final class EditorSession {
         if mode == .selecting { canvas?.catchInk(inside: outline) }
     }
 
-    // MARK: Zoom window
+    // MARK: Zoom
+
+    func setZoomLocked(_ locked: Bool) {
+        guard locked != isZoomLocked else { return }
+        isZoomLocked = locked
+        canvas?.zoomLockDidChange()
+        AccessibilityNotification.Announcement(locked ? String(localized: "Zoom locked at \(ZoomLevels.text(zoomPercent))") : String(localized: "Zoom unlocked")).post()
+    }
 
     func setZoomWindow(_ open: Bool) {
         guard open != isZoomWindowOpen, !open || (!document.isReadOnly && (mode == .writing || mode == .focus)) else { return }
@@ -730,7 +751,15 @@ final class EditorSession {
     /// On a folded iPhone Duo the tools stand in the vertical bar, so the foot of the editor stays clear for the pages.
     var toolsInRail = false
 
-    /// The tool tray is at the foot of the editor while the page can be written on and nothing is being typed.
+    /// The edge whose lane the tools have to themselves, also while a mode or typing hides the tray. Nil at the foot, and with the tools put away.
+    func trayLane(at edge: TrayEdge) -> TrayEdge? {
+        edge != .bottom && showsTools && !toolsInRail && !document.isReadOnly && mode != .presenting ? edge : nil
+    }
+
+    /// How much lower a tray at the top stands while the bar is away: a drag from an iPad's top moves the window.
+    var trayDrop: CGFloat { mode == .writing || Device.isPhone ? 0 : 40 }
+
+    /// The tool tray is out while the page can be written on and nothing is being typed.
     var showsToolTray: Bool {
         showsTools && (mode == .writing || mode == .focus) && !document.isReadOnly && !isEditingText
     }

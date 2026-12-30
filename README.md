@@ -57,7 +57,7 @@ The whole list, area by area:
 <summary><b>Writing</b>: pens, shapes, the lasso, Pencil gestures, handwriting to text, whiteboards</summary>
 
 - Apple Pencil writing with palm rejection, pressure and tilt.
-- A tool tray of up to eight pens (pen, fineliner, fountain, calligraphy, pencil, highlighter, crayon, watercolour), an eraser for whole or partial strokes that can be kept to the highlighter, a lasso, and the shortcuts you pick: Picture, Text Box, Sticker, Link, Study Tape, Ruler, Zoom Window, Handwriting to Text and Shapes.
+- A tool tray of up to eight pens (pen, fineliner, fountain, calligraphy, pencil, highlighter, crayon, watercolour), an eraser for whole or partial strokes that can be kept to the highlighter, a lasso, and the shortcuts you pick: Picture, Text Box, Sticker, Link, Study Tape, Ruler, Zoom Window, Handwriting to Text and Shapes. Hold it and slide it to the top, the bottom or either side.
 - Draw and hold: rest the pen at the end of a line, circle, rectangle or other straight-sided shape and it straightens. A hooked or barbed line becomes an arrow.
 - Line Smoothness: a setting that squares or rounds the corners of what the pen and fineliner write, with a slip of paper in Settings to try it on.
 - Shapes: drag out a line, arrow, circle, rectangle or triangle in the current pen's ink.
@@ -67,7 +67,7 @@ The whole list, area by area:
 - Handwriting to text, read on the device: convert a selection, or have writing set as type as you go. Translate it with Apple's translator.
 - A zoom window for writing small and neat.
 - Whiteboards: a page with no edges, for diagrams and brainstorming.
-- Zoom up to 5× with sharp ink, Fit Width (⌘0) and Fit Page (⌘9).
+- Zoom up to 5× with sharp ink, with a pinch or by picking a percentage, and lock the zoom so a pinch can't change it. Fit Width is ⌘0 and Fit Page ⌘9.
 - Undo and redo for ink and page changes, a wheel to go through many steps when you hold either, and keyboard shortcuts for most actions.
 - Draw with the Pencil only, or with a finger too.
 - Pages scrolled continuously, or shown one at a time and turned with a swipe.

@@ -92,6 +92,19 @@ final class PointerHighlightUITests: XCTestCase {
         check(app.buttons["editor.tools.eraser"], named: "eraser", opens: app.buttons["Part of a Stroke"], in: app)
     }
 
+    /// The tray at a side has been turned, and each tool turned back.
+    func testOptionsOpenedWithThePointerInAnUprightTrayLeaveItAsItWas() throws {
+        let app = openEditor()
+        app.buttons["editor.tools.customise"].tap()
+        let left = app.buttons["editor.tools.place.leading"]
+        XCTAssertTrue(left.waitForExistence(timeout: 5))
+        left.tap()
+        XCTAssertTrue(left.waitForNonExistence(timeout: 5))
+        app.element("editor.tools.tray").waitUntilStill()
+        check(app.buttons["editor.tools.3"], named: "upright-pen", opens: app.buttons["editor.tools.pen.remove"], in: app)
+        check(app.buttons["editor.tools.eraser"], named: "upright-eraser", opens: app.buttons["Part of a Stroke"], in: app)
+    }
+
     /// A sheet covers the tray as a card does, and its shortcut is not told that the pointer has gone.
     func testAShortcutThatOpensASheetIsLeftAsItWas() throws {
         let app = openEditor(), page = app.element("page.canvas.1").coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.1))

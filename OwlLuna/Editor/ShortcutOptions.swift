@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// Which shortcuts stand in the tray, as tags: one that is tied on is mustard, with a check mark.
+/// Where the tray stands, and which shortcuts stand in it, as tags: one that is tied on is mustard, with a check mark.
 struct ShortcutOptions: View {
     let toolbox: Toolbox
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.layoutDirection) private var direction
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.panelClose) private var close
 
     var body: some View {
         // At the largest text sizes the tags are a list, each the whole width, so no name is cut short.
@@ -11,12 +14,12 @@ struct ShortcutOptions: View {
         let list = textSize.isAccessibilitySize
         let width: CGFloat = textSize > .accessibility2 ? 440 : 328
         let layout = list ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.x2)) : AnyLayout(FlowLayout(spacing: Space.x2))
+        let place = String(localized: "tray.place", defaultValue: "Tray Position")
         VStack(alignment: .leading, spacing: Space.x2) {
-            Text("Shortcuts in the Tray")
-                .font(.headline)
-                .foregroundStyle(Color.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
+            heading(Text(place))
+            places(place, stacked: !placesFit(in: width))
+                .padding(.bottom, Space.x2)
+            heading(Text("Shortcuts in the Tray"))
             layout {
                 ForEach(ToolExtra.allCases) { extra in
                     let shown = toolbox.extras.contains(extra)
@@ -38,6 +41,33 @@ struct ShortcutOptions: View {
         }
         .padding(Space.x4)
         .frame(minWidth: 328, idealWidth: width, maxWidth: width, alignment: .leading)
+    }
+
+    private func heading(_ text: Text) -> some View {
+        text
+            .font(.headline)
+            .foregroundStyle(Color.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Whether the names of the four places stand whole in a row, measured as the chosen one is set.
+    private func placesFit(in width: CGFloat) -> Bool {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(textSize))
+        let font = UIFont.systemFont(ofSize: UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits).pointSize, weight: .semibold)
+        let room = (width - 2 * Space.x4) / CGFloat(TrayEdge.allCases.count) - 2 * Space.x2
+        return TrayEdge.allCases.allSatisfy { ($0.name(direction) as NSString).size(withAttributes: [.font: font]).width.rounded(.up) <= room }
+    }
+
+    /// The card goes before the tray does: it hangs from the tray.
+    private func places(_ title: String, stacked: Bool) -> some View {
+        OwlLunaSegmentedPicker("\(title)", selection: Binding(get: { toolbox.edge }, set: { edge in
+            guard edge != toolbox.edge else { return }
+            close?(then: {
+                withAnimation(Motion.adaptive(Motion.landing, reduceMotion: reduceMotion)) { toolbox.setEdge(edge) }
+                edge.announce(direction)
+            })
+        }), options: TrayEdge.allCases, identifier: { "editor.tools.place.\($0.rawValue)" }, padding: Space.x2, stacked: stacked) { Text($0.name(direction)) }
     }
 }
 

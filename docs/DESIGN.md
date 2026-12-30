@@ -67,7 +67,7 @@ The fonts are bundled unmodified from google/fonts in `OwlLuna/Resources/Fonts`,
 - Spacing: a 4 pt grid, `Space.x1` (4) to `Space.x12` (48).
 - Corners (`Radius`, and the shapes `RoundedRectangle.plate`, `.thumb`, `.track`, `.bar`): `plate` 4 for buttons, chips, fields, cards, menus and notices; `thumb` 3 for what slides inside something; `track` 6 for the well it slides in; `bar` 8 for boards floating over a page; `sheet` 12, which every `.sheet` gets through `.presentationCornerRadius(Radius.sheet)`. No other radii for controls.
 - Covers: 3:4. Spine corners 1.3% of the width and fore-edge corners 3.5% in the renderer; `Radius.coverSpine` and `Radius.coverEdge` in SwiftUI.
-- Motion: `Motion.standard` (0.18 s ease-out), `Motion.quick` (0.15 s), and a spring for the favourite flag and the ink dish (`Motion.ribbon`). Opening a notebook zooms out of what was touched: a cover, the open spread, a search result. With Reduce Motion, `Motion.adaptive` makes all of it a short cross-fade.
+- Motion: `Motion.standard` (0.18 s ease-out), `Motion.quick` (0.15 s), and a spring for the favourite flag and the ink dish (`Motion.ribbon`). The tool tray lands on a firmer one (`Motion.landing`), which never swings past its place. Opening a notebook zooms out of what was touched: a cover, the open spread, a search result. With Reduce Motion, `Motion.adaptive` makes all of it a short cross-fade.
 
 ## Materials
 
@@ -127,8 +127,9 @@ At night the cover boards dim about 10% and labels stay light; paper and ink nev
 
 - Continue writing (`OpenBookSpread`) leads the library: the last notebook lying open. Below it, `ShelfMetrics.fit` picks columns for about 176 pt a cover (136 to 232), so there's never a gutter, and each row stands on a `ShelfLedge`.
 - Search matches are bold on a highlighter band: mustard at night, ochre `#806113` under LabelCream by day, because Apple's audit reads a pale band as faint text.
-- The tool tray (`ToolTray`) is one 48 pt board at the foot of the editor, over the desk, so it takes nothing from the page. Pens are labels with the ink as a blot: paper by day, wells at night with a lighter rim round the blot. The pen roll (`PenRoll`) and the ink dish (`InkDish`) draw ink the same way.
+- The tool tray (`ToolTray`) is one 48 pt board. At the foot of the editor it floats over the desk and takes nothing from the page; at the top or a side it has a lane of 56 pt and the pages make room, upright at a side. Held, it lifts and follows the finger: its four landing places are stitched out and the nearest is mustard. Pens are labels with the ink as a blot: paper by day, wells at night with a lighter rim round the blot. The pen roll (`PenRoll`) and the ink dish (`InkDish`) draw ink the same way.
 - The undo wheel (`UndoWheel`) is a board with a ribbed wheel seen edge on in a well: a rib for each step, 12 pt apart in the middle, under a fixed cobalt pointer. The mustard rib is where it began. It stands clear of the button that brought it out: under the bar, over the tray, beside a rail.
+- The zoom (`ZoomControl`) is bare: the percentage and a lock after the title, in Ink, with no plate. Locked, the lock closes and a mustard line is drawn under both. The percentage rolls down a blind as wide as the two together, with nothing on it but the values, all in Ink, the current one on mustard and in a heavier weight, the one wash without an edge.
 - Floating bars (arrange, link back, presenter, replay) are boards with `Radius.bar` corners and a compact cloth Done. They grow with the text.
 - More is a few named rows (Page, View, Select, Study, Present), each opening a short card beside it. A card that would hold one row isn't made: the row stays in More. Export has its own button in the bar, and is a row of More in a narrow pane.
 - A PDF's contents (`NotebookContents`) are set like a printed contents page: dots run from each title to its page number, chapters fold, and the entry the page falls under has an accent edge.

@@ -33,13 +33,18 @@ struct EditorView: View {
     }
 }
 
-/// What the bar's buttons measure. Only the title reads it, in a view of its own, so a new measure redraws the title alone.
+/// What the bar's buttons measure. Only the title and the zoom read it, in views of their own, so a new measure redraws those alone.
 @MainActor
 @Observable
 private final class BarWidths {
     var undo: CGFloat = 96
     var buttons: CGFloat = 232
     var leaveBoard: CGFloat = 150
+    var zoom: CGFloat = 121
+    /// The whole of the title, however little of it shows.
+    var title: CGFloat = .infinity
+    /// How far the traffic lights of a window on an iPad move the buttons in.
+    var lights: CGFloat = 0
 }
 
 /// Holds the title to the room the bar's buttons leave it.
@@ -48,14 +53,58 @@ private struct TitleRoom<Title: View>: View {
     let room: (BarWidths, CGFloat) -> CGFloat?
     @ViewBuilder let title: Title
     @Environment(\.trafficLightsRoom) private var lights
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         if let room = room(bar, lights) {
-            title.frame(maxWidth: room).fixedSize(horizontal: true, vertical: false)
+            title.frame(maxWidth: BarRoom.titleBesideZoom(room, zoom: bar.zoom, title: bar.title, textSize: textSize) ?? room)
+                .fixedSize(horizontal: true, vertical: false)
+                // At accessibility sizes iOS keeps a second copy of the title for the Large Content Viewer, with no width.
+                .background { title.fixedSize().hidden().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if $0 > 0 { bar.title = $0 } } }
         } else {
             title.frame(width: 0).clipped().hidden()
         }
     }
+}
+
+/// Shows `inBar` where the title leaves room for the zoom control, and `elsewhere` where it doesn't.
+private struct ZoomPlace<InBar: View, Elsewhere: View>: View {
+    let bar: BarWidths
+    let room: (BarWidths, CGFloat) -> CGFloat?
+    @ViewBuilder let inBar: InBar
+    @ViewBuilder let elsewhere: Elsewhere
+    @Environment(\.trafficLightsRoom) private var lights
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        if BarRoom.titleBesideZoom(room(bar, lights), zoom: bar.zoom, title: bar.title, textSize: textSize) != nil { inBar } else { elsewhere }
+    }
+}
+
+/// The bar keeps the size a title had at first if it changes while the notebook is still opening, so it is told to measure it again.
+private struct TitleFitter: UIViewRepresentable {
+    final class Marker: UIView {
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            DispatchQueue.main.async { [weak self] in self?.fit() }
+        }
+
+        private func fit() {
+            var view = superview
+            while let next = view, !(next is UINavigationBar) { view = next.superview }
+            guard let titles = (view as? UINavigationBar)?.items?.compactMap(\.titleView), let title = titles.first(where: isDescendant),
+                  abs(title.bounds.width - bounds.width) > 0.5 else { return }
+            title.sizeToFit()
+        }
+    }
+
+    func makeUIView(context: Context) -> Marker {
+        let marker = Marker()
+        marker.isUserInteractionEnabled = false
+        return marker
+    }
+
+    func updateUIView(_ marker: Marker, context: Context) {}
 }
 
 enum BarRoom {
@@ -65,6 +114,13 @@ enum BarRoom {
         let room = pane - trailing - 90 - leading - (lights > 0 ? lights + Space.x2 : 0)
         guard room < 44 else { return room }
         return lights > 0 ? nil : 44
+    }
+
+    /// What a title may take beside the zoom control, or nil if the zoom goes to More: under 120 points, or cut in larger text.
+    static func titleBesideZoom(_ room: CGFloat?, zoom: CGFloat, title: CGFloat, textSize: DynamicTypeSize) -> CGFloat? {
+        guard let room, room - zoom >= 120 else { return nil }
+        guard title > room - zoom else { return room }
+        return textSize > .large ? nil : room - zoom
     }
 }
 
@@ -127,6 +183,7 @@ fileprivate struct EditorContent: View {
     @Environment(\.editorPane) private var pane
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var heightClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
     @Environment(\.verticalBar) private var verticalBar
@@ -211,7 +268,7 @@ fileprivate struct EditorContent: View {
     private var isNarrow: Bool { paneWidth < EditorPanes.narrowWidth }
     /// Bold, Italic and Underline stand in a text box's bar only where the bar still clears the page ribbons.
     private var textBarIsRoomy: Bool {
-        !(isCompact || dynamicTypeSize.isAccessibilitySize) && paneWidth >= (dynamicTypeSize > .large ? 820 : 760)
+        !(isCompact || dynamicTypeSize.isAccessibilitySize) && paneWidth - lane.leading - lane.trailing >= (dynamicTypeSize > .large ? 820 : 760)
     }
     private var isCompact: Bool { sizeClass == .compact || isNarrow }
 
@@ -259,6 +316,11 @@ fileprivate struct EditorContent: View {
             }
             // The first layout comes with no width yet; taken for a pane, it would build the narrow bar and then the wide one.
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if $0 > 0 { paneWidth = $0 } }
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                guard #available(iOS 26.0, *), !Device.isMac else { return 0 }
+                let corners = proxy.containerCornerInsets
+                return max(corners.topLeading.width, corners.topTrailing.width)
+            } action: { bar.lights = $0 }
             .systemBar(rail: session.mode == .writing ? railBar : nil, band: session.mode == .writing ? bandBar : nil) {
                 AnyView(stripBar(.vertical))
             } row: {
@@ -336,30 +398,33 @@ fileprivate struct EditorContent: View {
             .overlay(alignment: side.topCorner) {
                 switch session.mode {
                 // In a narrow pane the bar for caught ink takes the ribbons' place, as it does in Select Ink.
-                case .writing: if !inStrip, !(isCompact && session.inkSelectionCount > 0) { ribbons }
-                case .focus: focusExit
+                case .writing: if !inStrip, !(isCompact && session.inkSelectionCount > 0) { ribbons.padding(Edge.Set(side.edge), shapesReachRibbons ? ToolTray.lane : 0).padding(lane) }
+                case .focus: focusExit.padding(lane)
                 case .presenting, .replaying, .selecting, .finding, .selectingText: EmptyView()
                 }
             }
-            .overlay(alignment: .top) { banners }
+            .overlay(alignment: .top) { banners.padding(lane) }
             .overlay(alignment: .top) {
-                if session.mode == .selecting || session.inkSelectionCount > 0 {
-                    AnyView(inkBar)
-                } else if session.mode == .finding {
-                    findBar
-                } else if session.mode == .selectingText {
-                    textBar
-                } else if session.crop != nil {
-                    AnyView(cropBar)
-                } else if session.selection != nil, session.mode != .presenting {
-                    arrangeBar
-                } else {
-                    VStack(spacing: 0) {
-                        if inStrip, session.mode == .writing { AnyView(runningHead) }
-                        returnBar
-                        if session.mode == .writing, session.openBoard != nil, !boardTipSeen { boardTip }
+                Group {
+                    if session.mode == .selecting || session.inkSelectionCount > 0 {
+                        AnyView(inkBar)
+                    } else if session.mode == .finding {
+                        findBar
+                    } else if session.mode == .selectingText {
+                        textBar
+                    } else if session.crop != nil {
+                        AnyView(cropBar)
+                    } else if session.selection != nil, session.mode != .presenting {
+                        arrangeBar
+                    } else {
+                        VStack(spacing: 0) {
+                            if inStrip, session.mode == .writing { AnyView(runningHead) }
+                            returnBar
+                            if session.mode == .writing, session.openBoard != nil, !boardTipSeen { boardTip }
+                        }
                     }
                 }
+                .padding(lane)
             }
             .overlay(alignment: .bottom) {
                 if session.mode == .presenting {
@@ -372,18 +437,12 @@ fileprivate struct EditorContent: View {
                         .floatingBar()
                         .padding(.bottom, Space.x5)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
-                } else if session.showsToolTray, !isCovered, !inStrip {
-                    // The tray keeps its place when a keyboard comes up; it is put away while a text box is typed in.
-                    ToolTray(session: session, room: paneWidth, use: use)
-                        .padding(.bottom, ToolTray.gap + session.zoomPanelLift)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .ignoresSafeArea(.keyboard, edges: .bottom)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else if session.isEditingText, session.mode == .writing || session.mode == .focus, !isCovered, let box = session.selectedItem?.text {
                     TypeStrip(session: session, box: box, room: paneWidth)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .overlay { AnyView(TrayDock(session: session, room: paneWidth, isShown: session.showsToolTray && !isCovered && !inStrip, use: use)) }
             .overlay {
                 if let point = session.dish, session.mode == .writing || session.mode == .focus, !isCovered {
                     InkDish(session: session, point: point)
@@ -393,7 +452,25 @@ fileprivate struct EditorContent: View {
             .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: session.showsToolTray)
             .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: session.isEditingText)
             .onChange(of: session.showsToolTray) { session.canvas?.toolTrayDidChange() }
+            .onChange(of: trayLane) { session.canvas?.toolTrayDidChange() }
             .onChange(of: session.mode) { session.dish = nil }
+    }
+
+    private var trayLane: TrayEdge? { session.trayLane(at: Toolbox.shared.edge) }
+
+    /// What the tray keeps of the pages' edges, and the strip of shapes under one at the top. A bar that takes the tray's place has its lane too.
+    private var lane: EdgeInsets {
+        switch session.showsToolTray ? trayLane : nil {
+        case .leading: EdgeInsets(top: 0, leading: ToolTray.lane, bottom: 0, trailing: 0)
+        case .trailing: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: ToolTray.lane)
+        case .top: EdgeInsets(top: session.trayDrop + ToolTray.lane * (Toolbox.shared.shape == nil ? 1 : 2), leading: 0, bottom: 0, trailing: 0)
+        case .bottom, nil: EdgeInsets()
+        }
+    }
+
+    /// On an iPhone on its side the column of shapes beside the tray is as tall as the pages, ribbons and all.
+    private var shapesReachRibbons: Bool {
+        heightClass == .compact && session.showsToolTray && Toolbox.shared.shape != nil && trayLane?.side == side.edge
     }
 
     /// A shortcut in the tool tray: the same things the Add and More menus do.
@@ -473,8 +550,10 @@ fileprivate struct EditorContent: View {
         .fileImporter(isPresented: $importingPDF, allowedContentTypes: [.pdf]) { result in
             insertPDF(result, at: session.currentPage + 1)
         }
-        .overlay(alignment: .top) {
-            if let pdfImport { PDFImportStatus(run: pdfImport, edge: .top) { self.pdfImport = nil }.id(ObjectIdentifier(pdfImport)) }
+        .overlay(alignment: trayLane == .top ? .bottom : .top) {
+            if let pdfImport {
+                PDFImportStatus(run: pdfImport, edge: trayLane == .top ? .bottom : .top) { self.pdfImport = nil }.id(ObjectIdentifier(pdfImport))
+            }
         }
         .photosPicker(isPresented: $showingPhotoPicker, selection: $photoItem, matching: .images)
         .fullScreenCover(isPresented: $scanning) {
@@ -695,7 +774,7 @@ fileprivate struct EditorContent: View {
             }
             .boardBackground()
         }
-        ToolbarItem(placement: .principal) { AnyView(titleMenu.environment(\.panelAnchorHeight, 44)) }
+        ToolbarItem(placement: .principal) { AnyView(heading(onPlate: false)) }
         if isNarrow {
             ToolbarItem(placement: .topBarTrailing) {
                 BarGroup {
@@ -794,8 +873,7 @@ fileprivate struct EditorContent: View {
     private var runningHead: some View {
         let page = min(session.currentPage + 1, document.pages.count), count = document.pages.count
         return HStack(spacing: Space.x2) {
-            AnyView(titleMenu.environment(\.panelAnchorHeight, Self.headHeight))
-                .padding(.horizontal, Space.x2)
+            AnyView(heading(onPlate: true))
                 .frame(height: Self.headHeight)
                 .plate(in: RoundedRectangle.plate, fill: Color.surface)
             Spacer(minLength: Space.x2)
@@ -819,15 +897,35 @@ fileprivate struct EditorContent: View {
         .padding(.top, Space.x2)
     }
 
-    /// The bar lets a long title run under the buttons, so the title is given what they leave. Only the title reads
-    /// the buttons' widths, so measuring them doesn't redraw the editor.
+    /// The title and the zoom after it, which is measured even where there is no room for it.
+    private func heading(onPlate: Bool) -> some View {
+        let zoom = ZoomControl(session: session, plate: onPlate ? Self.headHeight : BarMetrics.height, textSize: dynamicTypeSize)
+            .fixedSize()
+            .dynamicTypeSize(...barTextLimit)
+            .padding(.leading, onPlate ? 0 : Space.x3)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bar.zoom = $0 }
+        return HStack(spacing: 0) {
+            titleMenu
+                .environment(\.panelAnchorHeight, onPlate ? Self.headHeight : 44)
+                .padding(.horizontal, onPlate ? Space.x2 : 0)
+            ZoomPlace(bar: bar, room: titleRoom) {
+                zoom
+            } elsewhere: {
+                zoom.frame(width: 0, height: 0).clipped().hidden()
+            }
+        }
+        .background { if !onPlate { TitleFitter() } }
+    }
+
+    /// The bar lets a long title run under the buttons, so the title is given what they leave. Only the title and the zoom
+    /// read the buttons' widths, so measuring them doesn't redraw the editor.
     private var titleRoom: (BarWidths, CGFloat) -> CGFloat? {
         let paneWidth = paneWidth, inStrip = inStrip, column = showsPagesColumn ? PagesColumn.width : 0
         let isNarrow = isNarrow, boardMenu = showsBoardMenu, leaveBoard = showsLeaveBoard
         return { bar, lights in
             if inStrip { return max(paneWidth - column - 150, 44) }
             let buttons = isNarrow ? bar.buttons : bar.undo + bar.buttons + Space.x4 + (boardMenu ? 52 + Space.x4 : 0)
-            return BarRoom.title(pane: paneWidth, trailing: buttons, leading: leaveBoard ? bar.leaveBoard + Space.x2 : 0, lights: lights)
+            return BarRoom.title(pane: paneWidth, trailing: buttons, leading: leaveBoard ? bar.leaveBoard + Space.x2 : 0, lights: max(lights, bar.lights))
         }
     }
 
@@ -1601,6 +1699,7 @@ fileprivate struct EditorContent: View {
             Button { session.canvas?.fit(.width) } label: { Label("Fit Width", systemImage: "arrow.left.and.right") }
             Button { session.canvas?.fit(.page) } label: { Label("Fit Page", systemImage: "arrow.up.and.down") }
         }
+        ZoomPlace(bar: bar, room: titleRoom) {} elsewhere: { ZoomRows(session: session) }
         if !document.isReadOnly {
             Button { session.setZoomWindow(!session.isZoomWindowOpen) } label: {
                 Label(session.isZoomWindowOpen ? "Close Zoom Window" : "Zoom Window", systemImage: "plus.magnifyingglass")
@@ -1873,14 +1972,15 @@ extension EditorView {
     /// The editor's view types. The first notebook opened in a launch waits while the Swift runtime makes them, so
     /// `EditorWarmUp` has them made beforehand, off the main thread.
     nonisolated static var viewTypes: [Any.Type] {
-        EditorContent.viewTypes + [Body.self, EditorScreen.Body.self, EditorPanes.Body.self, ToolTray.Body.self, InkCard.Body.self]
+        EditorContent.viewTypes + [Body.self, EditorScreen.Body.self, EditorPanes.Body.self, ToolTray.Body.self, TrayDock.Body.self, InkCard.Body.self, ZoomControl.Body.self]
     }
 }
 
 extension EditorContent {
     nonisolated static var viewTypes: [Any.Type] {
         [Body.self, of { $0.layout }, of { $0.sidePanels }, of { $0.stripBar(.vertical) }, of { $0.runningHead }, of { $0.inkBar },
-         of { $0.cropBar }, of { $0.titleMenu }, of { $0.addMenu }, of { $0.moreMenu }, of { $0.exportMenu }, of { $0.boardMenu }]
+         of { $0.cropBar }, of { $0.titleMenu }, of { $0.heading(onPlate: false) }, of { $0.addMenu }, of { $0.moreMenu },
+         of { $0.exportMenu }, of { $0.boardMenu }]
     }
 
     /// The type a view of the editor's is, without making the view.

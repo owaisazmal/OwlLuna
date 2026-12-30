@@ -47,8 +47,8 @@ final class ToolTrayUITests: XCTestCase {
             let black = app.buttons["editor.tools.1"], eraser = app.buttons["editor.tools.eraser"]
             XCTAssertTrue(black.waitForExistence(timeout: 20))
             let canvas = app.element("page.canvas.1"), tray = app.element("editor.tools.tray"), large = mode.size != nil
-            func close(_ element: XCUIElement) {
-                canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.1)).tap()
+            func close(_ element: XCUIElement, at x: CGFloat = 0.9) {
+                canvas.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.1)).tap()
                 XCTAssertTrue(element.waitForNonExistence(timeout: 5))
             }
             // An element's own swipe finds no visible frame in a popover on a screen on its side; the window's points do.
@@ -60,6 +60,15 @@ final class ToolTrayUITests: XCTestCase {
                 let x = frame.midX / window.frame.width
                 window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y / window.frame.height))
                     .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.04)))
+            }
+            // At the largest size the tags run on past the foot of the card, under the places the tray can stand.
+            func reachLastTag(_ last: XCUIElement) -> Bool {
+                for _ in 0..<3 where !last.isHittable {
+                    guard let tag = ["sticker", "picture"].map({ app.buttons["editor.tools.shortcut.\($0)"] }).first(where: \.isHittable) else { break }
+                    scrollUp(from: tag)
+                    sleep(1)
+                }
+                return last.isHittable
             }
             // Options that don't fit scroll; they are dragged from the roll, then from the switch, never from a bar.
             func reachEnd(of last: XCUIElement) -> Bool {
@@ -104,9 +113,10 @@ final class ToolTrayUITests: XCTestCase {
             app.buttons["editor.tools.customise"].tap()
             let zoom = app.buttons["editor.tools.shortcut.zoomWindow"]
             XCTAssertTrue(zoom.waitForExistence(timeout: 5))
-            XCTAssertTrue(zoom.isHittable, "every tag fits on the screen")
+            if mode.name != "largest" { XCTAssertTrue(zoom.isHittable, "every tag fits on the screen") }
             attach(app, "\(mode.name)-shortcut-tags")
             try audit(app, mode.checks, screen: "\(mode.name) shortcut tags", popover: true, largeText: large)
+            XCTAssertTrue(reachLastTag(zoom), "the last tag is reached")
             close(zoom)
 
             canvas.twoFingerTap()
@@ -135,10 +145,9 @@ final class ToolTrayUITests: XCTestCase {
                 XCTAssertTrue(app.buttons["editor.tools.shortcut.picture"].waitForExistence(timeout: 5))
                 sleep(2)
                 try audit(app, mode.checks, screen: "largest shortcut tags on its side", popover: true, largeText: true)
-                if !zoom.isHittable { scrollUp(from: app.buttons["editor.tools.shortcut.sticker"]) }
-                sleep(2)
-                XCTAssertTrue(zoom.isHittable, "the last tag is reached on a screen on its side")
-                close(zoom)
+                XCTAssertTrue(reachLastTag(zoom), "the last tag is reached on a screen on its side")
+                // On a 13-inch screen the card lies over the usual place.
+                close(zoom, at: 0.05)
             }
             app.terminate()
         }

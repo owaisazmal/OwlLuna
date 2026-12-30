@@ -424,8 +424,15 @@ enum ToolExtra: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// The tools at the foot of the editor, the same in every notebook and window: the pens on the shelf, the eraser
-/// and the lasso, which of them is in hand, and the shortcuts kept beside them.
+/// The edge of the editor the tool tray stands at: over or under the pages, or upright beside them.
+enum TrayEdge: String, CaseIterable, Identifiable, Sendable {
+    case leading, top, bottom, trailing
+    var id: String { rawValue }
+    var isSide: Bool { self == .leading || self == .trailing }
+}
+
+/// The editor's tools, the same in every notebook and window: the pens on the shelf, the eraser and the lasso, which
+/// of them is in hand, the shortcuts kept beside them, and the edge they stand at.
 @MainActor
 @Observable
 final class Toolbox {
@@ -437,6 +444,7 @@ final class Toolbox {
         var choice: ToolChoice?
         var eraser: Eraser?
         var extras: [String]?
+        var edge: String?
     }
 
     let shelf: ToolShelf
@@ -444,6 +452,8 @@ final class Toolbox {
     private(set) var eraser: Eraser
     /// The shortcuts in the tray. They stand in the order `ToolExtra` lists them.
     private(set) var extras: Set<ToolExtra>
+    /// Where the tray stands.
+    private(set) var edge: TrayEdge
     var isRulerActive = false {
         didSet {
             guard isRulerActive != oldValue else { return }
@@ -484,6 +494,7 @@ final class Toolbox {
         eraser = saved?.eraser ?? Eraser()
         extras = saved?.extras.map { Set($0.compactMap(ToolExtra.init(rawValue:))) } ?? Set(ToolExtra.starters)
         unknownExtras = saved?.extras?.filter { ToolExtra(rawValue: $0) == nil } ?? []
+        edge = saved?.edge.flatMap(TrayEdge.init(rawValue:)) ?? .bottom
         let pens = shelf.usable
         switch saved?.choice {
         case .pen(let id)? where pens.contains { $0.id == id }: choice = .pen(id)
@@ -598,6 +609,12 @@ final class Toolbox {
         save()
     }
 
+    func setEdge(_ new: TrayEdge) {
+        guard new != edge else { return }
+        edge = new
+        save()
+    }
+
     /// Brings the strip of shapes out with the shape last picked, taking up a pen if the eraser or the lasso was in
     /// hand, or puts it away.
     func setShapesOut(_ out: Bool) {
@@ -653,7 +670,8 @@ final class Toolbox {
     }
 
     private func save() {
-        let saved = Saved(choice: choice, eraser: eraser, extras: ToolExtra.allCases.filter(extras.contains).map(\.rawValue) + unknownExtras)
+        let saved = Saved(choice: choice, eraser: eraser, extras: ToolExtra.allCases.filter(extras.contains).map(\.rawValue) + unknownExtras,
+                          edge: edge.rawValue)
         guard let defaults, let data = try? JSONEncoder().encode(saved) else { return }
         defaults.set(data, forKey: SettingsKey.toolbox)
     }

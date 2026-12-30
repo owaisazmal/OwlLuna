@@ -1,9 +1,7 @@
 import SwiftUI
 import PencilKit
 
-/// The tools, on one board at the foot of the editor: the pens with their inks, the eraser, the lasso, and the
-/// shortcuts chosen to stand beside them. It floats over the desk and takes nothing from the page's width; the page
-/// stack leaves room under the last page for it.
+/// The tools on one board at an edge of the pages: the pens, the eraser, the lasso and the shortcuts chosen to stand beside them.
 struct ToolTray: View {
     let session: EditorSession
     /// The width of the pane the tray stands in.
@@ -12,6 +10,9 @@ struct ToolTray: View {
     var vertical = false
     /// Along the band across the top of an opened iPhone Duo held upright it is the same, in a row.
     var inBand = false
+    /// Where a tray that isn't in either stands at each edge, and the hold that carries it from one to another.
+    var places: TrayPlaces?
+    var lift: TrayLift?
     let use: (ToolExtra) -> Void
     @State private var toolbox = Toolbox.shared
     @State private var hidden: Edge.Set = []
@@ -19,31 +20,57 @@ struct ToolTray: View {
     @State private var editingEraser = false
     @State private var customising = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.layoutDirection) private var direction
 
     static let height: CGFloat = 48
     /// What is left under the tray, above the home indicator's margin or the zoom window.
     static let gap = Space.x2
+    /// What the tray takes of the editor at the top or a side, where it has a lane of its own: itself and the gap outside it.
+    static let lane = height + gap
     static let slot: CGFloat = 38
     static let button: CGFloat = 44
     private static let inset = Space.x2
     private static let rule: CGFloat = 17
     private static let margin = Space.x4
     private static let fade: CGFloat = 20
+    /// The eraser, the lasso, the customise menu, the rules between them and the board's ends.
+    private static let fixed: CGFloat = button * 3 + rule * 2 + inset * 2
 
-    /// How a tray is shared out: the width its pens get, in which they scroll if it is short, and how many shortcuts show.
+    /// How a tray is shared out: the length its pens get, in which they scroll if it is short, and how many shortcuts show.
     struct Plan: Equatable {
         var pens: CGFloat
         var extras: Int
+        /// There is no room for even one pen beside the rest, so everything scrolls together and nothing gives way.
+        var scrolls = false
     }
 
-    /// The eraser, the lasso and the customise menu always show. Shortcuts give way, the last first, until three pens fit.
-    static func plan(pens: Int, extras: Int, room: CGFloat) -> Plan {
-        let need: CGFloat = CGFloat(pens + (pens < ToolShelf.limit ? 1 : 0)) * slot
-        let fixed: CGFloat = button * 3 + rule * 2 + inset * 2
+    private static func need(_ pens: Int) -> CGFloat { CGFloat(pens + (pens < ToolShelf.limit ? 1 : 0)) * slot }
+
+    static func length(_ plan: Plan) -> CGFloat { plan.pens + CGFloat(plan.extras) * button + fixed }
+
+    /// The eraser, the lasso and the customise menu always show. Shortcuts give way, the last first and down to `kept`, until three pens fit.
+    static func plan(pens: Int, extras: Int, kept: Int = 0, room: CGFloat) -> Plan {
+        let need = need(pens)
         let space: CGFloat = room - margin * 2 - fixed
         var shown = extras
-        while shown > 0, space - CGFloat(shown) * button < min(need, slot * 3) { shown -= 1 }
+        while shown > kept, space - CGFloat(shown) * button < min(need, slot * 3) { shown -= 1 }
         return Plan(pens: max(min(need, space - CGFloat(shown) * button), slot), extras: shown)
+    }
+
+    /// Upright, every pen shows before any shortcut does but the `kept`. With no others left the pens scroll, down to one of them.
+    static func uprightPlan(pens: Int, extras: Int, kept: Int = 0, room: CGFloat) -> Plan {
+        let need = need(pens), space = room - fixed - CGFloat(kept) * button
+        guard space >= slot else { return Plan(pens: need, extras: extras, scrolls: true) }
+        return Plan(pens: min(need, space), extras: min(max(Int((space - need) / button), 0) + kept, extras))
+    }
+
+    /// The shortcuts in the tray, or the first `count` of them. While the strip of shapes is out the last place is Shapes', which puts it away.
+    static func shortcuts(of toolbox: Toolbox, upTo count: Int = .max) -> [ToolExtra] {
+        let isOut = toolbox.shape != nil
+        let all = ToolExtra.allCases.filter { toolbox.extras.contains($0) || isOut && $0 == .shapes }
+        guard isOut, all.count > count else { return Array(all.prefix(count)) }
+        return all.filter { $0 != .shapes }.prefix(max(count - 1, 0)) + [.shapes]
     }
 
     /// The strip of shapes keeps within the pane while the tray does, its buttons narrowing as far as their wells when they must.
@@ -51,8 +78,19 @@ struct ToolTray: View {
         min(button, max(ToolSwatch.side, (room - margin * 2 - rule - inset * 2) / CGFloat(ShapeKind.allCases.count + 1)))
     }
 
+    private var isUpright: Bool { places != nil && toolbox.edge.isSide }
+    /// Whether the pens run down the tray.
+    private var turned: Bool { vertical || isUpright }
+    /// At the largest text sizes a hold shows a tool's name large instead. With the dish or the undo wheel out, it may be theirs.
+    private var isMovable: Bool { lift != nil && !textSize.isAccessibilitySize && session.dish == nil && session.undoTurn == nil }
+    /// A pane too narrow for a card beside an upright tray has it under its button, as in a row.
+    private var opensBeside: Bool {
+        guard let places, isUpright else { return false }
+        return places.area.width >= Self.lane + (textSize > .accessibility2 ? 440 : 344) + Space.x2
+    }
+
     var body: some View {
-        if vertical { column } else if inBand { row } else { tray }
+        if vertical { column } else if inBand { row } else if let places, let lift { tray(places, lift) }
     }
 
     /// The pens scroll when the column is too short for them all.
@@ -90,38 +128,96 @@ struct ToolTray: View {
         .accessibilityIdentifier("editor.tools.tray")
     }
 
-    @ViewBuilder
-    private var tray: some View {
+    private func tray(_ places: TrayPlaces, _ lift: TrayLift) -> some View {
+        let edge = toolbox.edge, across = !edge.isSide, axis = across ? Axis.horizontal : .vertical
         let pens = toolbox.shelf.usable
-        let extras = ToolExtra.allCases.filter(toolbox.extras.contains)
-        let plan = Self.plan(pens: pens.count, extras: extras.count, room: room)
+        let plan = places.plan(at: edge), extras = Self.shortcuts(of: toolbox, upTo: plan.extras)
         // Pens that all fit have no edge to fade at, whatever the scroll view last said: its word on a first
         // layout, when the tray has no width yet, isn't always taken back.
-        let scrolls = plan.pens < CGFloat(pens.count + (toolbox.shelf.isFull ? 0 : 1)) * Self.slot - 0.5
-        HStack(spacing: 0) {
-            penRow(pens)
-                .frame(width: plan.pens, height: Self.button)
-                .mask { edgeFade(scrolls) }
-            rule
-            eraserButton
-            lassoButton
-            rule
-            ForEach(extras.prefix(plan.extras)) { extraButton($0) }
-            customiseButton
+        let scrolls = plan.pens < Self.need(pens.count) - 0.5
+        // While the tray is carried its strip of shapes is put away.
+        let stripEdge = lift.landing == nil ? edge : nil
+        return Group {
+            if plan.scrolls {
+                penRow(pens, axis: .vertical) { tools(extras) }
+                    .mask { edgeFade(true, axis: .vertical) }
+            } else {
+                (across ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))) {
+                    penRow(pens, axis: axis)
+                        .frame(width: across ? plan.pens : Self.button, height: across ? Self.button : plan.pens)
+                        .mask { edgeFade(scrolls, axis: axis) }
+                    tools(extras)
+                }
+            }
         }
-        .padding(.horizontal, Self.inset)
-        .frame(height: Self.height)
+        .padding(across ? .horizontal : .vertical, Self.inset)
+        .frame(width: across ? nil : Self.height, height: across ? Self.height : places.frame(at: edge).height)
+        .background { if isMovable { HoldProbe(draggable: true, followed: { follow($0, over: places, lift) }) { _ in } } }
         .board(in: RoundedRectangle.bar)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Tools"))
         .accessibilityIdentifier("editor.tools.tray")
-        .overlay(alignment: .top) {
-            Group {
-                if toolbox.shape != nil { ShapeStrip(session: session, toolbox: toolbox, button: Self.shapeButton(room: room)).transition(.opacity) }
+        .overlay {
+            // The strip is as thick as the tray and stands a gap from it, on the pages' side.
+            ZStack {
+                if toolbox.shape != nil, let stripEdge {
+                    ShapeStrip(session: session, toolbox: toolbox, button: across ? Self.shapeButton(room: room) : Self.button, axis: axis, room: places.depth)
+                        .offset(x: stripEdge == .leading ? Self.lane : stripEdge == .trailing ? -Self.lane : 0,
+                                y: stripEdge == .top ? Self.lane : stripEdge == .bottom ? -Self.lane : 0)
+                        .id(stripEdge)
+                        .transition(.opacity)
+                }
             }
-            .alignmentGuide(.top) { $0[.bottom] + Space.x2 }
+            .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: stripEdge)
         }
+        .environment(\.panelsOpenBeside, opensBeside)
         .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: toolbox.shape == nil)
+        // The buttons are other views once everything scrolls, and a card can't pass from one to the other.
+        .onChange(of: plan.scrolls) { (editing, editingEraser, customising) = (nil, false, false) }
+    }
+
+    /// What follows the pens.
+    @ViewBuilder
+    private func tools(_ extras: [ToolExtra]) -> some View {
+        rule
+        upright(eraserButton)
+        upright(lassoButton)
+        rule
+        ForEach(extras) { upright(extraButton($0)) }
+        upright(customiseButton)
+    }
+
+    /// A tool stays upright while the tray turns under it.
+    private func upright(_ tool: some View) -> some View {
+        tool.animation(Motion.trayMove(reduceMotion: reduceMotion)) { $0.modifier(QuarterTurn(isUpright: isUpright, by: -.pi / 2)) }
+    }
+
+    /// Lifts the tray when it is held, and lands it at the nearest edge. A pen held and let go of where it was opens instead.
+    private func follow(_ touch: HeldTouch, over places: TrayPlaces, _ lift: TrayLift) {
+        switch touch.stage {
+        case .began:
+            // While the Pencil writes, what rests here is the writing hand. It holds nothing, and presses nothing as it lifts.
+            guard touch.isPencil || session.canvas?.pencilIsNear != true else { return touch.take() }
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            withAnimation(Motion.adaptive(Motion.quick, reduceMotion: reduceMotion)) { lift.pickUp(by: touch, from: toolbox.shelf.usable) }
+        case .changed:
+            if lift.carry(from: touch.from, to: touch.to, over: places, standingAt: toolbox.edge) { UISelectionFeedbackGenerator().selectionChanged() }
+        case .ended:
+            guard lift.way != nil else { return }
+            let landing = withAnimation(Motion.adaptive(Motion.landing, reduceMotion: reduceMotion)) {
+                let landing = lift.putDown()
+                if let landing, !touch.isCancelled { toolbox.setEdge(landing) }
+                return landing
+            }
+            // The tool goes from under a pointer that rests where it let go, and would leave its highlight there.
+            if landing != nil { touch.view.hostScreen.map(HoverKeeper.clear) }
+            guard !touch.isCancelled else { return }
+            if let landing {
+                landing.announce(direction)
+            } else if let pen = toolbox.shelf.usable.first(where: { $0.id == lift.pen }) {
+                change(pen)
+            }
+        }
     }
 
     /// The pens fade out at an end they run on past.
@@ -138,29 +234,36 @@ struct ToolTray: View {
     }
 
     private var rule: some View {
-        Rectangle().fill(Color.hairline).frame(width: 1, height: 24).padding(.horizontal, Space.x2)
+        Rectangle().fill(Color.hairline)
+            .frame(width: isUpright ? 24 : 1, height: isUpright ? 1 : 24)
+            .padding(isUpright ? .vertical : .horizontal, Space.x2)
     }
 
     // MARK: Pens
 
-    private func penRow(_ pens: [ToolPreset], axis: Axis = .horizontal) -> some View {
+    /// The pens, and `after` them whatever scrolls along with them.
+    private func penRow<After: View>(_ pens: [ToolPreset], axis: Axis = .horizontal, @ViewBuilder after: () -> After = { EmptyView() }) -> some View {
         let layout = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        let after = after()
         return ScrollViewReader { proxy in
             ScrollView(axis == .horizontal ? .horizontal : .vertical) {
                 layout {
                     ForEach(Array(pens.enumerated()), id: \.element.id) { index, pen in
-                        penButton(pen, at: index, of: pens.count).id(pen.id)
+                        upright(penButton(pen, at: index, of: pens.count)).id(pen.id)
                     }
                     if !toolbox.shelf.isFull {
-                        Button(action: addPen) { Label("New Pen", systemImage: "plus") }
-                            .buttonStyle(NewPenButtonStyle(turned: vertical))
+                        upright(Button(action: addPen) { Label("New Pen", systemImage: "plus") }
+                            .buttonStyle(NewPenButtonStyle(turned: turned))
                             .accessibilityHint(Text("Adds a pen like the one in hand, in another colour"))
-                            .accessibilityIdentifier("editor.tools.add")
+                            .accessibilityIdentifier("editor.tools.add"))
                     }
+                    after
                 }
             }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { lift?.run = $0 }
             .scrollBounceBehavior(.basedOnSize, axes: axis == .horizontal ? .horizontal : .vertical)
             .scrollIndicators(.hidden)
+            .clearUnderBars()
             .onScrollGeometryChange(for: Edge.Set.self) { geometry in
                 // A tray with no width yet has no edges to report. The column and the band's row always have their room.
                 guard room > 0 || inBand || vertical else { return [] }
@@ -179,7 +282,18 @@ struct ToolTray: View {
                 guard case .pen(let id) = toolbox.choice else { return }
                 withAnimation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion)) { proxy.scrollTo(id) }
             }
+            // A tray that turns starts again from its first pen, and an upright one that has less room may no longer show them all.
+            .onChange(of: axis) { showPenInHand(proxy) }
+            .onChange(of: places?.area.size) { if isUpright { showPenInHand(proxy) } }
+            .onChange(of: toolbox.shape == nil) { if isUpright { showPenInHand(proxy) } }
+            .onAppear { if isUpright { showPenInHand(proxy) } }
         }
+    }
+
+    /// Shapes comes before it where it scrolls with the pens, for its strip to be put away.
+    private func showPenInHand(_ proxy: ScrollViewProxy) {
+        if case .pen(let id) = toolbox.choice { proxy.scrollTo(id) }
+        if toolbox.shape != nil { proxy.scrollTo(ToolExtra.shapes.id) }
     }
 
     private func penButton(_ pen: ToolPreset, at index: Int, of count: Int) -> some View {
@@ -188,20 +302,21 @@ struct ToolTray: View {
         return Button { if inHand { editing = pen.id } else { take(.pen(pen.id), named: name) } } label: {
             ToolSwatch(preset: pen, inUse: inHand, onDark: session.inkIsLight, turned: session.paperIsNight)
         }
-        .buttonStyle(ToolSwatchButtonStyle(turned: vertical))
-        .panel("Pen Options", isPresented: Binding(get: { editing == pen.id }, set: { if !$0, editing == pen.id { editing = nil } })) {
-            ScrollView { PenOptions(id: pen.id, toolbox: toolbox, onDark: session.inkIsLight, turned: session.paperIsNight) { remove(pen) } }
-                .scrollBounceBehavior(.basedOnSize)
+        .buttonStyle(ToolSwatchButtonStyle(turned: turned))
+        .card("Pen Options", isPresented: Binding(get: { editing == pen.id }, set: { if !$0, editing == pen.id { editing = nil } }), beside: opensBeside) {
+            PenOptions(id: pen.id, toolbox: toolbox, onDark: session.inkIsLight, turned: session.paperIsNight, upright: turned) { remove(pen) }
         }
-        .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in change(pen) })
+        // In a tray that can be moved the hold is `follow`'s, which opens the pen once it is let go of.
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in change(pen) }, isEnabled: !isMovable)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { lift?.pens[pen.id] = $0 }
         .accessibilityLabel(Text(name))
         .accessibilityValue(pen.opacity < 1 ? Text("Width \(pen.width.formatted(.number.precision(.fractionLength(0...1)))), opacity \(pen.opacityName)")
                                             : Text("Width \(pen.width.formatted(.number.precision(.fractionLength(0...1))))"))
         .accessibilityAddTraits(inHand ? .isSelected : [])
         .accessibilityActions {
             Button("Change Pen") { change(pen) }
-            if index > 0 { Button(vertical ? "Move Up" : "Move Left") { toolbox.shelf.move(pen.id, by: -1) } }
-            if index < count - 1 { Button(vertical ? "Move Down" : "Move Right") { toolbox.shelf.move(pen.id, by: 1) } }
+            if index > 0 { Button(turned ? "Move Up" : "Move Left") { toolbox.shelf.move(pen.id, by: -1) } }
+            if index < count - 1 { Button(turned ? "Move Down" : "Move Right") { toolbox.shelf.move(pen.id, by: 1) } }
             if count > 1 { Button("Remove") { remove(pen) } }
         }
         .accessibilityShowsLargeContentViewer { Label(name, systemImage: pen.symbol) }
@@ -246,10 +361,7 @@ struct ToolTray: View {
             Label("Eraser", systemImage: "eraser")
         }
         .buttonStyle(TrayIconStyle(isOn: inHand))
-        .panel("Eraser", isPresented: $editingEraser) {
-            ScrollView { EraserOptions(toolbox: toolbox) }
-                .scrollBounceBehavior(.basedOnSize)
-        }
+        .card("Eraser", isPresented: $editingEraser, beside: opensBeside) { EraserOptions(toolbox: toolbox) }
         .accessibilityValue(toolbox.eraser.highlighterOnly ? Text("\(toolbox.eraser.kind.displayName), Highlighter Only") : Text(toolbox.eraser.kind.displayName))
         .accessibilityAddTraits(inHand ? .isSelected : [])
         .accessibilityIdentifier("editor.tools.eraser")
@@ -274,25 +386,52 @@ struct ToolTray: View {
     private var customiseButton: some View {
         Button { customising = true } label: { Label("Customise Tools", systemImage: "slider.horizontal.3") }
             .buttonStyle(TrayIconStyle(isOn: customising))
-            .panel("Customise Tools", isPresented: $customising) {
-                ScrollView { ShortcutOptions(toolbox: toolbox) }
-                    .scrollBounceBehavior(.basedOnSize)
-            }
+            .card("Customise Tools", isPresented: $customising, beside: opensBeside) { ShortcutOptions(toolbox: toolbox) }
             .accessibilityIdentifier("editor.tools.customise")
     }
 }
 
-/// The shapes a drag on the page draws, on a strip over the tray, with Undo at its end. The shape picked wears the
-/// frame the tool in hand does. Beside an iPhone Duo's rail it is a column.
+private extension View {
+    /// The system blurs what scrolls under a bar, and a tray carried to the top hangs over one.
+    @ViewBuilder
+    func clearUnderBars() -> some View {
+        if #available(iOS 26, *) { scrollEdgeEffectHidden(true, for: .all) } else { self }
+    }
+
+    /// Opens a card of a tool's options from its button, or `beside` an upright tray from the edge of its board.
+    func card<Options: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, beside: Bool, @ViewBuilder options: @escaping () -> Options) -> some View {
+        let board = CGRect(x: 0, y: 0, width: ToolTray.button, height: ToolTray.button)
+            .insetBy(dx: (ToolTray.button - ToolTray.height) / 2 - Space.x2, dy: 0)
+        return modifier(PanelPresenter(isPresented: isPresented, within: beside ? board : nil) {
+            PanelChrome { Text(title) } content: { ScrollView { options() }.scrollBounceBehavior(.basedOnSize) }
+        })
+    }
+}
+
+/// The shapes a drag on the page draws, on a strip beside the tray, with Undo at its end.
 struct ShapeStrip: View {
     let session: EditorSession
     let toolbox: Toolbox
     var button = ToolTray.button
     var axis = Axis.horizontal
+    /// The height a column of them has. A longer one scrolls.
+    var room = CGFloat.infinity
 
     var body: some View {
+        let across = axis == .horizontal, scrolls = !across && Self.length() > room
+        Group {
+            if scrolls { ScrollView { buttons }.scrollIndicators(.hidden) } else { buttons }
+        }
+        .frame(width: across ? nil : ToolTray.height, height: across ? ToolTray.height : scrolls ? room : nil)
+        .board(in: RoundedRectangle.bar)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Shapes"))
+        .accessibilityIdentifier("editor.tools.shapes")
+    }
+
+    private var buttons: some View {
         let across = axis == .horizontal
-        (across ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))) {
+        return (across ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))) {
             ForEach(ShapeKind.allCases) { kind in
                 let chosen = toolbox.shape == kind
                 Button { pick(kind) } label: { Label(kind.title, systemImage: kind.symbol) }
@@ -308,11 +447,6 @@ struct ShapeStrip: View {
                 .accessibilityIdentifier("editor.tools.shapes.undo")
         }
         .padding(across ? .horizontal : .vertical, Space.x2)
-        .frame(width: across ? nil : ToolTray.height, height: across ? ToolTray.height : nil)
-        .board(in: RoundedRectangle.bar)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Shapes"))
-        .accessibilityIdentifier("editor.tools.shapes")
     }
 
     private func pick(_ kind: ShapeKind) {

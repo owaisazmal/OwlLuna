@@ -397,6 +397,7 @@ final class LibraryStore {
         }
         saveIndex()
         guard !moved.isEmpty else { return }
+        for id in deleted { ZoomLocks.unlock(id, in: defaults) }
         Task.detached(priority: .utility) {
             for url in moved { try? FileManager.default.removeItem(at: url) }
         }

@@ -102,6 +102,8 @@ final class DesignTokenTests: XCTestCase {
                                            (.ink, .board, "board"), (.textSecondary, .board, "board, secondary text")] {
                     XCTAssertGreaterThanOrEqual(contrast(text.resolvedColor(with: traits), fill.resolvedColor(with: traits)), 4.5, "\(name) button, \(mode)")
                 }
+                let marked = composite(UIColor.mustard.resolvedColor(with: traits).withAlphaComponent(ZoomBlind.tint), over: UIColor.board.resolvedColor(with: traits))
+                XCTAssertGreaterThanOrEqual(contrast(UIColor.ink.resolvedColor(with: traits), marked), 4.5, "the zoom in force in its blind, \(mode)")
             }
         }
     }
