@@ -106,12 +106,20 @@ final class HeldMenuUITests: XCTestCase {
         for (by, page, hold) in holds {
             hold()
             XCTAssertTrue(number.waitForExistence(timeout: 5), "held by \(by), the ribbon opens Go to Page")
-            // Return is Go. An iPad's number pad is a popover, which takes the first tap outside it.
-            number.typeText("\(page)\n")
+            // Return is Go too.
+            number.typeText(by == "the pointer" ? "\(page)\n" : "\(page)")
+            if by != "the pointer" { app.buttons["Go"].tapWhenStill() }
             wait(for: ribbon, until: NSPredicate(format: "label == 'Page \(page) of 2'"), timeout: 10, "Go, after \(by)")
             // A navigator that was asked for too would have waited for the card to go.
             XCTAssertFalse(navigator.waitForExistence(timeout: 3), "letting go after \(by) doesn't open the navigator")
         }
+        ribbon.press(forDuration: 1)
+        XCTAssertTrue(number.waitForExistence(timeout: 5))
+        number.typeText("-1")
+        app.buttons["Go"].tapWhenStill()
+        XCTAssertTrue(number.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(ribbon.label, "Page 2 of 2", "no page has that number")
+        ribbon.waitUntilStill()
         ribbon.tap()
         XCTAssertTrue(navigator.waitForExistence(timeout: 10), "a tap opens the navigator")
         XCTAssertFalse(number.exists, "and not Go to Page")

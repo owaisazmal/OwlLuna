@@ -343,6 +343,23 @@ final class FindBarTests: XCTestCase {
         XCTAssertEqual(try top(), bare, accuracy: 1)
     }
 
+    func testTurningOnceFindHasGoneToTheVeryTopKeepsThePagesThere() async throws {
+        let document = try await PagesOnScreen.document(self, (0..<3).map { _ in PagesOnScreen.letter })
+        let shown = try await find(in: document), session = shown.session, first = match(shown, page: 0, y: 4)
+        session.go(to: 1, animated: false)
+        session.enter(.finding)
+        shown.controller.showFind([first], current: first)
+        await PagesOnScreen.pass(0.1)
+        await waitUntil(5) { !shown.scroll.isScrollAnimating }
+        session.enter(.writing)
+        (session.findBarDrop, session.findStepsHeight) = (0, 0)
+        await PagesOnScreen.pass(0.5)
+        for size in [CGSize(width: 874, height: 402), CGSize(width: 402, height: 874)] {
+            await shown.resize(to: size)
+            XCTAssertEqual(shown.scroll.contentOffset.y, -shown.scroll.contentInset.top, accuracy: 1, "\(size.width) points wide")
+        }
+    }
+
     func testTheRoomIsGivenBackWhereTheAppsBarStaysAway() async throws {
         let document = try await PagesOnScreen.document(self, (0..<3).map { _ in PagesOnScreen.letter })
         let shown = try await find(in: document), session = shown.session

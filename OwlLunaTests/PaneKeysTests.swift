@@ -249,6 +249,64 @@ final class PaneKeysTests: XCTestCase {
         XCTAssertEqual(words.text, "Kept")
     }
 
+    func testNoKeyChangesFindsWordBehindTheOtherNotebooksSheet() async throws {
+        let field = try await findBehindACard()
+        for action in [Selector(("undo:")), #selector(UIResponder.selectAll(_:)), #selector(UIResponder.cut(_:))] {
+            UIApplication.shared.sendAction(action, to: nil, from: nil, for: nil)
+        }
+        XCTAssertEqual(field.text, "cells")
+
+        documents[0].recorder?.errorMessage = nil
+        await waitUntil { field.isFirstResponder }
+        XCTAssertTrue(field.isFirstResponder, "it goes on being typed in")
+        field.insertText("!")
+        XCTAssertEqual(field.text, "cells!")
+    }
+
+    /// Something added to a notebook from its own sheet makes it the one worked in.
+    func testFindLeavesTheKeysToTheNotebookWorkedInFromItsSheet() async throws {
+        let field = try await findBehindACard()
+        editors.touched(documents[0].id)
+        documents[0].recorder?.errorMessage = nil
+        await waitUntil { self.holder == 0 }
+        await PagesOnScreen.pass(0.5)
+        XCTAssertEqual(holder, 0)
+        XCTAssertEqual(field.text, "cells")
+    }
+
+    /// The notebook behind the card has no say over the other's field.
+    func testACardLeavesItsOwnNotebooksFindBeingTypedIn() async throws {
+        try await hostTwo(workedIn: 0)
+        let window = try XCTUnwrap(panes[0].view.window), field = try await find(in: window)
+        await card(true, over: window)
+        await card(false, over: window)
+        await waitUntil { field.isFirstResponder }
+        XCTAssertTrue(field.isFirstResponder)
+    }
+
+    /// Find's field in the second notebook, being typed in when a card of the first comes up.
+    private func findBehindACard() async throws -> UITextField {
+        try await hostTwo(workedIn: 1)
+        let window = try XCTUnwrap(panes[1].view.window), field = try await find(in: window)
+        field.insertText("cells")
+        await card(true, over: window)
+        XCTAssertNotNil(window.rootViewController?.presentedViewController)
+        return field
+    }
+
+    /// Opens Find in the notebook worked in.
+    private func find(in window: UIWindow) async throws -> UITextField {
+        press("f", .command)
+        await waitUntil { window.keyHolder is UITextField }
+        return try XCTUnwrap(window.keyHolder as? UITextField, "Find's field is being typed in")
+    }
+
+    /// Brings out a card of the first notebook, or puts it away.
+    private func card(_ isOut: Bool, over window: UIWindow) async {
+        documents[0].recorder?.errorMessage = isOut ? "The microphone is in use." : nil
+        await waitUntil { isOut ? window.rootViewController?.presentedViewController?.isBeingPresented == false : window.rootViewController?.presentedViewController == nil }
+    }
+
     /// Focus Mode ends with Escape, but not in the notebook behind the sheet: the key is the sheet's.
     func testEscapeIsLeftToTheOtherNotebooksSheet() async throws {
         try await hostTwo(workedIn: 1)

@@ -16,10 +16,10 @@ final class PageResizeTests: XCTestCase {
         try? await Task.sleep(for: .seconds(seconds))
     }
 
-    private func makeDocument(items: [PageItem] = []) async throws -> NotebookDocument {
+    private func makeDocument(pages count: Int = 5, items: [PageItem] = []) async throws -> NotebookDocument {
         let root = temporaryRoot(self)
-        var pages = (0..<5).map { _ in paper.newPage() }
-        pages[2].items = items
+        var pages = (0..<count).map { _ in paper.newPage() }
+        if !items.isEmpty { pages[2].items = items }
         let manifest = NotebookManifest(title: "Resize", defaults: paper, pages: pages)
         try await NotebookPackage(root: root, id: manifest.id).create(manifest)
         return try await NotebookDocument.open(manifest.id, root: root)
@@ -166,6 +166,19 @@ final class PageResizeTests: XCTestCase {
             XCTAssertEqual(try place(of: .zero, onPage: 2, controller).y, try underTheBar(), accuracy: 1, "the page's top stays under the bar")
         }
         XCTAssertEqual(session.currentPage, 2)
+    }
+
+    /// A scroll goes a little further up than Go to Page does. On an iPhone a page shorter than the screen always stands there.
+    func testPagesAsFarUpAsTheyGoStayThereWhenTurning() async throws {
+        for count in [1, 5] {
+            let (_, controller, window) = try await show(try await makeDocument(pages: count))
+            let scroll = try scrollView(of: controller)
+            scroll.contentOffset.y = -scroll.contentInset.top
+            for size in [landscape, portrait, landscape] {
+                await resize(window, controller, to: size)
+                XCTAssertEqual(scroll.contentOffset.y, -scroll.contentInset.top, accuracy: 1, "\(count) pages, \(size.width) points wide")
+            }
+        }
     }
 
     func testDraggingADividerMagnifiesThePagesUntilTheWidthRests() async throws {

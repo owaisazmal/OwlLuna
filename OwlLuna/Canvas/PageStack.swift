@@ -97,6 +97,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private var paperLevel = 0
     private var lastBounds: CGRect = .zero
     private var isModalShowing = false
+    /// Find's field, while it waits behind the sheet of the notebook beside this one.
+    private weak var waitingField: UITextField?
     private var keepsAnchor = false
     /// Handwriting to Text: the strokes written since the pen last rested, by page, each known by when it was begun.
     private var unreadWriting: [UUID: Set<Date>] = [:]
@@ -525,7 +527,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             let frame = layout.frames[index]
             pendingPage = zoom < smallestZoom ? index : nil
             restore(ReadersPlace(point: CGPoint(x: frame.minX + place.point.x, y: frame.minY + place.point.y),
-                                 share: place.share, pageTop: place.isAtPageTop ? index : nil))
+                                 share: place.share, pageTop: place.isAtPageTop ? index : nil, above: place.abovePageTop))
             endScroll()
             if isFirst { firstInkPage = pages[currentPage].id }
         } else {
@@ -625,6 +627,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         let point: CGPoint
         let share: CGPoint
         let pageTop: Int?
+        /// How much further up than that the pages were, in page points: the first can be scrolled a little lower.
+        var above: CGFloat = 0
         /// The share is of what can be read, which changes as the tray moves, not of the whole view.
         var ofReadArea = false
     }
@@ -633,25 +637,26 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private func readersPlace(in area: CGRect, ofReadArea: Bool = false) -> ReadersPlace {
         let scale = max(effectiveScale, 0.001), offset = scrollView.contentOffset
         var spot = CGPoint(x: area.midX, y: area.midY)
-        var pageTop: Int?
+        var pageTop: Int?, above: CGFloat = 0
         if let focus = focusRect.map({ CGPoint(x: $0.midX, y: $0.midY) }), area.contains(focus) {
             spot = focus
         } else if let pendingPage, scrollView.isScrollAnimating, layout.frames.indices.contains(pendingPage) {
             pageTop = pendingPage
         } else if !pages.isEmpty {
             let index = layout.pageIndex(atY: (offset.y + scrollView.contentInset.top) / scale + PageStackLayout.margin / 2)
-            if abs(offset.y - pageTopOffset(index)) < 1 { pageTop = index }
+            let further = pageTopOffset(index) - offset.y
+            if abs(further) < 1 { pageTop = index } else if further > 0, index == layout.single ?? 0 { (pageTop, above) = (index, further / scale) }
         }
         return ReadersPlace(point: CGPoint(x: (offset.x + spot.x) / scale, y: (offset.y + spot.y) / scale),
                             share: CGPoint(x: (spot.x - area.minX) / area.width, y: (spot.y - area.minY) / area.height),
-                            pageTop: pageTop, ofReadArea: ofReadArea)
+                            pageTop: pageTop, above: above, ofReadArea: ofReadArea)
     }
 
     private func restore(_ place: ReadersPlace) {
         let scale = effectiveScale, area = place.ofReadArea ? readableArea : view.bounds
         var offset = CGPoint(x: place.point.x * scale - area.minX - place.share.x * area.width,
                              y: place.point.y * scale - area.minY - place.share.y * area.height)
-        if let page = place.pageTop, layout.frames.indices.contains(page) { offset.y = pageTopOffset(page) }
+        if let page = place.pageTop, layout.frames.indices.contains(page) { offset.y = pageTopOffset(page) - place.above * scale }
         scrollView.contentOffset = clamped(offset)
     }
 
@@ -2769,7 +2774,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         guard layout.frames.indices.contains(index), pages.indices.contains(index) else { return nil }
         let frame = layout.frames[index]
         return EditorPlace(pageID: pages[index].id, point: CGPoint(x: reader.point.x - frame.minX, y: reader.point.y - frame.minY),
-                           share: reader.share, zoom: zoom, pickedZoom: pickedZoom, isAtPageTop: reader.pageTop != nil, stackZoom: zoom, boards: boards)
+                           share: reader.share, zoom: zoom, pickedZoom: pickedZoom, isAtPageTop: reader.pageTop != nil, abovePageTop: reader.above, stackZoom: zoom, boards: boards)
     }
 
     /// The tool tray came, went or moved: the pages make room for it, and "System Setting" is read again.
@@ -2848,6 +2853,14 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         if showing {
             session.dish = nil
             session.undoTurn = nil
+            // Behind the other notebook's sheet the system's Undo and Cut would change the word unseen.
+            if session.isBehindSheet(), let field = parent?.view.firstResponderInside as? UITextField {
+                field.resignFirstResponder()
+                waitingField = field
+            }
+        } else if let field = waitingField {
+            if session.isActivePane() { field.becomeFirstResponder() }
+            waitingField = nil
         }
         if !showing, !isBeingTypedIn { takeKeys() }
     }

@@ -118,6 +118,23 @@ final class EditorPlaceCanvasTests: XCTestCase {
         XCTAssertEqual(second.currentPage, 2)
     }
 
+    func testPagesLeftAsFarUpAsTheyGoComeBackThere() async throws {
+        let document = try await document((0..<5).map { _ in letter() })
+        for (flow, page) in [(PageFlow.continuous, document.pages[0].id), (.single, document.pages[2].id)] {
+            let (_, first, window) = try open(document, flow: flow, at: page)
+            let scroll = try scrollView(of: first)
+            scroll.contentOffset.y = -scroll.contentInset.top
+            let place = try leave(first, window)
+            XCTAssertEqual(place.pageID, page)
+            for size in [portrait, CGSize(width: portrait.height, height: portrait.width)] {
+                let (_, second, other) = try open(document, flow: flow, place: place, size: size)
+                let back = try scrollView(of: second)
+                XCTAssertEqual(back.contentOffset.y, -back.contentInset.top, accuracy: 0.5, "\(flow), \(size.width) points wide")
+                other.isHidden = true
+            }
+        }
+    }
+
     func testAPlaceComesBackInAViewOfAnotherSize() async throws {
         let document = try await document((0..<6).map { _ in letter() })
         let sizes = [CGSize(width: portrait.width, height: portrait.height + 60), CGSize(width: 1194, height: 834),

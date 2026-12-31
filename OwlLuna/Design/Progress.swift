@@ -51,7 +51,7 @@ struct ThreadProgressStyle: ProgressViewStyle {
                 }
                 .frame(height: 4)
             }
-            .frame(maxWidth: length)
+            .frame(idealWidth: length, maxWidth: length)
             .onAppear {
                 guard configuration.fractionCompleted == nil else { return }
                 withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { runs = true }

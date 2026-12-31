@@ -159,7 +159,6 @@ final class ZoomControlUITests: XCTestCase {
         XCTAssertTrue(app.buttons["editor.more.zoom.100"].waitForExistence(timeout: 5), "the values")
         XCTAssertTrue(app.buttons["editor.more.zoom.100"].isSelected)
         attach(app, "zoom-values-in-more")
-        try audit(app, .dynamicType, screen: "zoom values in More", popover: true)
         app.buttons["editor.more.zoom.50"].tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 5), "More goes once a value is picked")
         page.waitUntilStill()
@@ -169,5 +168,10 @@ final class ZoomControlUITests: XCTestCase {
         lock.tap()
         openView()
         XCTAssertEqual(lock.label, "Unlock Zoom")
+
+        row.tap()
+        XCTAssertTrue(app.buttons["editor.more.zoom.50"].waitForExistence(timeout: 5), "the values again")
+        // Last, as its smallest text gives a closed iPhone Duo's bar room for the zoom, and then the values in More close.
+        try audit(app, .dynamicType, screen: "zoom values in More", popover: true)
     }
 }

@@ -15,6 +15,8 @@ struct EditorPlace: Equatable {
     var pickedZoom: CGFloat?
     /// The page's top stood just under the bar, where it comes back whatever the view's height.
     var isAtPageTop = false
+    /// How much further up than that the pages were, in the page's own points.
+    var abovePageTop: CGFloat = 0
     /// The page is a whiteboard that was open on its own; the point is its middle.
     var isBoardOpen = false
     /// The zoom the stack of pages comes back at when an open whiteboard is closed.

@@ -684,10 +684,11 @@ fileprivate struct EditorContent: View {
             }
         }
         .notice("Go to Page", isPresented: $goToPage, message: Text("1 to \(document.pages.count)")) {
-            TextField("Page", text: $goToText).keyboardType(.numberPad)
+            // An iPad's number pad is a popover, which would take the first tap on Go.
+            TextField("Page", text: $goToText).keyboardType(Device.isPhone ? .numberPad : .numbersAndPunctuation)
         } actions: {
             Button("Cancel", role: .cancel) {}
-            Button("Go") { if let number = Int(goToText) { session.go(to: number - 1) } }
+            Button("Go") { if let number = Int(goToText.trimmingCharacters(in: .whitespaces)), number > 0 { session.go(to: number - 1) } }
         }
         .notice("Name Bookmark", isPresented: Binding(isPresent: $namingBookmark)) {
             TextField("Name", text: $bookmarkName)
@@ -1181,6 +1182,7 @@ fileprivate struct EditorContent: View {
             Image(systemName: marked ? "bookmark.fill" : "bookmark")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(marked ? Color.onMustard : Color.textSecondary)
+                .dynamicTypeSize(...barTextLimit)
                 .frame(width: 28)
                 .padding(.top, Space.x2)
                 .padding(.bottom, Space.x2 + 28 * RibbonShape.notch)

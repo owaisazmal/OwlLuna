@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Turning an iPhone or iPad keeps the top of the first page in view when you are scrolled all the way up. It showed the middle of the page instead, also after Find had gone to the first lines and was closed.
+- On an iPad, one tap on Go in Go to Page takes you there. The first tap only put the number pad away.
+- At the largest text sizes, the bookmark beside the page number fits its ribbon. It was cut off at both sides.
+- With two notebooks side by side and a sheet or a card open in one, ⌘Z and ⌘X no longer change the word in the other's Find field.
+- The editor and every sheet show waiting as the app's own thread, as the library does. They showed the system's spinner, or its bar.
+
 ## [1.0.1-build.13] - 2026-12-30
 
 ### Added
