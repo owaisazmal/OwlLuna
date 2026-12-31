@@ -599,7 +599,13 @@ struct PagesOnScreen {
         window.rootViewController = root
         window.overrideUserInterfaceStyle = .light
         window.makeKeyAndVisible()
-        test.addTeardownBlock { @MainActor in window.isHidden = true }
+        // Left in sight, the app's own window can be given the keyboard focus by iPadOS, and every key with it.
+        let own = (scene.delegate as? UIWindowSceneDelegate)?.window ?? nil
+        own?.isHidden = true
+        test.addTeardownBlock { @MainActor in
+            window.isHidden = true
+            own?.isHidden = false
+        }
         root.view.layoutIfNeeded()
         return window
     }

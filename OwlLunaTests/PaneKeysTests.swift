@@ -208,6 +208,8 @@ final class PaneKeysTests: XCTestCase {
 
             cover(false)
             await waitUntil { self.holder == worked && self.takes("z", .command) }
+            // SwiftUI skips a fourth change between two drawn frames, so let one be drawn after each.
+            await PagesOnScreen.pass(0.1)
             XCTAssertEqual(holder, worked)
             XCTAssertEqual(scroll.contentOffset, top)
             XCTAssertEqual(document.pages.map(\.bookmark), ["Kept"] + Array(repeating: nil, count: pages - 1), "nothing undone, no page added")
@@ -217,10 +219,12 @@ final class PaneKeysTests: XCTestCase {
             // The other's lock covers only the other.
             documents[other].updateLibraryState { $0.isLocked = true }
             await waitUntil { self.panes[other].keyCommands?.isEmpty == true }
+            await PagesOnScreen.pass(0.1)
             XCTAssertTrue(press("z", .command))
             XCTAssertNil(document.pages[0].bookmark, "with nothing over it, the key is the notebook's again")
             documents[other].updateLibraryState { $0.isLocked = false }
             await waitUntil { self.panes[other].keyCommands?.isEmpty == false }
+            await PagesOnScreen.pass(0.1)
         }
     }
 
@@ -261,6 +265,32 @@ final class PaneKeysTests: XCTestCase {
         XCTAssertTrue(field.isFirstResponder, "it goes on being typed in")
         field.insertText("!")
         XCTAssertEqual(field.text, "cells!")
+    }
+
+    /// Behind a card of its own notebook's, and behind a sheet: the list of notebooks for a tab.
+    func testNoKeyChangesFindsWordBehindItsOwnNotebooksSheet() async throws {
+        try await hostTwo(workedIn: 0, beside: false)
+        let window = try XCTUnwrap(panes[0].view.window), field = try await find(in: window)
+        field.insertText("cells")
+        let caret = try XCTUnwrap(field.position(from: field.beginningOfDocument, offset: 2))
+        let card = { (open: Bool) in self.documents[0].recorder?.errorMessage = open ? "The microphone is in use." : nil }
+        for cover in [card, { self.editors.pickingTab = $0 }] {
+            field.selectedTextRange = field.textRange(from: caret, to: caret)
+            cover(true)
+            await waitUntil { window.rootViewController?.presentedViewController?.isBeingPresented == false }
+            XCTAssertNotNil(window.rootViewController?.presentedViewController)
+            for action in [Selector(("undo:")), #selector(UIResponder.selectAll(_:)), #selector(UIResponder.cut(_:))] {
+                UIApplication.shared.sendAction(action, to: nil, from: nil, for: nil)
+            }
+            XCTAssertEqual(field.text, "cells")
+
+            cover(false)
+            await waitUntil { window.rootViewController?.presentedViewController == nil && field.isFirstResponder }
+            XCTAssertTrue(field.isFirstResponder, "it goes on being typed in")
+            field.insertText("!")
+            XCTAssertEqual(field.text, "ce!lls", "where the caret was")
+            field.deleteBackward()
+        }
     }
 
     /// Something added to a notebook from its own sheet makes it the one worked in.

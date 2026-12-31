@@ -138,6 +138,9 @@ final class ExactZoomTests: XCTestCase {
             controller.select(ItemSelection(pageID: page.id, itemID: page.items[0].id))
             controller.editText()
             let words = try XCTUnwrap(scroll.firstView(UITextView.self))
+            // iOS ends the typing if the simulator's own keyboard stops, as it can on a slow machine.
+            words.inputView = UIView()
+            words.reloadInputViews()
             for zoom: CGFloat in [3, 0.5, 4] {
                 controller.zoom(to: zoom)
                 await waitUntil { !scroll.isScrollAnimating }

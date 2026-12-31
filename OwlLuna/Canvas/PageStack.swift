@@ -97,8 +97,9 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private var paperLevel = 0
     private var lastBounds: CGRect = .zero
     private var isModalShowing = false
-    /// Find's field, while it waits behind the sheet of the notebook beside this one.
+    /// Find's field, while it waits behind a sheet or a card, and whether that is its own notebook's.
     private weak var waitingField: UITextField?
+    private var waitsBehindOwn = false
     private var keepsAnchor = false
     /// Handwriting to Text: the strokes written since the pen last rested, by page, each known by when it was begun.
     private var unreadWriting: [UUID: Set<Date>] = [:]
@@ -2853,13 +2854,19 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         if showing {
             session.dish = nil
             session.undoTurn = nil
-            // Behind the other notebook's sheet the system's Undo and Cut would change the word unseen.
-            if session.isBehindSheet(), let field = parent?.view.firstResponderInside as? UITextField {
+            // Behind a sheet the system's Undo and Cut would change the word unseen.
+            if let field = parent?.view.firstResponderInside as? UITextField {
                 field.resignFirstResponder()
                 waitingField = field
+                waitsBehindOwn = !session.isBehindSheet()
             }
         } else if let field = waitingField {
-            if session.isActivePane() { field.becomeFirstResponder() }
+            // After the other notebook's sheet, that one may be the one being worked in.
+            if waitsBehindOwn || session.isActivePane() {
+                let caret = field.selectedTextRange
+                field.becomeFirstResponder()
+                field.selectedTextRange = caret
+            }
             waitingField = nil
         }
         if !showing, !isBeingTypedIn { takeKeys() }
