@@ -174,8 +174,9 @@ To finish, compare the two libraries notebook by notebook.
 6. With a trackpad or mouse, click the pen in hand so Pen Options opens, close it, go to the Home Screen and come back. Do it again leaving the pointer resting on the pen. Then with an Apple Pencil, tap the pen in hand, close Pen Options with the Pencil held just over the pen, and leave and come back.
 7. On Kraft, on Charcoal and over a PDF, write in white and in a light colour and highlight a line of it. Take the eraser, then rub across the highlight and the writing with a finger and with the Pencil, hand resting on the page, in both eraser kinds. Do the same in the Zoom Window, going from the lasso to the eraser and back.
 8. With an Apple Pencil that hovers, open Customise Tools, add Study Tape and close the card with the tip held just over the tray. Do the same with Handwriting to Text, then tap it on and off. Tap Sticker and close the drawer. Lift the Pencil well away after each.
+9. On a page with no highlight, draw one and tap Undo at once, ten times over. Do it again zoomed in.
 
-Expect: each kind looks like its picture in the roll and marks even at the thinnest Width. Low opacity is fainter, never darker. Ink keeps up with the tip, doesn't change on lift, and is sharp at 5×. Swatches match the ink in light, dark and on Chalkboard. The calligraphy pen only appears on iPadOS 26. Whole Strokes takes exactly the strokes touched, Part of a Stroke cuts only under the width shown, one Undo restores one rub, and erasing never scrolls. Print under a highlight stays as dark as beside it, also while the stroke is drawn, and a highlight is always under the pens' ink. Nothing blinks or changes shade when the tool changes: light ink keeps its colour with the eraser in hand on every paper. A highlight goes under the eraser at the same moment as the writing, and nothing rubbed comes back at lift. Highlighter Only takes highlighter and leaves the writing. After coming back, every pen is in its own slot and no pen is left highlighted. Once the Pencil is away, no button in the tray is left grey, and a shortcut that is on has one clean blue frame.
+Expect: each kind looks like its picture in the roll and marks even at the thinnest Width. Low opacity is fainter, never darker. Ink keeps up with the tip, doesn't change on lift, and is sharp at 5×. Swatches match the ink in light, dark and on Chalkboard. The calligraphy pen only appears on iPadOS 26. Whole Strokes takes exactly the strokes touched, Part of a Stroke cuts only under the width shown, one Undo restores one rub, and erasing never scrolls. Print under a highlight stays as dark as beside it, also while the stroke is drawn, and a highlight is always under the pens' ink. Nothing blinks or changes shade when the tool changes: light ink keeps its colour with the eraser in hand on every paper. A highlight goes under the eraser at the same moment as the writing, and nothing rubbed comes back at lift. Highlighter Only takes highlighter and leaves the writing. After coming back, every pen is in its own slot and no pen is left highlighted. Once the Pencil is away, no button in the tray is left grey, and a shortcut that is on has one clean blue frame. An undone highlight is gone at once.
 
 ## Moving the tool tray
 
@@ -196,10 +197,10 @@ Expect: it lifts with a tick and stays under the finger, the nearest place is mu
 3. Close the lock. Pinch, scroll with two fingers, turn the iPad, turn pages one at a time, open and close a whiteboard, present and come back. Pick another value while it is locked.
 4. Leave the notebook locked, close the app, and open the notebook again. Then unlock it and pinch. Do the same with a notebook that is only a whiteboard.
 5. On an iPhone held upright and in a narrow window, do the same from ⋯ › View. Then set a larger text size, open a notebook with a long title and look at the bar. Do it again in one of the accessibility sizes.
-6. On an iPad that shows apps in windows, make the window narrower bit by bit.
+6. On an iPad that shows apps in windows, make the window narrower bit by bit. Do it again with a whiteboard open after some pages, and once more while recording.
 7. On the oldest iPad and iPhone you have, scroll fast at 25% through a long notebook full of ink.
 
-Expect: the figure follows the fingers and never makes the bar jump. The first and third lines are the same size to the eye and in an export. Locked, only a picked value or Fit Width and Fit Page change the zoom, and the notebook opens at it again. The values are dark on light by day and light on dark at night. The title and the zoom never touch a button, in any window or text size, and where the zoom has no room it is in ⋯ › View. With larger text a title is never cut short for the zoom. At 25% the scroll keeps up with the finger.
+Expect: the figure follows the fingers and never makes the bar jump. The first and third lines are the same size to the eye and in an export. Locked, only a picked value or Fit Width and Fit Page change the zoom, and the notebook opens at it again. The values are dark on light by day and light on dark at night. The title and the zoom never touch a button, in any window or text size, and where the zoom has no room it is in ⋯ › View. No button gives way to a plain "…" that opens nothing. With larger text a title is never cut short for the zoom. At 25% the scroll keeps up with the finger.
 
 ## Undo wheel
 
@@ -475,9 +476,11 @@ The drags and Back have run on the iPad Pro 11-inch and iPhone 17 simulators (iO
 4. Reach it by a link, Open Another Notebook Beside… and Open Another Notebook in a Tab….
 5. Export as PDF, then Settings › Backup › Back Up Library….
 6. Record Audio in it, pull down Notification Centre, then go to the Home Screen.
-7. Remove Lock…. With the iPad's passcode off, try Lock… again.
+7. Remove Lock…, then lock it from its title menu while it is open, once with Face ID or Touch ID and once with the passcode.
+8. Remove Lock…, open it in one window, lock it from the library of a second, and go back to the first.
+9. Remove Lock…. With the iPad's passcode off, try Lock… again.
 
-Expect: the prompt reads "OwlLuna uses Face ID to open the notebooks you have locked." Every way in asks once, and a refusal keeps you out. Coming back shows "“Title” is locked" with Unlock, and the app switcher never shows the pages. Export and backup ask first. The recording survives Notification Centre and is saved at the Home Screen. Without a passcode: "To lock notebooks, set a passcode on this iPad in Settings first."
+Expect: the prompt reads "OwlLuna uses Face ID to open the notebooks you have locked." Every way in asks once, and a refusal keeps you out. Coming back shows "“Title” is locked" with Unlock, and the app switcher never shows the pages. Export and backup ask first. The recording survives Notification Centre and is saved at the Home Screen. Locked from its own menu, it stays open until you leave it. Locked from the second window, it is behind its lock in the first. Without a passcode: "To lock notebooks, set a passcode on this iPad in Settings first."
 
 ## Translation
 
@@ -585,6 +588,7 @@ Shortcuts, with three tabs and a keyboard (⌘F never reached the app in the iPa
 1. ⇧⌘], ⇧⌘[, ⌃Tab, ⇧⌃Tab, then ⌘W until one notebook is left, and ⌘W again.
 2. ⌘F, a word, ⌘G, ⇧⌘G, Esc. ⌘F in the library.
 3. Open a notebook and, without touching the screen, press ⌘Z, ⌘N and ⌘F.
+4. Press ⌘Z in a notebook, open another in a tab, and press ⌘W. Then ⌘W in Find, Focus Mode and Present.
 
 Expect: each works once. ⌘W closes tabs, never the window, then goes to the library. ⌘F opens the find bar, or the library's search. Step 3 needs no tap first.
 

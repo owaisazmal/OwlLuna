@@ -800,29 +800,33 @@ final class TrayPlaceTests: XCTestCase {
             return opacity
         }
         var hasFaded = false
-        /// Follows the tray to `place`, and tells where it was seen on the way that isn't there or where it set out.
+        /// Follows the tray until it rests at `place`, and tells where it was seen in between: on the way, or where it set out once it had faded.
         func wayPoints(from: CGRect, to place: CGRect) async -> [CGPoint] {
-            var points: [CGPoint] = [], hasArrived = false
+            var points: [CGPoint] = [], wasGone = false, hasArrived = false
             await waitUntil(10, every: 0.005) {
                 guard let now = frame(in: window) else { return false }
                 let left = hypot(now.midX - place.midX, now.midY - place.midY), gone = hypot(now.midX - from.midX, now.midY - from.midY), shown = shown()
-                if left > 1, gone > 1, shown > 0.5 { points.append(CGPoint(x: now.midX, y: now.midY)) }
-                hasFaded = hasFaded || shown < 0.5
-                hasArrived = left < 1 && shown > 0.99
+                if left > 1, gone > 1 || wasGone, shown > 0.5 { points.append(CGPoint(x: now.midX, y: now.midY)) }
+                wasGone = wasGone || shown < 0.5
+                hasArrived = left < 1 && shown == 1
                 return hasArrived
             }
+            hasFaded = hasFaded || wasGone
             XCTAssertTrue(hasArrived, "\(place)")
             return points
         }
         stand.isStill = true
-        await waitUntil(1) { shown() < 0.5 }
-        await waitUntil(10) { shown() > 0.99 }
+        await waitUntil(10) { shown() == 1 }
         var last = foot
-        for edge in [TrayEdge.leading, .top, .trailing, .bottom] {
-            withAnimation(Motion.adaptive(Motion.landing, reduceMotion: true)) { Toolbox.shared.setEdge(edge) }
-            let points = await wayPoints(from: last, to: place(edge, in: window))
-            XCTAssertEqual(points, [], "\(edge)")
-            last = place(edge, in: window)
+        // The pages make room for the tray as it sets out, which can hold up the frames after the first.
+        for isBusy in [false, true] {
+            for edge in [TrayEdge.leading, .top, .trailing, .bottom] {
+                withAnimation(Motion.adaptive(Motion.landing, reduceMotion: true)) { Toolbox.shared.setEdge(edge) }
+                if isBusy { DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { Thread.sleep(forTimeInterval: 0.1) } }
+                let points = await wayPoints(from: last, to: place(edge, in: window))
+                XCTAssertEqual(points, [], "\(edge)\(isBusy ? ", in a busy app" : "")")
+                last = place(edge, in: window)
+            }
         }
         XCTAssertTrue(hasFaded)
 

@@ -112,8 +112,8 @@ extension LibraryStore {
         guard lock.isAvailable else { return NotebookLock.unavailableMessage }
         let title = record.title.orUntitled, locking = !record.isLocked
         guard await lock.confirm(locking ? String(localized: "Lock “\(title)”") : String(localized: "Remove the lock from “\(title)”")) else { return nil }
-        // A notebook locked while it is being written in stays open until it is closed.
-        if locking, DocumentRegistry.shared.document(for: record.id) != nil { lock.keepOpen(record.id) }
+        // A notebook locked while it is being written in stays open until it is closed. Its editor sees to both.
+        if locking { NotificationCenter.default.post(name: .owlLunaKeepOpen, object: record.id) }
         setLocked(locking, for: [record])
         AccessibilityNotification.Announcement(locking ? String(localized: "“\(title)” is locked") : String(localized: "Lock removed from “\(title)”")).post()
         return nil
@@ -130,7 +130,7 @@ extension LibraryStore {
         guard await lock.confirm(reason) else { return nil }
         let locking = ids.compactMap(record).filter { !$0.isLocked }
         guard !locking.isEmpty else { return nil }
-        for record in locking where DocumentRegistry.shared.document(for: record.id) != nil { lock.keepOpen(record.id) }
+        for record in locking { NotificationCenter.default.post(name: .owlLunaKeepOpen, object: record.id) }
         setLocked(true, for: locking)
         AccessibilityNotification.Announcement(String(localized: "\(locking.count) notebooks locked")).post()
         return nil

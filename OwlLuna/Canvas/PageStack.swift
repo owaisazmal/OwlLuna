@@ -27,6 +27,11 @@ private extension UIView {
     }
 }
 
+private extension UIViewController {
+    /// The notebooks open on this screen, one or two.
+    var pageStacks: [PageStackController] { (self as? PageStackController).map { [$0] } ?? children.flatMap(\.pageStacks) }
+}
+
 @MainActor
 final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanvasViewDelegate,
                                  InkObserver, EditorCanvasControlling, UIGestureRecognizerDelegate, UIDropInteractionDelegate, UITextViewDelegate,
@@ -65,8 +70,12 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     private var pickedAbout: (middle: CGPoint, area: CGRect, offset: CGPoint)?
     /// The lane the tool tray has at the top or a side, as the pages are laid out for it.
     private var lane = UIEdgeInsets.zero
-    /// The lane's depth at the top, with what the tray there stands lower by while the bar is away.
-    private var topLane: CGFloat { lane.top > 0 ? lane.top + session.trayDrop : 0 }
+    /// The lane's depth at the top, with what the tray there stands lower by while the bar is away and the room for Find's bar.
+    private var topLane: CGFloat { (lane.top > 0 ? lane.top + session.trayDrop : 0) + (isPresenting ? 0 : findRoom) }
+    /// The room the pages keep for Find's bar. It outlasts Find until the app's bar is back or Find's has gone, so the pages move once.
+    private var findRoom: CGFloat = 0
+    /// Something was found behind Find's bar where the pages can't be scrolled lower. They start under the bar from then until Find is over.
+    private var findStartsLower = false
     /// The tray's lane or the widest page changed during a stroke. The pages follow once it has ended.
     private var refitWaits = false
     /// `readableArea` as the pages are laid out for it, which a tray that moves changes before they follow.
@@ -317,6 +326,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         scrollView.addSubview(endPullView)
         anchor.undoProxy = undoProxy
         anchor.onResign = { [weak self] in DispatchQueue.main.async { self?.reclaimAnchor() } }
+        anchor.isWanted = { [weak self] in self.map { $0.session.isActivePane() && !$0.session.isBehindSheet() } ?? false }
         anchor.frame = .zero
         view.addSubview(anchor)
         laser.frame = view.bounds
@@ -397,6 +407,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         NotificationCenter.default.addObserver(self, selector: #selector(sceneDidActivate), name: UIScene.didActivateNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardChanged), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         watchTypeStrip()
+        watchFindBar()
         NotificationCenter.default.addObserver(self, selector: #selector(secondScreenChanged), name: .owlLunaExternalDisplayChanged, object: nil)
         for name in [UIScene.willDeactivateNotification, Notification.Name.owlLunaCloseEditor] {
             NotificationCenter.default.addObserver(self, selector: #selector(finishTyping), name: name, object: nil)
@@ -446,6 +457,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         session.undoTurn = nil
         if !isModalShowing { leaveSecondScreen() }
         anchor.resignFirstResponder()
+        // Once it is closed, the notebook beside it takes the keys, even if a field in this one had them.
+        DispatchQueue.main.async { [beside] in for pane in beside { pane.reclaimAnchor() } }
         noteClock?.invalidate()
         noteClock = nil
     }
@@ -457,6 +470,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         let top = view.safeAreaInsets.top
         guard lastBounds != .zero, top != lastSafeTop else { return }
         lastSafeTop = top
+        if !isFinding { findRoom = 0 }
         if isPresenting {
             present(page: pendingPage ?? currentPage)
         } else {
@@ -469,6 +483,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         super.viewDidLayoutSubviews()
         let bounds = view.bounds
         guard bounds.width > 0, bounds.height > 0, bounds.size != lastBounds.size else { return }
+        if !isFinding { findRoom = 0 }
         let isFirst = lastBounds == .zero
         let top = windowTop
         defer { lastTop = top }
@@ -820,6 +835,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     /// Pages that rest at their top still do once a bar or the tray there has come or gone.
     private func updateInsets() {
+        if isFinding { findRoom = roomForFind }
         let staysAtTop = restsAtTop, offset = scrollView.contentOffset, inset = scrollView.contentInset
         let width = scrollView.bounds.width - lane.left - lane.right, height = scrollView.bounds.height - topLane
         let horizontal = max(0, (width - scrollView.contentSize.width) / 2)
@@ -834,7 +850,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         }
         scrollView.contentInset = UIEdgeInsets(top: max(vertical + view.safeAreaInsets.top + topLane, slack), left: lane.left + horizontal,
                                                bottom: max(vertical, toolsObscured + addPageRoom, slack, panel,
-                                                           textView != nil ? typingObscured : isFinding ? keyboardOverlap : 0),
+                                                           textView != nil ? typingObscured : isFinding ? findObscured : 0),
                                                right: lane.right + horizontal)
         if staysAtTop, scrollView.contentInset.top != inset.top { scrollView.contentOffset.y = offset.y + inset.top - scrollView.contentInset.top }
         if trayLane == lane { readArea = readableArea }
@@ -2148,7 +2164,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     func editText() {
         guard textView == nil, !isLocked, !document.isReadOnly, let selection = session.selection,
               let (slot, item) = selectedItem(), let box = item.text else { return }
-        let view = UITextView()
+        let view = BoxTextView()
+        view.isBehindSheet = { [weak self] in self?.session.isBehindSheet() ?? false }
         view.backgroundColor = .clear
         view.textContainerInset = .zero
         view.textContainer.lineFragmentPadding = 0
@@ -2173,6 +2190,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         selectionView?.isEditing = true
         session.isEditingText = true
         layoutTextEditor()
+        // Edit Text is in the bar too, with no touch on the pages.
+        session.onTouchDown?()
         view.becomeFirstResponder()
         view.selectedRange = NSRange(location: (view.text as NSString).length, length: 0)
     }
@@ -2325,7 +2344,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         guard let textView, let typing else { return }
         let string = textView.text ?? "", checked = typed?.checked, kept = session.selection
         discardTextEditor()
-        if !isModalShowing { anchor.becomeFirstResponder() }
+        takeKeys()
         let isNew = document.undoManager.canUndo && document.undoManager.undoActionName == EditorSession.addTextAction && item(typing)?.text?.string.isEmpty == true
         let added = isNew ? document.pages.first(where: { $0.id == typing.pageID })?.items : nil
         if isNew { document.undoManager.undo() }
@@ -2372,7 +2391,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         guard let frame = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue, let window = view.window else { return }
         let covered = view.convert(frame, from: window.screen.coordinateSpace).intersection(view.bounds)
         keyboardOverlap = covered.isNull ? 0 : max(0, view.bounds.maxY - covered.minY)
-        if isFinding { updateInsets() }
+        if isFinding { findBarDidChange() }
         guard textView != nil else { return }
         updateInsets()
         revealTextEditor()
@@ -2761,8 +2780,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         layoutZoomPanel()
         refit()
         updateInsets()
-        // The tray's edge is every pane's, and the keys are only for the one being worked in.
-        if !isModalShowing, textView == nil, session.isActivePane() { anchor.becomeFirstResponder() }
+        takeKeys()
     }
 
     /// The lane the tray has now. It stands inside the safe area, whose top `updateInsets` counts itself.
@@ -2831,8 +2849,25 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             session.dish = nil
             session.undoTurn = nil
         }
-        if !showing, textView == nil { anchor.becomeFirstResponder() }
+        if !showing, !isBeingTypedIn { takeKeys() }
     }
+
+    /// A field in a sheet doesn't count, as the sheet may be the one that is going.
+    var isBeingTypedIn: Bool { screen.view.firstResponderInside is UITextInput }
+
+    /// Of two notebooks side by side only the one being worked in gets the keys: the anchor of the other refuses them.
+    private func takeKeys() {
+        if !isModalShowing, textView == nil { anchor.becomeFirstResponder() }
+    }
+
+    /// The editor's screen, with the notebook beside this one on it and no sheet.
+    private var screen: UIViewController {
+        var screen: UIViewController = self
+        while let parent = screen.parent { screen = parent }
+        return screen
+    }
+
+    private var beside: [PageStackController] { screen.pageStacks.filter { $0 !== self } }
 
     func reclaimKeys() {
         guard textView == nil, view.window?.firstResponderInside == nil else { return }
@@ -2890,7 +2925,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// This editor's pane was touched while another had the keyboard: key commands and undo come here now.
     func paneBecameActive() {
         updateSecondScreen()
-        if textView == nil, !isModalShowing { anchor.becomeFirstResponder() }
+        takeKeys()
     }
 
     // MARK: Drawing shapes
@@ -3989,6 +4024,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         guard finding != isFinding, isViewLoaded else { return }
         isFinding = finding
         if finding {
+            findStartsLower = false
             select(nil)
         } else {
             findRects = [:]
@@ -3996,6 +4032,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             for slot in slots.values { showFind(in: slot) }
         }
         lockDidChange()
+        // The keys its field had may be for the notebook beside this one.
+        if !finding { for pane in beside where !pane.isFinding { pane.takeKeys() } }
     }
 
     /// Marks every match on the pages that are showing, and brings the one being shown into view when it changes.
@@ -4024,20 +4062,65 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         slot.findView = view
     }
 
+    /// What Find's bar takes under its first row, and that row too once something was found behind it.
+    private var roomForFind: CGFloat { isFinding ? session.findBarDrop + (findStartsLower && session.findPlace != .bar ? Self.findRow : 0) : 0 }
+    /// How far Find's bar reaches in one row, with the gap over it.
+    private static let findRow = Space.x2 + FindBarLayout.row
+
+    /// What the keyboard takes of the view's foot while finding, and the board with the arrows where Find's bar has no room for them.
+    private var findObscured: CGFloat {
+        guard isFinding, session.findPlace != .bar else { return keyboardOverlap }
+        return max(keyboardOverlap, view.safeAreaInsets.bottom) + max(session.findStepsHeight, FindSteps.height) + 2 * Space.x2
+    }
+
+    /// Find's bar took more rows, fewer or none, or the board with its arrows changed: the pages follow, and the match being shown stays in sight.
+    private func watchFindBar() {
+        withObservationTracking { _ = (session.findBarDrop, session.findPlace, session.findStepsHeight) } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.watchFindBar()
+                self.findBarDidChange()
+            }
+        }
+    }
+
+    private func findBarDidChange() {
+        // One the reader has scrolled away from is left where it is.
+        let shown = findCurrent.flatMap { scrollView.isScrollAnimating || focusRect.map(view.bounds.intersects) == true ? $0 : nil }
+        if findRoom != roomForFind { makeRoomForFind() } else if isFinding { updateInsets() }
+        if let shown { reveal(shown) }
+    }
+
+    private func makeRoomForFind() {
+        findRoom = 0
+        let slides = Motion.slides(hasAppeared, fading: scrollView.layer)
+        UIView.animate(withDuration: slides ? Motion.standardDuration : 0, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+            self.updateInsets()
+            self.scrollView.contentOffset = self.clamped(self.scrollView.contentOffset)
+        }
+    }
+
     private func reveal(_ match: FindMatch) {
         guard let index = index(of: match.pageID) else { return }
         bring(index)
         session.pageDidChange(index)
-        reveal(match.rect, onPage: index, margin: 56)
+        guard session.findPlace != .bar, layout.isLaidOut(index, in: pages) else { return reveal(match.rect, onPage: index, margin: 56) }
+        // The first lines of a page that can't be scrolled lower are behind the bar.
+        let top = (layout.frames[index].minY + match.rect.minY) * effectiveScale + scrollView.contentInset.top
+        if !findStartsLower, top < readableArea.minY + Self.findRow + Space.x2 {
+            findStartsLower = true
+            makeRoomForFind()
+        }
+        reveal(match.rect, onPage: index, margin: Space.x2, under: findStartsLower ? 0 : Self.findRow)
     }
 
-    /// Scrolls just far enough to bring part of a page into what can be seen, clear of the keyboard and the zoom window.
-    private func reveal(_ rect: CGRect, onPage index: Int, margin: CGFloat) {
+    /// Scrolls just far enough to bring part of a page into what can be seen, clear of the keyboard, the zoom window and what else is over the pages.
+    private func reveal(_ rect: CGRect, onPage index: Int, margin: CGFloat, under bar: CGFloat = 0) {
         guard layout.isLaidOut(index, in: pages), effectiveScale > 0 else { return }
         let frame = layout.frames[index], scale = effectiveScale
         let target = CGRect(x: (frame.minX + rect.minX) * scale, y: (frame.minY + rect.minY) * scale, width: rect.width * scale, height: rect.height * scale)
-        var area = readableArea
-        area.size.height = max(min(area.height, view.bounds.maxY - keyboardOverlap - area.minY), 80)
+        var area = readableArea.inset(by: UIEdgeInsets(top: bar, left: 0, bottom: 0, right: 0))
+        area.size.height = max(min(area.height, view.bounds.maxY - findObscured - area.minY), 80)
         let visible = area.offsetBy(dx: scrollView.contentOffset.x, dy: scrollView.contentOffset.y)
         guard !visible.insetBy(dx: 8, dy: min(margin, max((visible.height - target.height) / 2, 0))).contains(target) else { return }
         let x = visible.minX <= target.minX && target.maxX <= visible.maxX ? scrollView.contentOffset.x : target.midX - area.midX

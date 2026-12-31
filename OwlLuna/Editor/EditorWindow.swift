@@ -22,6 +22,8 @@ final class EditorWindow {
     var beside: OpenNotebook?
     /// The notebook of the pane last touched. Keyboard shortcuts go to it.
     var active: UUID?
+    /// The notebooks with a sheet or a card open. It lies over the whole window, so no key reaches the notebook beside it either.
+    var sheets: Set<UUID> = []
     /// Where the first pane ends, as a fraction of the window.
     var split: CGFloat = 0.5
     /// The notebooks open in tabs, in the order of the tab bar. A notebook on its own is one tab, and shows no bar.
@@ -200,6 +202,9 @@ final class EditorWindow {
     func touched(_ id: UUID) {
         if beside != nil, active != id { active = id }
     }
+
+    /// Whether a sheet or a card of the notebook beside this one lies over it.
+    func isBehindSheet(_ id: UUID?) -> Bool { beside != nil && sheets.contains { $0 != id } }
 
     /// Whether a notebook's pane is the one being worked in: a double-tap or squeeze of the Pencil reaches both panes of a window.
     func isActive(_ id: UUID) -> Bool {

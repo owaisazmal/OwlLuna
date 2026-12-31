@@ -89,6 +89,34 @@ final class HeldMenuUITests: XCTestCase {
         XCTAssertFalse(title.exists, "and doesn't start a notebook")
     }
 
+    func testHoldingThePageRibbonOpensOnlyGoToPageAndATapOnlyTheNavigator() {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["-storageRoot", "heldmenu", "-resetStorage", "-seedLibrary", "2", "-seedHandwriting"]
+        app.launch()
+        let notebook = app.buttons["notebook.Study Notes"]
+        XCTAssertTrue(notebook.waitForExistence(timeout: 30))
+        notebook.tap()
+        let ribbon = app.buttons["editor.ribbon"], number = app.textFields["Page"], navigator = app.element("navigator.goto")
+        XCTAssertTrue(ribbon.waitForExistence(timeout: 20))
+        var holds: [(by: String, page: Int, hold: () -> Void)] = [("a finger", 2, { ribbon.press(forDuration: 1) })]
+        if XCUIDevice.shared.supportsPointerInteraction {
+            holds += [("the pointer", 1, { ribbon.click(forDuration: 1, thenDragTo: ribbon) }), ("a right-click", 2, { ribbon.rightClick() })]
+        }
+        for (by, page, hold) in holds {
+            hold()
+            XCTAssertTrue(number.waitForExistence(timeout: 5), "held by \(by), the ribbon opens Go to Page")
+            // Return is Go. An iPad's number pad is a popover, which takes the first tap outside it.
+            number.typeText("\(page)\n")
+            wait(for: ribbon, until: NSPredicate(format: "label == 'Page \(page) of 2'"), timeout: 10, "Go, after \(by)")
+            // A navigator that was asked for too would have waited for the card to go.
+            XCTAssertFalse(navigator.waitForExistence(timeout: 3), "letting go after \(by) doesn't open the navigator")
+        }
+        ribbon.tap()
+        XCTAssertTrue(navigator.waitForExistence(timeout: 10), "a tap opens the navigator")
+        XCTAssertFalse(number.exists, "and not Go to Page")
+    }
+
     func testHoldingYourOwnStickerOpensItsMenuWithoutPlacingIt() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-storageRoot", "heldmenu", "-resetStorage", "-seedLibrary", "3", "-drawingInput", "anyInput"]

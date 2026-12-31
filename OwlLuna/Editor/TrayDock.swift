@@ -198,7 +198,7 @@ extension TrayEdge {
 
 extension Motion {
     /// With Reduce Motion the tray fades out where it is, is gone for a moment, and fades in at its place.
-    fileprivate static let trayFade: TimeInterval = 0.1, trayGone: TimeInterval = 0.04
+    fileprivate static let trayFade: TimeInterval = 0.1, trayGone: TimeInterval = 0.04, trayBlink = trayFade * 2 + trayGone
 
     /// The tray's move to its place. With Reduce Motion it is made all at once, while the tray is gone.
     static func trayMove(reduceMotion: Bool) -> Animation { reduceMotion ? .linear(duration: 0.01).delay(trayFade + 0.01) : landing }
@@ -220,11 +220,31 @@ private struct Carried: ViewModifier {
             .modifier(QuarterTurn(isUpright: edge.isSide, by: .pi / 2))
             .offset(x: stand.width + way.width, y: stand.height + way.height)
             .transaction(value: fades) { if reduceMotion { $0.animation = Motion.trayMove(reduceMotion: true) } }
-            .keyframeAnimator(initialValue: 1.0, trigger: fades) { $0.opacity($1) } keyframes: { _ in
-                LinearKeyframe(0, duration: Motion.trayFade)
-                LinearKeyframe(0, duration: Motion.trayGone)
-                LinearKeyframe(1, duration: Motion.trayFade)
-            }
+            .modifier(TrayFade(edge: edge, landings: lift.landings, isOn: reduceMotion))
+            .animation(.linear(duration: Motion.trayBlink), value: fades)
+    }
+}
+
+/// Hides the tray while it moves with Reduce Motion. An animation like the move, it keeps step with it in a busy app, which keyframes don't.
+private struct TrayFade: ViewModifier, Animatable {
+    let isOn: Bool
+    /// Each is 0 or 1: two tell the edges apart and one turns over with every landing, so a move turns at least one and all it turns are in step.
+    private var ends: AnimatablePair<AnimatablePair<Double, Double>, Double>
+
+    init(edge: TrayEdge, landings: Int, isOn: Bool) {
+        self.isOn = isOn
+        ends = AnimatablePair(AnimatablePair(edge.isSide ? 1 : 0, edge == .trailing || edge == .bottom ? 1 : 0), Double(landings % 2))
+    }
+
+    nonisolated var animatableData: AnimatablePair<AnimatablePair<Double, Double>, Double> {
+        get { ends }
+        set { ends = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        // The time since the tray set out or, past the middle, until it is there.
+        let time = ([ends.first.first, ends.first.second, ends.second].map { min($0, 1 - $0) }.max() ?? 0) * Motion.trayBlink
+        content.opacity(isOn ? max(1 - time / Motion.trayFade, 0) : 1)
     }
 }
 

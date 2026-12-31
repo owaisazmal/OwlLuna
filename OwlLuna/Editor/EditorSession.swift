@@ -9,6 +9,8 @@ protocol EditorCanvasControlling: AnyObject {
     func setModalShowing(_ showing: Bool)
     /// Takes the keys back when something over a sheet has let them go.
     func reclaimKeys()
+    /// Whether a field or a text box is being typed in, here or in the notebook beside this one.
+    var isBeingTypedIn: Bool { get }
     func setDrawingPolicy(_ policy: PKCanvasViewDrawingPolicy)
     func fit(_ fit: PageFit)
     /// Puts the pages at a zoom, 1 filling the width, with the middle of what shows of them kept there.
@@ -139,6 +141,12 @@ final class EditorSession {
     var zoomPanelLift: CGFloat = 0
     /// How much of the editor's foot the type strip covers while a box is typed in, the keyboard under it included, for the canvas to keep the words clear of it.
     var typeStripHeight: CGFloat = 0
+    /// How much lower Find's bar reaches than it does in one row, for the canvas to keep what was found clear of it.
+    var findBarDrop: CGFloat = 0
+    /// Where Find says what was found, by the room its bar has.
+    var findPlace = Device.isPhone ? FindBarLayout.Place.field : .bar
+    /// How tall the board with Find's arrows is, for the canvas to keep what was found clear of it too.
+    var findStepsHeight: CGFloat = 0
     @ObservationIgnored private var sizeSteps: (run: UUID, last: ContinuousClock.Instant)?
     /// Where the ink dish is out, in the page view's points: at the Pencil's tip when it was squeezed. Nil while it is put away.
     var dish: CGPoint?
@@ -198,12 +206,14 @@ final class EditorSession {
     @ObservationIgnored var notebookTitles: [UUID: String]? {
         didSet { if notebookTitles != oldValue { canvas?.linksDidChange() } }
     }
-    /// Called when a touch lands on the pages, so a window showing two notebooks knows which one is being worked on.
+    /// Called when a touch lands on the pages or the bar starts something there, so a window showing two notebooks knows which one is being worked on.
     @ObservationIgnored var onTouchDown: (() -> Void)?
     /// Called as the Pencil lands on the pages, for the tray to be put back if the writing hand has lifted it.
     @ObservationIgnored var onPencilDown: (() -> Void)?
     /// Whether this is the pane being worked in: a double-tap of the Pencil reaches both panes of a window.
     @ObservationIgnored var isActivePane: () -> Bool = { true }
+    /// Whether a sheet or a card of the notebook beside this one lies over it.
+    @ObservationIgnored var isBehindSheet: () -> Bool = { false }
     @ObservationIgnored var openURL: (URL) -> Void = { UIApplication.shared.open($0) }
     /// Opens another notebook, at a page if the link names one; the last value is the page the link sits on.
     @ObservationIgnored var openNotebook: ((UUID, UUID?, UUID) -> Void)?
@@ -302,6 +312,7 @@ final class EditorSession {
         }
         if newMode != .writing, newMode != .focus { setZoomWindow(false) }
         mode = newMode
+        if newMode != .writing { onTouchDown?() }
         canvas?.setPresenting(newMode == .presenting)
         if newMode == .selecting { canvas?.setSelectingInk(true) }
         if newMode == .finding { canvas?.setFinding(true) }
@@ -595,6 +606,8 @@ final class EditorSession {
         var item = PageItem(content: content, center: spot(onPage: index, at: point), size: size)
         item.source = source
         document.updateItems(onPage: page.id, actionName: actionName) { $0.append(item) }
+        // A picture can take a while to load, and by then the notebook beside this one may be typed in.
+        if canvas?.isBeingTypedIn != true { onTouchDown?() }
         canvas?.select(ItemSelection(pageID: page.id, itemID: item.id))
     }
 
@@ -762,6 +775,12 @@ final class EditorSession {
     /// The tool tray is out while the page can be written on and nothing is being typed.
     var showsToolTray: Bool {
         showsTools && (mode == .writing || mode == .focus) && !document.isReadOnly && !isEditingText
+    }
+
+    /// The board with Find's arrows is out once something is found, and also says that nothing is where the field has no room to.
+    var showsFindSteps: Bool {
+        guard mode == .finding, findPlace != .bar, let answer = finder.answer else { return false }
+        return answer.count > 0 || findPlace == .board
     }
 
     /// The bar's Undo and Redo. While a box is typed in, its words are the text view's to undo.

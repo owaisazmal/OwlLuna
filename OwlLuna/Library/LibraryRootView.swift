@@ -557,8 +557,10 @@ struct LibraryRootView: View {
         }
         let title = record.title.orUntitled
         Task {
-            guard await NotebookLock.shared.unlock(id, title: title), open == nil else { return }
-            show(notebook)
+            guard await NotebookLock.shared.unlock(id, title: title) else { return }
+            if open == nil { return show(notebook) }
+            // Another notebook opened first. This one has no editor to lock it again.
+            if open?.id != id { NotebookLock.shared.lock(id) }
         }
     }
 

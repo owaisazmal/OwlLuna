@@ -37,8 +37,8 @@ struct TabStrip: View {
     @State private var dragging: UUID?
     @State private var dropTarget: UUID?
 
-    /// With two notebooks side by side, the shortcuts belong to the tabs only while the first pane is the one being worked in.
-    private var takesShortcuts: Bool { window.active == nil || window.active == window.selected }
+    /// With two notebooks side by side, the shortcuts belong to the tabs only while the first pane is the one being worked in, and not behind a sheet of the other's.
+    private var takesShortcuts: Bool { (window.active == nil || window.active == window.selected) && !window.isBehindSheet(window.selected) }
 
     /// How the board slides to the tab on show, and how tabs change places.
     private var slide: Animation? { reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86) }
@@ -205,7 +205,6 @@ struct TabStrip: View {
                 Button("Previous Tab") { window.step(-1) }.keyboardShortcut("[", modifiers: [.command, .shift])
                 Button("Next Tab") { window.step(1) }.keyboardShortcut(.tab, modifiers: .control)
                 Button("Previous Tab") { window.step(-1) }.keyboardShortcut(.tab, modifiers: [.control, .shift])
-                Button("Close Tab") { if let selected = window.selected { close(selected) } }.keyboardShortcut("w", modifiers: .command)
             }
             .hidden()
             .accessibilityHidden(true)

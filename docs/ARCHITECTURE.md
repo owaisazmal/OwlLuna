@@ -56,7 +56,7 @@ With Even Colour on, PencilKit no longer shows the highlights, because it darken
 
 Each slot clips its canvas, so ink past the page edge is kept but never shown. Masking at stroke end instead copied every stroke on the page per stroke and clipped lasso-moved ink for good. Pages with a live canvas are pinned in memory, so the ink a stroke replaces is there for its undo.
 
-On iPadOS 27 PencilKit shows a stroke that has just landed in a live layer and draws it into its tiles a moment later. A drawing given to the canvas in between (Undo, Redo, Snap Highlighter, a straightened shape) has its tiles filled from the drawing before, so a stroke taken away stays in sight until the next one lands. `PageCanvasView.mayShowGoneInk` marks such a canvas, and its tiles are drawn again once at rest after PencilKit's next render.
+On iPadOS 27 PencilKit shows a stroke that has just landed in a live layer and draws it into its tiles a moment later. A drawing given to the canvas in between (Undo, Redo, Snap Highlighter, a straightened shape) has its tiles filled from the drawing before, so a stroke taken away stays in sight until the next one lands. `PageCanvasView.mayShowGoneInk` marks such a canvas, and its tiles are drawn again once at rest after PencilKit's next render. On an emptied canvas they can be filled even after that, and PencilKit draws nothing for a second empty drawing. So `redrawTiles()` gives an empty canvas a stroke that shows nothing and takes it away, which PencilKit draws only after filling the tiles.
 
 `NotebookDocument` owns one `UndoManager`, and everything registers against the document, never a view, so undo survives canvas recycling. Each canvas returns a `CanvasUndoProxy` as its undo manager: PencilKit wraps each stroke's registration in its own group and calls private grouping API, and the proxy absorbs that and forwards undo and redo to the document. Filtering those registrations on the shared stack left an empty step per stroke, and deferring the group crashed. Undo hands the canvas a drawing with no history (`PKDrawing(strokes:)`), because given an earlier version of a drawing it has seen, PencilKit brings the later strokes back. A step carries a page's ink from before and after the change, because the page can be out of memory when the step is taken.
 
@@ -230,7 +230,7 @@ A PDF shared to the app, opened from Files or dropped on its icon arrives throug
 
 ## Locked notebooks
 
-The lock is a flag, not encryption: `library.locked` in the manifest and `isLocked` in the index. Locking stamps `library.changedAt.locked` instead of dating the notebook, so sync settles it as library state. `NotebookLock` asks with `LAContext` and keeps unlocked notebooks in memory only. The library asks before opening one, and `EditorScreen` lays `LockedNotebookView` over every other way in and whenever the scene isn't active, so pages never show in the app switcher. `-fakeUnlock` and its variants stand in for Face ID.
+The lock is a flag, not encryption: `library.locked` in the manifest and `isLocked` in the index. Locking stamps `library.changedAt.locked` instead of dating the notebook, so sync settles it as library state. `NotebookLock` asks with `LAContext` and keeps unlocked notebooks in memory only. The library asks before opening one, and `EditorScreen` lays `LockedNotebookView` over every other way in and whenever the scene isn't active, so pages never show in the app switcher. An editor on screen keeps its notebook open as it is locked (`owlLunaKeepOpen`) and locks it again when it goes, so a notebook without one must never be left unlocked. `-fakeUnlock` and its variants stand in for Face ID.
 
 ## Today's events
 
@@ -295,6 +295,8 @@ Smart shelves are saved filters (`TagRule`) in `Library/smart-shelves.json` (`Sm
 A tab that is left records where its pages were in `EditorWindow.places`: an `EditorPlace` with a point in a page's own points, the share of the view it stood at, the zoom relative to fit width, a picked zoom, and where each whiteboard was left. The editor on show answers through `placeOfShown`, tied to its notebook so a stale editor never answers for another tab. The tab's next `PageStackController` opens there on its first layout and keeps to it until it appears. A tab opened at a page drops its place, a place goes with its tab, and places are kept in memory only.
 
 Only one window writes in a notebook. Anything that would show a notebook open in another window brings that window forward instead (`EditorWindow.goesToItsWindow`). Before the bar steps along or a tab closes, `letGoOfTabsOpenElsewhere` drops tabs another window has since opened, so the replacement is always writable here.
+
+⌘W has one button, in `EditorPanes`, whatever the editor is doing. With none iPadOS closes the window, and SwiftUI can lose a shortcut that passes from one button to another once the system has asked for the keys.
 
 ## One document per notebook
 

@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.1-build.13] - 2026-12-30
+
 ### Added
 
 - Put the tool tray where you want it. Hold it anywhere and slide it to the top, the bottom or either side of the editor: the four places are stitched out while it moves, the nearest one turns mustard, and it stays where you let go. At a side it stands upright, and the page makes room for it there and at the top. Customise Tools has Tray Position, which moves it without a drag. The place is kept on each device. (Issue 82)
@@ -17,13 +19,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A locked notebook asks for Face ID, Touch ID or the passcode whenever you open it. It could open without asking if you had locked it from the library while it was still being saved after closing, while it was in a tab behind another, or while it was open in a second window that was off the screen. So could one of two locked notebooks tapped at the same moment. A notebook you are writing in still stays open as you lock it, until you leave it.
+- Undoing a highlight just after drawing it always takes it off the page. With no other highlight on the page and the device busy, it could stay in sight until you drew the next one, though the notebook no longer had it.
 - While a recording is replayed with its ink, letting go of the position slider takes the sound there, and the bar and the page follow it again. On iOS 27 they mostly stayed where the slider was dragged, while the sound played on from its old place.
 - In the Recordings list, the position of a recording that is playing can be dragged all the way, forwards and back. The drag stopped after a short way, and dragging back also pulled the row open on its Delete button.
 - On an iPad, a tap on a greyed-out button does nothing. It used to press a live button within a finger's width: with nothing left to undo, another tap on Undo redid a step, and a tap on a greyed-out Redo undid one. The same happened in the ink dish and the writing calendar, and in menus, where a tap on a greyed-out row ran the one next to it. In the link card, a tap at the edge of the page you are on linked to the page beside it, and in the sticker drawer, a tap at the edge of the tile that is cutting out a photo put the sticker beside it on the page.
 - Present opens on the page you are reading. When you had scrolled most of the way down a page, it could open on the next one.
+- On an iPhone held upright, the whole Find bar stays on the screen: it was wider than the screen as soon as it showed a count or "No matches", and Done was cut off. Once something is found, the arrows and the count stand on a small board of their own over the keyboard, in reach of your thumb.
+- Holding the page ribbon opens only Go to Page. The page navigator used to open as well, after you let go.
 - In an iPad window, a notebook's title no longer runs under the buttons beside it.
+- On an iPhone held upright, the notebook's title stays in the editor's bar while you record and in larger text. On some iPhones it was squeezed or left out, and an iPhone SE on its side could lose it too. In larger text Redo may make way for it while you record; hold Undo to redo.
+- On an iPad with a whiteboard open, the editor's bar keeps its buttons and the notebook's title in split view and in smaller windows. Add, Record, Export, More and those between them gave way to a "…" that opened nothing. Where they don't all fit, Back to Pages now drops its words first, and after that the buttons left out are in More. In the smallest windows, and on a small iPhone, Redo makes room for the button that stops a recording, and a held Undo still redoes.
 - Leaving Focus Mode, Find, Select Ink or Present no longer cuts off the top of the page. The first page, and any page you had presented, came back a bar's height too high.
 - When pages wider than the others are added, such as a presentation's slides, or deleted, all the pages are fitted to the screen's width again at once. They ran off its side, or stayed small, until the device was turned or the notebook opened again.
+- With two notebooks side by side, the keyboard works in the one you are using. When a card such as Rename closed in the other notebook, both were unlocked or Find ended, ⌘X, ⌘V and the arrow keys could act in the other one. After you added a sticker or a picture from a notebook's bar, ⌘Z could undo a step in the one beside it. Closing one of the two hands the keyboard to the one that stays, and a card that closes over Find leaves it in Find's field. While one has a sheet or a card open, keys no longer change the other behind it: ⌘Z undid a step there, ⌘N added a page, and ⌘W closed it.
+- With notebooks open in tabs, ⌘W closes the tab you are in. It closed the whole window if you had pressed any key before opening the second notebook, and in Find, Focus Mode and Present.
 
 ## [1.0.1-build.12] - 2026-12-27
 
@@ -416,7 +426,8 @@ The first build for TestFlight testers. No accounts, no ads and no tracking.
 
 - The app is now called OwlLuna. Notebooks and backups from before the rename still open.
 
-[Unreleased]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.1-build.12...HEAD
+[Unreleased]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.1-build.13...HEAD
+[1.0.1-build.13]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.1-build.12...v1.0.1-build.13
 [1.0.1-build.12]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0...v1.0.1-build.12
 [1.0.0]: https://github.com/owaisazmal/OwlLuna/releases/tag/v1.0.0
 [1.0.0-build.11]: https://github.com/owaisazmal/OwlLuna/compare/v1.0.0-build.10...v1.0.0-build.11

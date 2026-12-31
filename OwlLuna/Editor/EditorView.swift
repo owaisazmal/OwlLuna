@@ -33,18 +33,22 @@ struct EditorView: View {
     }
 }
 
-/// What the bar's buttons measure. Only the title and the zoom read it, in views of their own, so a new measure redraws those alone.
+/// What the bar's buttons measure. Only the title and the zoom read what changes often, in views of their own, so a new measure redraws those alone.
 @MainActor
 @Observable
 private final class BarWidths {
     var undo: CGFloat = 96
     var buttons: CGFloat = 232
-    var leaveBoard: CGFloat = 150
+    /// The wide set of buttons, whichever set is in the bar, and Back to Pages in words.
+    var wide: CGFloat = 435
+    var leaveBoard: CGFloat = 161
     var zoom: CGFloat = 121
     /// The whole of the title, however little of it shows.
     var title: CGFloat = .infinity
     /// How far the traffic lights of a window on an iPad move the buttons in.
     var lights: CGFloat = 0
+    /// The same on a Mac, measured in the bar.
+    var macLights: CGFloat = 0
 }
 
 /// Holds the title to the room the bar's buttons leave it.
@@ -107,11 +111,51 @@ private struct TitleFitter: UIViewRepresentable {
     func updateUIView(_ marker: Marker, context: Context) {}
 }
 
+/// A title that was too wide when the notebook opened is left out of the bar for good, so it is handed back when its room changes.
+private struct TitleKeeper: View {
+    let bar: BarWidths
+    let room: (BarWidths, CGFloat) -> CGFloat?
+    @Environment(\.trafficLightsRoom) private var lights
+
+    var body: some View { Hand(room: room(bar, lights)) }
+
+    private struct Hand: UIViewRepresentable {
+        let room: CGFloat?
+
+        func makeUIView(context: Context) -> UIView {
+            let view = UIView()
+            view.isUserInteractionEnabled = false
+            return view
+        }
+
+        func updateUIView(_ view: UIView, context: Context) {
+            DispatchQueue.main.async { [weak view] in
+                var above = view?.superview
+                while let next = above, !(next is UINavigationBar) { above = next.superview }
+                guard let bar = above as? UINavigationBar, bar.window != nil else { return }
+                bar.layoutIfNeeded()
+                guard let item = bar.topItem, let title = item.titleView, title.window == nil else { return }
+                item.titleView = nil
+                item.titleView = title
+            }
+        }
+    }
+}
+
 enum BarRoom {
-    /// What a title between the bar's ends may take: the pane less the trailing buttons, the back button and its gaps,
-    /// any other leading button, and the traffic lights' gap. Under the lights, nil when not even the chip fits.
+    /// The title's chip, and what Record grows by while it stops a recording. With less left the bar is cut down.
+    static let least: CGFloat = 54
+    /// What the longest clock adds to that, in the largest text a bar takes.
+    static let clock: CGFloat = 74
+
+    /// The pane less the trailing buttons, the back button and its gaps, any other leading button and the traffic lights' gap.
+    static func left(pane: CGFloat, trailing: CGFloat, leading: CGFloat = 0, lights: CGFloat = 0) -> CGFloat {
+        pane - trailing - 90 - leading - (lights > 0 ? lights + Space.x2 : 0)
+    }
+
+    /// What a title there may take. Under the lights, nil when not even the chip fits.
     static func title(pane: CGFloat, trailing: CGFloat, leading: CGFloat = 0, lights: CGFloat = 0) -> CGFloat? {
-        let room = pane - trailing - 90 - leading - (lights > 0 ? lights + Space.x2 : 0)
+        let room = left(pane: pane, trailing: trailing, leading: leading, lights: lights)
         guard room < 44 else { return room }
         return lights > 0 ? nil : 44
     }
@@ -188,6 +232,7 @@ fileprivate struct EditorContent: View {
     @Environment(\.locale) private var locale
     @Environment(\.verticalBar) private var verticalBar
     @State private var paneWidth: CGFloat = 1024
+    @State private var hasSideInsets = false
     @State private var topBand: TopBand?
     @State private var pickingBeside = false
     @State private var showingRecordingsSheet = false
@@ -279,20 +324,43 @@ fileprivate struct EditorContent: View {
     private var bandBar: TopBand? { pane == .single && railBar == nil ? topBand : nil }
     /// Whether the bar's buttons and the tools are in the system's column or band, in place of the app's bar and tray.
     private var inStrip: Bool { railBar != nil || bandBar != nil }
+    /// The pane, less what an iPhone's bar has for margins beyond an iPad's 10 points. A notched one on its side has room past the safe area to make up for it.
+    private var barPane: CGFloat { Device.isPhone && !hasSideInsets ? paneWidth - 2 * ((paneWidth > 402 ? 20 : 16) - 10) : paneWidth }
+    /// What the wide set of buttons leaves the title, with an open whiteboard's button and Back to Pages as a symbol.
+    private var wideBarRoom: CGFloat {
+        let board = session.openBoard != nil
+        return BarRoom.left(pane: barPane, trailing: bar.wide + (board ? Self.boardMenuWidth : 0),
+                            leading: board && session.pageBehindBoard != nil ? 44 + Space.x2 : 0, lights: max(bar.lights, bar.macLights))
+    }
+    /// The bar keeps the essentials in a narrow pane, and where the wide set would crowd out the title.
+    private var isBarNarrow: Bool { isNarrow || wideBarRoom < BarRoom.least }
+    private var showsClock: Bool { !isCompact && wideBarRoom >= BarRoom.least + BarRoom.clock }
+    /// Back to Pages gives up its words before the bar gives up a button, or a recording its clock.
+    private var namesLeaveBoard: Bool {
+        wideBarRoom - (bar.leaveBoard - 44) >= BarRoom.least + (session.recorder.isRecording && showsClock ? BarRoom.clock : 0)
+    }
+    /// The whiteboard's button and the gap beside it.
+    private static let boardMenuWidth: CGFloat = 52 + Space.x4
+    /// In the smallest bars Redo makes room for the button that stops a recording, 57 at most. Its shortcut stays, and a held Undo redoes too.
+    private var showsRedo: Bool {
+        !session.recorder.isRecording || BarRoom.left(pane: barPane, trailing: 2 * bar.undo + 57, lights: max(bar.lights, bar.macLights)) >= 44
+    }
+
     /// The bar's buttons that a narrow bar, the rail or the band has no room for are rows of More.
-    private var barInMore: Bool { isNarrow || inStrip }
+    private var barInMore: Bool { isBarNarrow || inStrip }
 
     /// An open whiteboard has its own button in the bar, where there is room for one; otherwise its rows are in More.
-    private var showsBoardMenu: Bool { session.openBoard != nil && !isNarrow && !inStrip }
+    private var showsBoardMenu: Bool { session.openBoard != nil && !isBarNarrow && !inStrip }
     private var showsLeaveBoard: Bool { showsBoardMenu && session.pageBehindBoard != nil }
     /// Where the whiteboard guide finds each control: the column, the band, a narrow pane's More, or the bar and tray.
-    private var guideLayout: WhiteboardGuide.Layout { railBar != nil ? .rail : bandBar != nil ? .band : isNarrow ? .narrow : .bar }
+    private var guideLayout: WhiteboardGuide.Layout { railBar != nil ? .rail : bandBar != nil ? .band : isBarNarrow ? .narrow : .bar }
 
     /// With two notebooks in the window, keyboard shortcuts go to the one last touched.
     private var isActivePane: Bool { pane == .single || window?.active == nil || window?.active == document.id }
 
+    /// `always` keeps one under a sheet of this notebook's own, never behind the other notebook's.
     private func shortcut(_ key: KeyEquivalent, _ modifiers: EventModifiers = .command, always: Bool = false) -> KeyboardShortcut? {
-        isActivePane && (always || !isPresentingModal) ? KeyboardShortcut(key, modifiers: modifiers) : nil
+        isActivePane && (!isPresentingModal || always && !isBehindSheet) ? KeyboardShortcut(key, modifiers: modifiers) : nil
     }
 
     fileprivate var document: NotebookDocument { session.document }
@@ -316,6 +384,7 @@ fileprivate struct EditorContent: View {
             }
             // The first layout comes with no width yet; taken for a pane, it would build the narrow bar and then the wide one.
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if $0 > 0 { paneWidth = $0 } }
+            .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing > 0 } action: { hasSideInsets = $0 }
             .onGeometryChange(for: CGFloat.self) { proxy in
                 guard #available(iOS 26.0, *), !Device.isMac else { return 0 }
                 let corners = proxy.containerCornerInsets
@@ -389,6 +458,8 @@ fileprivate struct EditorContent: View {
                         .keyboardShortcut(shortcut(.return, [.command, .option], always: true))
                     if session.mode != .writing {
                         Button("Done") { enter(.writing) }.keyboardShortcut(shortcut(.escape, [], always: true))
+                    } else if !showsRedo {
+                        redoButton
                     }
                     ToolShortcuts(session: session, isActive: isActivePane && !isPresentingModal)
                 }
@@ -442,6 +513,7 @@ fileprivate struct EditorContent: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .overlay(alignment: .bottom) { FindSteps(session: session, side: side) }
             .overlay { AnyView(TrayDock(session: session, room: paneWidth, isShown: session.showsToolTray && !isCovered && !inStrip, use: use)) }
             .overlay {
                 if let point = session.dish, session.mode == .writing || session.mode == .focus, !isCovered {
@@ -629,12 +701,13 @@ fileprivate struct EditorContent: View {
             Button("Cancel", role: .cancel) {}
             Button("Save") { document.rename(titleText) }
         }
-        .notice("Something went wrong", isPresented: Binding(get: { errorMessage != nil || session.recorder.errorMessage != nil || flashcards.lastError != nil },
+        .notice("Something went wrong", isPresented: Binding(get: { hasError },
                                                              set: { if !$0 { errorMessage = nil; session.recorder.errorMessage = nil; flashcards.clearError() } }),
                 message: Text(errorMessage ?? session.recorder.errorMessage ?? flashcards.lastError ?? "")) {
             Button("OK", role: .cancel) {}
         }
         .onChange(of: isPresentingModal) { _, presenting in session.canvas?.setModalShowing(presenting) }
+        .onChange(of: hasSheet) { if hasSheet { window?.sheets.insert(document.id) } else { window?.sheets.remove(document.id) } }
         .onChange(of: isCovered, initial: true) { session.isCovered = isCovered }
         .onChange(of: session.recorder.isRecording) { _, recording in
             announce(recording ? String(localized: "Recording started") : String(localized: "Recording saved"))
@@ -656,6 +729,7 @@ fileprivate struct EditorContent: View {
                                      NotificationCenter.default.publisher(for: .NSUndoManagerDidUndoChange),
                                      NotificationCenter.default.publisher(for: .NSUndoManagerDidRedoChange))) { _ in session.refreshUndoState() }
         .onDisappear {
+            window?.sheets.remove(document.id)
             session.recorder.shutdown()
             disconnectSession()
         }
@@ -714,11 +788,18 @@ fileprivate struct EditorContent: View {
         }
     }
 
-    private var isPresentingModal: Bool {
+    /// Something keeps the keys from the pages: this notebook's lock, or a sheet or a card of either notebook.
+    private var isPresentingModal: Bool { isCovered || hasSheet || isBehindSheet }
+    private var isBehindSheet: Bool { window?.isBehindSheet(document.id) ?? false }
+
+    private var hasSheet: Bool {
         showingPages || showingBoardGuide || showingRecordings || showingRecordingsSheet || pickingBeside || export != nil || importingPDF || showingPhotoPicker || renaming || goToPage || paperMode != nil
             || editingCover != nil || namingBookmark != nil || showingStickers || pickingLink || renamingLink || noteBusy || editingNotes != nil || readingInk != nil
-            || isCovered || scanning || takingPhotos || showingDeck || cardDraft != nil || studyGuide != nil || (pane != .secondary && window?.pickingTab == true) || tagging != nil
+            || scanning || takingPhotos || showingDeck || cardDraft != nil || studyGuide != nil || (pane != .secondary && window?.pickingTab == true) || tagging != nil
+            || confirmingDelete || hasError
     }
+
+    private var hasError: Bool { errorMessage != nil || session.recorder.errorMessage != nil || flashcards.lastError != nil }
 
     private func enter(_ mode: EditorMode) {
         guard !isPresentingModal else { return }
@@ -760,29 +841,27 @@ fileprivate struct EditorContent: View {
                 if pane == .secondary { Label("Close", systemImage: "xmark") } else { Label("Library", systemImage: "chevron.backward") }
             }
             .buttonStyle(.plateIcon)
-            // With tabs open, ⌘W closes the tab on show; the tab bar has it.
-            .keyboardShortcut(pane != .secondary && (window?.tabs.count ?? 0) > 1 ? nil : shortcut("w", always: true))
             .accessibilityIdentifier(pane == .secondary ? "editor.close.pane" : "editor.back")
+            .background { AnyView(barRuler) }
         }
         .boardBackground()
         if showsLeaveBoard {
             ToolbarItem(placement: .topBarLeading) {
-                leaveBoardButton
-                    .buttonStyle(.owlLuna(.secondary, inBar: true))
-                    .labelStyle(.titleAndIcon)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bar.leaveBoard = $0 }
+                if namesLeaveBoard { leaveBoardInWords } else { leaveBoardButton.buttonStyle(.plateIcon) }
             }
             .boardBackground()
         }
         ToolbarItem(placement: .principal) { AnyView(heading(onPlate: false)) }
-        if isNarrow {
+        if isBarNarrow {
             ToolbarItem(placement: .topBarTrailing) {
                 BarGroup {
-                    undoButtons()
+                    undoButtons(redo: showsRedo)
                     AnyView(addMenu)
                     if session.recorder.isRecording { recordButton }
                     AnyView(moreMenu)
                 }
+                // In panes this small larger icons would leave the title less than its chip.
+                .dynamicTypeSize(...(paneWidth < 350 ? .large : barTextLimit))
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bar.buttons = $0 }
             }
             .boardBackground()
@@ -795,7 +874,6 @@ fileprivate struct EditorContent: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 BarGroup { undoButtons() }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bar.undo = $0 }
             }
             .boardBackground()
             ToolbarItem(placement: .topBarTrailing) {
@@ -814,18 +892,45 @@ fileprivate struct EditorContent: View {
         }
     }
 
+    /// The wide set and Back to Pages in words, out of sight. The bar chooses by them, and measured in the bar they are known only while they show.
+    private var barRuler: some View {
+        func group(_ symbols: [String]) -> some View {
+            BarGroup { ForEach(symbols, id: \.self) { symbol in Button {} label: { Image(systemName: symbol) } } }
+        }
+        return ZStack {
+            HStack(spacing: Space.x4) {
+                group(["arrow.uturn.backward", "arrow.uturn.forward"])
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bar.undo = $0 }
+                group(["plus"] + (PhotoCamera.isAvailable ? ["camera"] : []) + ["mic", "waveform", "pencil.tip.crop.circle", "square.and.arrow.up", "ellipsis.circle"])
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bar.wide = $0 }
+            leaveBoardInWords.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bar.leaveBoard = $0 }
+            Color.clear.frame(width: 0, height: 0).clearsTrafficLights()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bar.macLights = $0 }
+        }
+        .fixedSize()
+        .hidden()
+        .background { TitleKeeper(bar: bar, room: titleRoom) }
+    }
+
     @ViewBuilder
-    private func undoButtons(beside: Bool = false) -> some View {
+    private func undoButtons(beside: Bool = false, redo: Bool = true) -> some View {
         Button { document.undoManager.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
             .keyboardShortcut(session.isEditingText ? nil : shortcut("z"))
             .disabled(!session.canUndoFromBar)
             .undoHold(session, beside: beside)
             .accessibilityIdentifier("editor.undo")
+        if redo {
+            redoButton
+                .undoHold(session, beside: beside)
+                .accessibilityIdentifier("editor.redo")
+        }
+    }
+
+    private var redoButton: some View {
         Button { document.undoManager.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
             .keyboardShortcut(session.isEditingText ? nil : shortcut("z", [.command, .shift]))
             .disabled(!session.canRedoFromBar)
-            .undoHold(session, beside: beside)
-            .accessibilityIdentifier("editor.redo")
     }
 
     private func leave() {
@@ -845,7 +950,6 @@ fileprivate struct EditorContent: View {
         return (down ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))) {
             Button(action: leave) { Label("Library", systemImage: "chevron.backward") }
                 .buttonStyle(.plateIcon)
-                .keyboardShortcut((window?.tabs.count ?? 0) > 1 ? nil : shortcut("w", always: true))
                 .accessibilityIdentifier("editor.back")
                 .padding(down ? .bottom : .trailing, Space.x1)
             undoButtons(beside: down).buttonStyle(TrayIconStyle())
@@ -886,11 +990,11 @@ fileprivate struct EditorContent: View {
                     .background { RoundedRectangle.plate.fill(cloth.color) }
             }
             .buttonStyle(.plain)
-            .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in goToText = ""; goToPage = true })
             .accessibilityLabel(Text("Page \(session.currentPage + 1) of \(document.pages.count)"))
             .accessibilityHint(Text("Opens the page navigator. Touch and hold to go to a page."))
             .accessibilityAction(named: Text("Go to page")) { goToText = ""; goToPage = true }
             .accessibilityIdentifier("editor.ribbon")
+            .background { HoldProbe(draggable: false) { _ in goToText = ""; goToPage = true } }
         }
         .dynamicTypeSize(...barTextLimit)
         .padding(.horizontal, Space.x3)
@@ -920,12 +1024,13 @@ fileprivate struct EditorContent: View {
     /// The bar lets a long title run under the buttons, so the title is given what they leave. Only the title and the zoom
     /// read the buttons' widths, so measuring them doesn't redraw the editor.
     private var titleRoom: (BarWidths, CGFloat) -> CGFloat? {
-        let paneWidth = paneWidth, inStrip = inStrip, column = showsPagesColumn ? PagesColumn.width : 0
-        let isNarrow = isNarrow, boardMenu = showsBoardMenu, leaveBoard = showsLeaveBoard
+        let paneWidth = paneWidth, barPane = barPane, inStrip = inStrip, column = showsPagesColumn ? PagesColumn.width : 0
+        let isNarrow = isBarNarrow, boardMenu = showsBoardMenu
+        let leading = showsLeaveBoard ? (namesLeaveBoard ? bar.leaveBoard : 44) + Space.x2 : 0
         return { bar, lights in
             if inStrip { return max(paneWidth - column - 150, 44) }
-            let buttons = isNarrow ? bar.buttons : bar.undo + bar.buttons + Space.x4 + (boardMenu ? 52 + Space.x4 : 0)
-            return BarRoom.title(pane: paneWidth, trailing: buttons, leading: leaveBoard ? bar.leaveBoard + Space.x2 : 0, lights: max(lights, bar.lights))
+            let buttons = isNarrow ? bar.buttons : max(bar.wide, bar.undo + bar.buttons + Space.x4) + (boardMenu ? Self.boardMenuWidth : 0)
+            return BarRoom.title(pane: barPane, trailing: buttons, leading: leading, lights: max(lights, bar.lights))
         }
     }
 
@@ -1125,11 +1230,11 @@ fileprivate struct EditorContent: View {
         }
         .buttonStyle(.plain)
         .keyboardShortcut(shortcut("p", [.command, .shift]))
-        .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in goToText = ""; goToPage = true })
         .accessibilityLabel(Text("Page \(session.currentPage + 1) of \(document.pages.count)"))
         .accessibilityHint(Text("Opens the page navigator. Touch and hold to go to a page."))
         .accessibilityAction(named: Text("Go to page")) { goToText = ""; goToPage = true }
         .accessibilityIdentifier("editor.ribbon")
+        .background { HoldProbe(draggable: false) { _ in goToText = ""; goToPage = true } }
     }
 
     private var focusExit: some View {
@@ -1310,49 +1415,78 @@ fileprivate struct EditorContent: View {
 
     /// While the notebook is being searched: what to look for, how many times it was found, and the way from one to the next.
     private var findBar: some View {
-        let finder = session.finder, count = finder.matches.count
+        let finder = session.finder, count = finder.matches.count, place = session.findPlace
         let asked = !finder.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let status = count > 0 ? String(localized: "\((finder.position ?? 0) + 1) of \(count)")
                                : asked && !finder.isSearching ? String(localized: "No matches") : ""
-        return HStack(spacing: 0) {
-            OwlLunaSearchField("Find in Notebook", text: $findText, handlesEscape: false, capsTextSize: false, identifier: "editor.find.field",
-                              focus: $findFocused)
-                .fontWeight(.regular)
-                .onSubmit {
-                    finder.step(1)
-                    findFocused = true
-                }
-                .onChange(of: findText) { _, text in finder.search(text) }
-                .frame(width: isCompact || dynamicTypeSize.isAccessibilitySize ? min(compactFindWidth, 240) : min(findWidth, 340))
-                .padding(.vertical, 2)
-                .padding(.trailing, Space.x1)
-            if finder.isSearching, count == 0 {
-                ProgressView().controlSize(.small).padding(.horizontal, Space.x2)
-            } else if !status.isEmpty {
-                Text(status)
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(Color.ink)
-                    .lineLimit(1)
-                    .padding(.horizontal, Space.x2)
-                    .accessibilityIdentifier("editor.find.status")
+        return FindBarLayout {
+            OwlLunaSearchField(prompt: "Find in Notebook", text: $findText, handlesEscape: false, capsTextSize: false, identifier: "editor.find.field",
+                              focus: $findFocused) {
+                if place != .bar, !session.showsFindSteps { FindWords(answer: finder.answer, isLooking: finder.isLooking, tint: .textSecondary).fixedSize().allowsHitTesting(false) }
             }
-            arrangeButton("Previous Match", "chevron.up") { finder.step(-1) }
-                .disabled(count == 0)
-                .accessibilityIdentifier("editor.find.previous")
-            arrangeButton("Next Match", "chevron.down") { finder.step(1) }
-                .disabled(count == 0)
-                .accessibilityIdentifier("editor.find.next")
-            barRule
+            .fontWeight(.regular)
+            .onSubmit {
+                finder.step(1)
+                findFocused = true
+            }
+            .onChange(of: findText) { _, text in finder.search(text) }
+            .frame(idealWidth: isCompact || dynamicTypeSize.isAccessibilitySize ? min(compactFindWidth, 240) : min(findWidth, 340), maxWidth: .infinity)
+            .padding(.vertical, 2)
+            HStack(spacing: 0) {
+                if place == .bar {
+                    if finder.isLooking {
+                        ProgressView().controlSize(.small).padding(.horizontal, Space.x2)
+                    } else if !status.isEmpty {
+                        findAnswer(status).accessibilityIdentifier("editor.find.status")
+                    }
+                    arrangeButton("Previous Match", "chevron.up") { finder.step(-1) }
+                        .disabled(count == 0)
+                        .accessibilityIdentifier("editor.find.previous")
+                    arrangeButton("Next Match", "chevron.down") { finder.step(1) }
+                        .disabled(count == 0)
+                        .accessibilityIdentifier("editor.find.next")
+                    barRule
+                }
+            }
             barDone { enter(.writing) }
                 .accessibilityIdentifier("editor.find.done")
+            // What the layout measures to tell how much the bar has room for, and what it tells.
+            HStack(spacing: 0) {
+                ZStack {
+                    findAnswer(String(localized: "No matches"))
+                    findAnswer(String(localized: "\(count) of \(count)"))
+                }
+                arrangeButton("Previous Match", "chevron.up") {}
+                arrangeButton("Next Match", "chevron.down") {}
+                barRule
+            }
+            .hidden()
+            Text("No matches").font(.subheadline).padding(.leading, Space.x2).hidden()
+            Color.clear.onGeometryChange(for: Int.self) { Int($0.size.width.rounded()) } action: { session.findPlace = FindBarLayout.Place(rawValue: $0) ?? .bar }
         }
-        .floatingBar()
+        // As `floatingBar`, but told how wide it may be.
+        .fontWeight(.semibold)
+        .buttonStyle(.barIcon)
+        .padding(EdgeInsets(top: 2, leading: Space.x1, bottom: 2, trailing: Space.x2))
+        .board(in: RoundedRectangle.bar)
+        .onGeometryChange(for: CGFloat.self) { max($0.size.height - FindBarLayout.row, 0) } action: { if session.findBarDrop != $0 { session.findBarDrop = $0 } }
         .padding(.top, Space.x2)
         .transition(.move(edge: .top).combined(with: .opacity))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Find in Notebook"))
         .accessibilityIdentifier("editor.find.bar")
+        .padding(.horizontal, Space.x2)
         .onAppear { findFocused = true }
+        .onDisappear { if session.mode != .finding { (session.findBarDrop, session.findStepsHeight) = (0, 0) } }
+    }
+
+    /// How many times it was found, or that it wasn't.
+    private func findAnswer(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline.weight(.semibold).monospacedDigit())
+            .foregroundStyle(Color.ink)
+            .lineLimit(1)
+            .padding(.horizontal, Space.x2)
     }
 
     /// While a PDF page's text is being selected: what to do, then what can be done with the words that are selected.
@@ -1460,6 +1594,10 @@ fileprivate struct EditorContent: View {
         }
         .accessibilityHint(Text("Fits the whiteboard, shows the pages and opens the guide"))
         .accessibilityIdentifier("editor.board.menu")
+    }
+
+    private var leaveBoardInWords: some View {
+        leaveBoardButton.buttonStyle(.owlLuna(.secondary, inBar: true)).labelStyle(.titleAndIcon)
     }
 
     private var leaveBoardButton: some View {
@@ -1590,7 +1728,7 @@ fileprivate struct EditorContent: View {
     }
 
     private var recordButton: some View {
-        RecordButton(recorder: session.recorder, isCompact: isCompact)
+        RecordButton(recorder: session.recorder, isCompact: !showsClock)
     }
 
     private var addMenu: some View {
@@ -1893,6 +2031,7 @@ extension EditorContent {
         }
         session.onTouchDown = { [weak window] in window?.touched(id) }
         session.isActivePane = { [weak window] in window?.isActive(id) ?? true }
+        session.isBehindSheet = { [weak window] in window?.isBehindSheet(id) ?? false }
         session.recorder.onTranscriptChange = { [weak store] in
             Task {
                 let text = await Task.detached(priority: .utility) { LibraryIndex.searchText(in: directory) }.value
@@ -1905,6 +2044,7 @@ extension EditorContent {
         session.openNotebook = nil
         session.onTouchDown = nil
         session.isActivePane = { true }
+        session.isBehindSheet = { false }
         session.recorder.onTranscriptChange = nil
     }
 

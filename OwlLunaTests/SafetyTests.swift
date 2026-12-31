@@ -324,6 +324,63 @@ final class DocumentSafetyTests: XCTestCase {
         XCTAssertFalse(now === document, "as the newer version, since nothing written in the old one is saved")
     }
 
+    /// Locks notebooks as the library does, with Face ID passed that once.
+    private func lockInLibrary(_ documents: [NotebookDocument], _ store: LibraryStore) async throws -> NotebookLock {
+        let lock = NotebookLock.shared, usual = lock.authenticator, ids = documents.map(\.id)
+        lock.authenticator = ScriptedAuthenticator(passes: 1)
+        addTeardownBlock { @MainActor in
+            lock.authenticator = usual
+            ids.forEach(lock.lock)
+        }
+        documents.forEach { store.index($0.manifest) }
+        let records = try ids.map { try XCTUnwrap(store.record($0)) }
+        let failure = records.count == 1 ? await store.toggleLock(records[0]) : await store.lock(records)
+        XCTAssertNil(failure)
+        XCTAssertTrue(documents.allSatisfy(\.manifest.library.isLocked))
+        return lock
+    }
+
+    func testANotebookLockedWhileItIsStillClosingIsLocked() async throws {
+        let (document, store, _, letGo) = try await openNotebookHeldAsItCloses()
+        let closing = await startPuttingAway(document, store)
+        let lock = try await lockInLibrary([document], store)
+        letGo()
+        await closing.value
+        XCTAssertFalse(lock.isUnlocked(document.id), "no editor is left to lock it again")
+    }
+
+    func testOnlyTheNotebookOnShowStaysOpenAsItIsLocked() async throws {
+        let (shown, store, _, letGo) = try await openNotebookHeldAsItCloses(), registry = DocumentRegistry.shared
+        letGo()
+        let (behind, _) = try await makeDocument(root: store.root)
+        registry.register(behind, scene: "a")
+        addTeardownBlock { @MainActor in registry.unregister(behind.id, document: behind) }
+        let editors = EditorWindow()
+        editors.show(OpenNotebook(id: behind.id))
+        editors.keep(behind)
+        editors.show(OpenNotebook(id: shown.id))
+        try show(EditorPanes(primary: OpenNotebook(id: shown.id), sceneID: "a") {}.environment(\.scenePhase, .active), in: editors, store: store)
+        await waitUntil { shown.inkObserver != nil }
+        XCTAssertNotNil(shown.inkObserver, "the editor is up")
+
+        let lock = try await lockInLibrary([shown, behind], store)
+        XCTAssertTrue(lock.isUnlocked(shown.id), "what is being written in stays open")
+        XCTAssertFalse(lock.isUnlocked(behind.id), "a tab behind the bar has no editor to lock it again")
+        editors.select(behind.id)
+        await waitUntil { !lock.isUnlocked(shown.id) }
+        XCTAssertFalse(lock.isUnlocked(shown.id), "and is locked again once it goes behind the bar")
+    }
+
+    func testANotebookInAWindowOffTheScreenDoesNotStayOpenAsItIsLocked() async throws {
+        let (document, store, _, letGo) = try await openNotebookHeldAsItCloses()
+        letGo()
+        try show(EditorScreen(notebookID: document.id, sceneID: "a") {}.environment(\.scenePhase, .background), store: store)
+        await waitUntil { document.inkObserver != nil }
+        XCTAssertNotNil(document.inkObserver, "the editor is up")
+        let lock = try await lockInLibrary([document], store)
+        XCTAssertFalse(lock.isUnlocked(document.id), "its window has left the screen already, which is when it would be locked again")
+    }
+
     func testAPendingSaveKeepsAnUnreferencedDocumentAlive() async throws {
         var (document, root): (NotebookDocument?, StorageRoot) = try await makeDocument()
         let id = try XCTUnwrap(document?.id)

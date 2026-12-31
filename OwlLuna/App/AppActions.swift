@@ -41,6 +41,8 @@ extension Notification.Name {
     static let owlLunaShowPage = Notification.Name("OwlLunaShowPage")
     /// Tells the editor showing a notebook (object: its ID) that a sync set its document aside for a newer version, to open again.
     static let owlLunaReopenNotebook = Notification.Name("OwlLunaReopenNotebook")
+    /// Asks the editor showing a notebook (object: its ID) to keep it open as it is locked.
+    static let owlLunaKeepOpen = Notification.Name("OwlLunaKeepOpen")
 }
 
 extension LibraryStore {

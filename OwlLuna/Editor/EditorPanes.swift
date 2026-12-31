@@ -48,6 +48,7 @@ struct EditorPanes: View {
         }
         .animation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion), value: showsTabs)
         .background(Color.desk.ignoresSafeArea())
+        .background { closeKey }
         .sheet(isPresented: $window.pickingTab) {
             BesidePicker(current: current.id, title: "Open in a Tab", exclude: Set(window.tabs.map(\.id) + (window.beside.map { [$0.id] } ?? [])),
                          emptyMessage: "Every other notebook is already open.") { id in
@@ -91,6 +92,31 @@ struct EditorPanes: View {
             }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+    }
+
+    // MARK: ⌘W
+
+    /// The notebook being worked in: the one beside, while it is, or else the tab on show.
+    private var active: UUID { window.beside.map(\.id).flatMap { window.isActive($0) ? $0 : nil } ?? current.id }
+    private var closesTab: Bool { window.tabs.count > 1 && active == current.id }
+
+    /// One button, always there: with none for ⌘W iPadOS closes the window, and SwiftUI can lose a key that goes from one button to another.
+    private var closeKey: some View {
+        Button(closesTab ? "Close Tab" : "Close", action: closeActive)
+            .keyboardShortcut("w", modifiers: .command)
+            .hidden()
+            .accessibilityHidden(true)
+    }
+
+    /// The first pane goes back to the library once no other tab is left.
+    private func closeActive() {
+        let id = active
+        // Nothing closes behind a sheet of the notebook beside it, nor a tab under the list that opens another.
+        guard !window.isBehindSheet(id), !(closesTab && window.pickingTab) else { return }
+        if window.linkReturn?.destination == id { window.linkReturn = nil }
+        if closesTab { return closeTab(id) }
+        if id == current.id { window.closing = .library }
+        NotificationCenter.default.post(name: .owlLunaCloseEditor, object: id)
     }
 
     // MARK: Tabs

@@ -96,6 +96,11 @@ struct EditorScreen: View {
             guard (note.object as? UUID) == notebookID, !isClosing else { return }
             reopenIfSetAside()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .owlLunaKeepOpen)) { note in
+            // In a window that has left the screen already, nothing would lock it again.
+            guard (note.object as? UUID) == notebookID, scenePhase != .background else { return }
+            lock.keepOpen(notebookID)
+        }
         .notice("Your latest changes aren't saved yet", isPresented: Binding(isPresent: $unsavedReason),
                 message: Text("OwlLuna couldn't write to this device: \(unsavedReason ?? ""). If you close now, it keeps trying in the background, but changes that haven't been saved are lost if the app quits first.")) {
             Button("Keep Editing", role: .cancel) {}

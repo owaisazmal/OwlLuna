@@ -41,6 +41,7 @@ struct OwlLunaSearchField<Accessory: View>: View {
                 .accessibilityLabel(Text(prompt))
                 .accessibilityAddTraits(isSearch ? .isSearchField : [])
                 .accessibilityIdentifier(identifier ?? "", isEnabled: identifier != nil)
+            accessory
             if clears, !text.isEmpty {
                 Button {
                     text = ""
@@ -50,6 +51,7 @@ struct OwlLunaSearchField<Accessory: View>: View {
                     Image(systemName: "xmark.circle.fill")
                         .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(Color.textSecondary)
+                        .dynamicTypeSize(...barTextLimit)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -57,7 +59,6 @@ struct OwlLunaSearchField<Accessory: View>: View {
                 .accessibilityLabel(Text("Clear Text"))
                 .accessibilityIdentifier(identifier.map { "\($0).clear" } ?? "", isEnabled: identifier != nil)
             }
-            accessory
         }
         .padding(.leading, Space.x3)
         .padding(.trailing, text.isEmpty ? Space.x3 : 0)

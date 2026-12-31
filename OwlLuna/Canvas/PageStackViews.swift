@@ -850,21 +850,22 @@ final class PageCanvasView: PKCanvasView {
     func redrawTiles() {
         let strokes = drawing.strokes
         owner.isLaying = true
-        drawing = PKDrawing()
+        drawing = PKDrawing(strokes: strokes.isEmpty ? [Self.unseenDot()] : [])
         drawing = PKDrawing(strokes: strokes)
         owner.isLaying = false
     }
 
-    /// PencilKit draws nothing for a second empty drawing, so a canvas emptied and resized in one pass is given a stroke that shows nothing and has it taken away.
+    /// PencilKit draws nothing for a second empty drawing, and its late copy of a stroke it drew live would stay on it. So an empty canvas is given this stroke, which shows nothing, and has it taken away.
+    private static func unseenDot() -> PKStroke {
+        let point = PKStrokePoint(location: CGPoint(x: 1, y: 1), timeOffset: 0, size: CGSize(width: 1, height: 1), opacity: 0, force: 1, azimuth: 0, altitude: .pi / 2)
+        return PKStroke(ink: PKInk(.pen, color: .clear), path: PKStrokePath(controlPoints: [point], creationDate: Date()))
+    }
+
+    /// A canvas emptied and resized in one pass goes on picturing its old ink.
     func wipeOldInk() {
         guard mayShowOldInk else { return }
         mayShowOldInk = false
-        guard drawing.strokes.isEmpty else { return }
-        let point = PKStrokePoint(location: CGPoint(x: 1, y: 1), timeOffset: 0, size: CGSize(width: 1, height: 1), opacity: 0, force: 1, azimuth: 0, altitude: .pi / 2)
-        owner.isLaying = true
-        drawing = PKDrawing(strokes: [PKStroke(ink: PKInk(.pen, color: .clear), path: PKStrokePath(controlPoints: [point], creationDate: Date()))])
-        drawing = PKDrawing()
-        owner.isLaying = false
+        if drawing.strokes.isEmpty { redrawTiles() }
     }
 
     /// Whether a tile in the canvas's window is empty where a stroke runs through it: PencilKit can lose a tile's render when memory runs short and leave it blank until the strokes change. Tiles left outside the window keep no picture and don't count.
@@ -936,14 +937,27 @@ final class PageScrollView: UIScrollView {
 final class ResponderAnchor: UIView {
     weak var undoProxy: UndoManager?
     var onResign: (() -> Void)?
-    override var canBecomeFirstResponder: Bool { true }
-    override var undoManager: UndoManager? { undoProxy ?? super.undoManager }
+    /// Of two notebooks side by side only the one being worked in takes the keys, whoever offers them.
+    var isWanted: () -> Bool = { true }
+    override var canBecomeFirstResponder: Bool { isWanted() }
+    /// The system's own Undo comes here too, even with a sheet open.
+    override var undoManager: UndoManager? { isWanted() ? undoProxy ?? super.undoManager : nil }
 
     @discardableResult
     override func resignFirstResponder() -> Bool {
         let resigned = super.resignFirstResponder()
         if resigned { onResign?() }
         return resigned
+    }
+}
+
+/// The words of a text box while they are typed. Behind a sheet of the notebook beside this one they wait, and no key changes them.
+final class BoxTextView: UITextView {
+    var isBehindSheet: () -> Bool = { false }
+    override var undoManager: UndoManager? { isBehindSheet() ? nil : super.undoManager }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        !isBehindSheet() && super.canPerformAction(action, withSender: sender)
     }
 }
 

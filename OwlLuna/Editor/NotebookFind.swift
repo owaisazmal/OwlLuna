@@ -236,6 +236,12 @@ actor FindReader {
     }
 }
 
+/// What a search came to: which match is shown of how many, or that there are none.
+struct FindAnswer: Equatable {
+    let position: Int
+    let count: Int
+}
+
 /// Find in the notebook that is open: what is being looked for, where it was found, and which match is shown.
 @MainActor
 @Observable
@@ -244,6 +250,8 @@ final class NotebookFinder {
     private(set) var matches: [FindMatch] = []
     private(set) var current: FindMatch?
     private(set) var isSearching = false
+    /// What the last search came to. It stands until the next one has found something or ended, so it doesn't blink as a word is typed.
+    private(set) var answer: FindAnswer?
     @ObservationIgnored private let document: NotebookDocument
     @ObservationIgnored private let reader = FindReader()
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -258,6 +266,8 @@ final class NotebookFinder {
     }
 
     var position: Int? { current.flatMap(matches.firstIndex(of:)) }
+    /// A search is on and has found nothing yet.
+    var isLooking: Bool { isSearching && matches.isEmpty }
 
     func search(_ text: String) {
         task?.cancel()
@@ -281,6 +291,7 @@ final class NotebookFinder {
     private func reset() {
         matches = []
         current = nil
+        answer = nil
         isSearching = false
         onChange?()
     }
@@ -298,6 +309,7 @@ final class NotebookFinder {
             guard await look(for: search.nearly, in: pages) else { return }
         }
         isSearching = false
+        tell()
         let count = matches.count
         AccessibilityNotification.Announcement(count == 0 ? String(localized: "No matches") : String(localized: "\(count) matches")).post()
     }
@@ -314,6 +326,7 @@ final class NotebookFinder {
             found[index] = rects.map { FindMatch(pageID: pages[index].id, page: index, rect: $0) }
             matches = found.keys.sorted().flatMap { found[$0] ?? [] }
             if current == nil { current = found[index]?.first }
+            tell()
             onChange?()
         }
         return true
@@ -348,11 +361,14 @@ final class NotebookFinder {
         return found.holds(search) ? NotebookFind.inReadingOrder(found.rects) : []
     }
 
+    private func tell() { answer = FindAnswer(position: (position ?? -1) + 1, count: matches.count) }
+
     /// The next match, or the one before; past either end it comes round again.
     func step(_ delta: Int) {
         guard !matches.isEmpty else { return }
         let index = ((position ?? (delta > 0 ? -1 : 0)) + delta + matches.count) % matches.count
         current = matches[index]
+        tell()
         onChange?()
         AccessibilityNotification.Announcement(String(localized: "Match \(index + 1) of \(matches.count), page \(matches[index].page + 1)")).post()
     }
