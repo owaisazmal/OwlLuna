@@ -2,42 +2,72 @@ import SwiftUI
 
 /// Shown under the whiteboard's bar until it is put away once: what a whiteboard is, in two lines.
 struct WhiteboardTip: View {
+    /// With little room the buttons stand one above the other where a row would cut their words short, and what it says scrolls over them.
+    var isTight = false
+    static let width: CGFloat = 420
     let showGuide: () -> Void
     let dismiss: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.x3) {
-            HStack(alignment: .top, spacing: Space.x3) {
-                Image(systemName: "scribble.variable")
-                    .font(.title3.weight(.medium))
-                    .foregroundStyle(Color.accentColor)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Space.x1) {
-                    Text("This page has no edges.")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.ink)
-                    Text("Write in any direction. Drag with two fingers to move, and pinch to zoom.")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.textSecondary)
+            if isTight {
+                // As wide as the buttons need, which tells the editor where it fits.
+                ViewThatFits(in: .vertical) {
+                    words
+                    ScrollView { words }
+                }
+                .frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+                ViewThatFits(in: .horizontal) {
+                    row
+                    VStack(alignment: .trailing, spacing: 0) { buttons }.frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .combine)
-            }
-            HStack(spacing: Space.x2) {
-                Spacer(minLength: 0)
-                Button("What the Buttons Do", action: showGuide)
-                    .buttonStyle(.owlLuna(.secondary, compact: true))
-                    .accessibilityIdentifier("editor.board.tip.guide")
-                Button("Got It", action: dismiss)
-                    .buttonStyle(.owlLuna(.primary, compact: true))
-                    .accessibilityIdentifier("editor.board.tip.done")
+            } else {
+                words
+                row
             }
         }
         .padding(Space.x4)
-        .frame(maxWidth: 420, alignment: .leading)
+        .frame(maxWidth: Self.width, alignment: .leading)
         .board(in: RoundedRectangle.bar)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("editor.board.tip")
+    }
+
+    private var words: some View {
+        HStack(alignment: .top, spacing: Space.x3) {
+            Image(systemName: "scribble.variable")
+                .font(.title3.weight(.medium))
+                .foregroundStyle(Color.accentColor)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.x1) {
+                Text("This page has no edges.")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.ink)
+                Text("Write in any direction. Drag with two fingers to move, and pinch to zoom.")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.textSecondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var row: some View {
+        HStack(spacing: Space.x2) {
+            Spacer(minLength: 0)
+            buttons
+        }
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        Button("What the Buttons Do", action: showGuide)
+            .buttonStyle(.owlLuna(.secondary, compact: true))
+            .accessibilityIdentifier("editor.board.tip.guide")
+        Button("Got It", action: dismiss)
+            .buttonStyle(.owlLuna(.primary, compact: true))
+            .accessibilityIdentifier("editor.board.tip.done")
     }
 }
 

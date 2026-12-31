@@ -281,6 +281,9 @@ fileprivate struct EditorContent: View {
     @ScaledMetric(relativeTo: .body) private var findWidth: CGFloat = 260
     @ScaledMetric(relativeTo: .body) private var compactFindWidth: CGFloat = 190
     @State private var bar = BarWidths()
+    /// What the page's ribbons take of the top corner, and how wide the bar over something selected is.
+    @State private var ribbonsSize = CGSize.zero
+    @State private var arrangeWidth: CGFloat = 0
 
     init(session: EditorSession, isCovered: Bool, width: CGFloat?, close: @escaping () -> Void) {
         self.session = session
@@ -358,7 +361,7 @@ fileprivate struct EditorContent: View {
     /// With two notebooks in the window, keyboard shortcuts go to the one last touched.
     private var isActivePane: Bool { pane == .single || window?.active == nil || window?.active == document.id }
 
-    /// `always` keeps one under a sheet of this notebook's own, never behind the other notebook's.
+    /// `always` keeps one under a sheet of this notebook's own, never behind another.
     private func shortcut(_ key: KeyEquivalent, _ modifiers: EventModifiers = .command, always: Bool = false) -> KeyboardShortcut? {
         isActivePane && (!isPresentingModal || always && !isBehindSheet) ? KeyboardShortcut(key, modifiers: modifiers) : nil
     }
@@ -446,6 +449,11 @@ fileprivate struct EditorContent: View {
                     Button("Page After Current") { session.addPage(after: session.currentPage) }
                         .keyboardShortcut(shortcut("n", always: true))
                         .disabled(document.isReadOnly || [.replaying, .selecting, .finding, .selectingText].contains(session.mode))
+                    // The ribbons give way to other bars, and their keys mustn't go with them.
+                    if session.mode == .writing {
+                        Button("Bookmark Page", action: toggleBookmark).keyboardShortcut(shortcut("d")).disabled(document.isReadOnly)
+                        Button("Pages") { showingPages = true }.keyboardShortcut(shortcut("p", [.command, .shift]))
+                    }
                     Button("Find in Notebook") { enter(.finding) }
                         .keyboardShortcut(shortcut("f"))
                     if session.mode == .finding {
@@ -468,8 +476,12 @@ fileprivate struct EditorContent: View {
             }
             .overlay(alignment: side.topCorner) {
                 switch session.mode {
-                // In a narrow pane the bar for caught ink takes the ribbons' place, as it does in Select Ink.
-                case .writing: if !inStrip, !(isCompact && session.inkSelectionCount > 0) { ribbons.padding(Edge.Set(side.edge), shapesReachRibbons ? ToolTray.lane : 0).padding(lane) }
+                case .writing:
+                    if !inStrip, !ribbonsGiveWay {
+                        ribbons.padding(Edge.Set(side.edge), shapesReachRibbons ? ToolTray.lane : 0)
+                            .onGeometryChange(for: CGSize.self) { $0.size } action: { ribbonsSize = $0 }
+                            .padding(lane)
+                    }
                 case .focus: focusExit.padding(lane)
                 case .presenting, .replaying, .selecting, .finding, .selectingText: EmptyView()
                 }
@@ -530,6 +542,16 @@ fileprivate struct EditorContent: View {
 
     private var trayLane: TrayEdge? { session.trayLane(at: Toolbox.shared.edge) }
 
+    /// In a narrow pane the bar for caught ink takes the ribbons' place, as it does in Select Ink. One over something selected does where it reaches them, on an iPhone on its side too.
+    private var ribbonsGiveWay: Bool {
+        if isCompact, session.inkSelectionCount > 0 { return true }
+        guard Device.isPhone || isNarrow, session.selection != nil else { return false }
+        return arrangeWidth > roomAcross - ribbonsSize.width * 2
+    }
+
+    /// How wide the pages are beside the tray's lane and an unfolded iPhone Duo's column of pages.
+    private var roomAcross: CGFloat { paneWidth - (showsPagesColumn ? PagesColumn.width : 0) - lane.leading - lane.trailing }
+
     /// What the tray keeps of the pages' edges, and the strip of shapes under one at the top. A bar that takes the tray's place has its lane too.
     private var lane: EdgeInsets {
         switch session.showsToolTray ? trayLane : nil {
@@ -538,6 +560,12 @@ fileprivate struct EditorContent: View {
         case .top: EdgeInsets(top: session.trayDrop + ToolTray.lane * (Toolbox.shared.shape == nil ? 1 : 2), leading: 0, bottom: 0, trailing: 0)
         case .bottom, nil: EdgeInsets()
         }
+    }
+
+    /// What stands at the foot of the pages: the zoom window, and a tray there with its strip of shapes.
+    private var foot: CGFloat {
+        let hasTray = session.showsToolTray && !inStrip && trayLane == nil
+        return session.zoomPanelLift + (hasTray ? ToolTray.lane * (Toolbox.shared.shape == nil ? 1 : 2) + ToolTray.gap : 0)
     }
 
     /// On an iPhone on its side the column of shapes beside the tray is as tall as the pages, ribbons and all.
@@ -680,7 +708,7 @@ fileprivate struct EditorContent: View {
         .notice("Delete page \(session.currentPage + 1)?", isPresented: $confirmingDelete, message: Text("You can undo this.")) {
             Button("Cancel", role: .cancel) {}
             Button("Delete Page", role: .destructive) {
-                if let page = session.shownPage { document.removePages([page.id]) }
+                if let page = session.shownPage { session.deletePage(page.id) }
             }
         }
         .notice("Go to Page", isPresented: $goToPage, message: Text("1 to \(document.pages.count)")) {
@@ -702,12 +730,9 @@ fileprivate struct EditorContent: View {
             Button("Cancel", role: .cancel) {}
             Button("Save") { document.rename(titleText) }
         }
-        .notice("Something went wrong", isPresented: Binding(get: { hasError },
-                                                             set: { if !$0 { errorMessage = nil; session.recorder.errorMessage = nil; flashcards.clearError() } }),
-                message: Text(errorMessage ?? session.recorder.errorMessage ?? flashcards.lastError ?? "")) {
-            Button("OK", role: .cancel) {}
-        }
-        .onChange(of: isPresentingModal) { _, presenting in session.canvas?.setModalShowing(presenting) }
+        .notice("Something went wrong", message: $errorMessage, Bindable(session.recorder).errorMessage,
+                Binding(get: { flashcards.lastError }, set: { _ in flashcards.clearError() }))
+        .onChange(of: isPresentingModal, initial: true) { _, presenting in session.canvas?.setModalShowing(presenting) }
         .onChange(of: hasSheet) { if hasSheet { window?.sheets.insert(document.id) } else { window?.sheets.remove(document.id) } }
         .onChange(of: isCovered, initial: true) { session.isCovered = isCovered }
         .onChange(of: session.recorder.isRecording) { _, recording in
@@ -797,7 +822,7 @@ fileprivate struct EditorContent: View {
         showingPages || showingBoardGuide || showingRecordings || showingRecordingsSheet || pickingBeside || export != nil || importingPDF || showingPhotoPicker || renaming || goToPage || paperMode != nil
             || editingCover != nil || namingBookmark != nil || showingStickers || pickingLink || renamingLink || noteBusy || editingNotes != nil || readingInk != nil
             || scanning || takingPhotos || showingDeck || cardDraft != nil || studyGuide != nil || (pane != .secondary && window?.pickingTab == true) || tagging != nil
-            || confirmingDelete || hasError
+            || confirmingDelete || hasError || pdfImport?.isAsking == true
     }
 
     private var hasError: Bool { errorMessage != nil || session.recorder.errorMessage != nil || flashcards.lastError != nil }
@@ -957,7 +982,7 @@ fileprivate struct EditorContent: View {
             if session.showsTools, !document.isReadOnly {
                 rule
                 ToolTray(session: session, room: 0, vertical: down, inBand: !down, use: use)
-                ToolsCard(session: session, use: use)
+                if !down { ToolsCard(session: session, use: use) }
             }
             rule
             AnyView(addMenu).buttonStyle(TrayIconStyle())
@@ -1095,12 +1120,14 @@ fileprivate struct EditorContent: View {
                 exportRow("PDF…", "doc", spoken: "This Page as a PDF…") {
                     export = ExportJob(document: document, choosing: true, current: here, thisPage: true)
                 }
-                exportRow("Image…", "photo", spoken: "This Page as an Image…") { export = ExportJob(document: document, format: .images, pages: [page]) }
+                exportRow("Image…", "photo", spoken: "This Page as an Image…") {
+                    export = ExportJob(document: document, format: .images, pages: session.shownPage.map { [$0] })
+                }
                 exportRow("SVG…", "scribble", spoken: "This Page as an SVG…") {
                     export = ExportJob(document: document, format: .svg, choosing: true, current: here, thisPage: true)
                 }
                 exportRow("Time-lapse Video…", "film", spoken: "This Page as a Time-lapse Video…") {
-                    export = ExportJob(document: document, format: .timelapse, pages: [page])
+                    export = ExportJob(document: document, format: .timelapse, pages: session.shownPage.map { [$0] })
                 }
                 .disabled(document.loadedInk(page.id)?.strokes.isEmpty ?? (page.inkHash == nil))
             } header: {
@@ -1130,7 +1157,11 @@ fileprivate struct EditorContent: View {
 
     /// A row named in short under a band that says the rest: read out in full, and answering to either name.
     private func exportRow(_ shown: LocalizedStringKey, _ symbol: String, spoken: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Label(shown, systemImage: symbol) }
+        Button {
+            // With the words typed so far.
+            session.canvas?.finishTyping()
+            action()
+        } label: { Label(shown, systemImage: symbol) }
             .accessibilityLabel(Text(spoken))
             .accessibilityInputLabels([Text(shown), Text(spoken)])
     }
@@ -1195,7 +1226,6 @@ fileprivate struct EditorContent: View {
         }
         .buttonStyle(.plain)
         .disabled(document.isReadOnly)
-        .keyboardShortcut(shortcut("d"))
         .heldMenu(Text("Bookmark"), when: page != nil && marked && !document.isReadOnly) {
             if let page, marked, !document.isReadOnly {
                 Button { bookmarkName = page.bookmark ?? ""; namingBookmark = page.id } label: { Label("Name Bookmark…", systemImage: "pencil") }
@@ -1231,7 +1261,6 @@ fileprivate struct EditorContent: View {
             .shadow(color: .black.opacity(0.15), radius: 1, y: 1)
         }
         .buttonStyle(.plain)
-        .keyboardShortcut(shortcut("p", [.command, .shift]))
         .accessibilityLabel(Text("Page \(session.currentPage + 1) of \(document.pages.count)"))
         .accessibilityHint(Text("Opens the page navigator. Touch and hold to go to a page."))
         .accessibilityAction(named: Text("Go to page")) { goToText = ""; goToPage = true }
@@ -1305,6 +1334,7 @@ fileprivate struct EditorContent: View {
                 .accessibilityIdentifier("editor.arrange.done")
         }
         .floatingBar()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { arrangeWidth = $0 }
         .padding(.top, Space.x2)
         .transition(.move(edge: .top).combined(with: .opacity))
         .accessibilityElement(children: .contain)
@@ -1622,12 +1652,21 @@ fileprivate struct EditorContent: View {
 
     /// Shown over a whiteboard until it is put away once.
     private var boardTip: some View {
-        WhiteboardTip(showGuide: { showingBoardGuide = true }, dismiss: {
+        // An iPhone on its side has little height for it, and none under the ribbons.
+        let isShort = heightClass == .compact && !inStrip, clear = max(Space.x8 + 100, isShort ? 0 : ribbonsSize.width + Space.x2)
+        let isTight = isShort || inStrip || dynamicTypeSize.isAccessibilitySize || roomAcross < WhiteboardTip.width + clear * 2
+        let tip = WhiteboardTip(isTight: isTight, showGuide: { showingBoardGuide = true }, dismiss: {
             withAnimation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion)) { boardTipSeen = true }
         })
-        // Keeps clear of the ribbons, and stays in the middle.
-        .padding(.horizontal, Space.x8 + 100)
+        return ViewThatFits(in: .horizontal) {
+            // Keeps clear of the ribbons, and stays in the middle.
+            tip.padding(.horizontal, clear)
+            // Under them where that would cut its buttons short.
+            if isTight, !isShort { tip.padding(.horizontal, Space.x3).padding(.top, inStrip ? 0 : ribbonsSize.height) }
+        }
+        .dynamicTypeSize(...(isShort ? barTextLimit : .accessibility5))
         .padding(.top, Space.x2)
+        .padding(.bottom, isTight ? foot : 0)
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 
@@ -2034,6 +2073,7 @@ extension EditorContent {
         session.onTouchDown = { [weak window] in window?.touched(id) }
         session.isActivePane = { [weak window] in window?.isActive(id) ?? true }
         session.isBehindSheet = { [weak window] in window?.isBehindSheet(id) ?? false }
+        session.tabsAreAway = { [weak window] in window?.hidesChrome ?? false }
         session.recorder.onTranscriptChange = { [weak store] in
             Task {
                 let text = await Task.detached(priority: .utility) { LibraryIndex.searchText(in: directory) }.value
@@ -2047,6 +2087,7 @@ extension EditorContent {
         session.onTouchDown = nil
         session.isActivePane = { true }
         session.isBehindSheet = { false }
+        session.tabsAreAway = { false }
         session.recorder.onTranscriptChange = nil
     }
 

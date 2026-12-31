@@ -108,9 +108,10 @@ private struct PanelProbe: UIViewRepresentable {
     }
 }
 
-/// What a card is asked for: whether it is wanted, and what of its control it hangs from.
+/// What a card is asked for: whether it is wanted, after how many notices that have gone, and what of its control it hangs from.
 private struct PanelAsk: Equatable {
     let shown: Bool
+    let gone: Int
     let within: CGRect?
     let least: CGFloat
 }
@@ -132,6 +133,8 @@ struct PanelPresenter<Panel: View>: ViewModifier {
     @State private var covering = false
     @State private var anchor = CGRect.zero
     @State private var pending: (() -> Void)?
+    /// Counts the notices that have closed: one asked for again while it closed is shown again.
+    @State private var gone = 0
     @State private var lowered = false
     @State private var lowering: Task<Void, Never>?
     @Environment(\.panelClose) private var outer
@@ -144,15 +147,18 @@ struct PanelPresenter<Panel: View>: ViewModifier {
         }
         .background {
             PanelProbe(spot: spot, moved: settle)
-                .fullScreenCover(isPresented: Binding(get: { covering }, set: { if !$0 { covering = false; if !notice { isPresented = false } } }),
+                .fullScreenCover(isPresented: Binding(get: { covering }, set: { if !$0 { dismissed() } }),
                                  onDismiss: finish) {
                     stage
                         .environment(\.panelClose, PanelClose(close: close))
                         .appModels()
+                        // SwiftUI swaps in a card that waited without reporting a dismissal, so the content, with an ID of its own, says it went.
+                        .onDisappear { if pending != nil { finish() } }
+                        .id(ObjectIdentifier(spot))
                         .presentationBackground(.clear)
                 }
                 .transaction { $0.disablesAnimations = true }
-                .onChange(of: PanelAsk(shown: isPresented, within: within, least: least), initial: true) { settle() }
+                .onChange(of: PanelAsk(shown: isPresented, gone: gone, within: within, least: least), initial: true) { settle() }
         }
     }
 
@@ -200,9 +206,28 @@ struct PanelPresenter<Panel: View>: ViewModifier {
         if notice { NoticeStage(panel: panel) } else { PanelStage(anchor: anchor, beside: beside || opensBeside, fades: fades, close: close, panel: panel) }
     }
 
+    /// The system took the card away itself, as it does for Escape.
+    private func dismissed() {
+        if notice {
+            if covering { close(then: nil) }
+        } else {
+            covering = false
+            isPresented = false
+        }
+    }
+
     private func close(then action: (() -> Void)?) {
-        pending = action
-        if notice { cover(false) } else { isPresented = false }
+        guard notice else {
+            pending = action
+            return isPresented = false
+        }
+        // By the time it has gone, the notice may be wanted for something else.
+        let asked = $isPresented
+        pending = {
+            action?()
+            asked.wrappedValue = false
+        }
+        cover(false)
     }
 
     private func finish() {
@@ -212,7 +237,7 @@ struct PanelPresenter<Panel: View>: ViewModifier {
         // Under the card the control may never have heard the pointer leave.
         spot.pointerOn = false
         if chained, let outer { outer(then: action) } else { action?() }
-        if notice { isPresented = false }
+        if notice { gone += 1 }
     }
 }
 

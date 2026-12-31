@@ -59,7 +59,7 @@ final class TypeStripUITests: XCTestCase {
 
         let bold = app.buttons["editor.type.bold"]
         XCTAssertFalse(bold.isSelected)
-        bold.tap()
+        bold.tapWhenStill()
         XCTAssertTrue(bold.isSelected, "Bold shows as on")
         type("b", in: editor, expecting: "Oatsab", "and so does Bold")
         let undo = app.buttons["editor.undo"]
@@ -82,7 +82,7 @@ final class TypeStripUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard comes back when the card has gone")
         type("d", in: editor, expecting: "Oatsabcd", "a card leaves the box being typed in")
 
-        app.buttons["editor.type.more"].tap()
+        app.buttons["editor.type.more"].tapWhenStill()
         let card = app.element("editor.text.list")
         XCTAssertTrue(card.waitForExistence(timeout: 5), "More opens the Text Style card")
         XCTAssertTrue(app.element("editor.text.face").children(matching: .button)["Serif"].isSelected, "which agrees with the strip")
@@ -123,6 +123,25 @@ final class TypeStripUITests: XCTestCase {
         XCTAssertEqual(editor.value as? String, "Eggs\nFlour\nMilk\nOats")
         XCTAssertLessThanOrEqual(editor.frame.maxY, strip.frame.minY, "and keeps it there as lines are added")
         attach(app, "type-strip-foot-grown")
+    }
+
+    /// A key of a plugged-in keyboard opens the navigator while the on-screen one is up. The pages once jumped half a screen, and stayed there.
+    func testThePagesKeepStillUnderTheNavigatorAKeyOpens() throws {
+        let app = XCUIApplication()
+        let editor = typeInANewBox(app, storage: "typestrip-navigator"), page = app.element("page.canvas.1"), tabs = app.element("navigator.tabs")
+        // The first key after a launch is slow to arrive, and the one that opens the navigator has to be quick.
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("Oats")
+        sleep(2)
+        let before = page.frame.minY
+        app.typeKey("p", modifierFlags: [.command, .shift])
+        XCTAssertTrue(tabs.waitForExistence(timeout: 10))
+        sleep(2)
+        XCTAssertEqual(page.frame.minY, before, accuracy: 2, "under the navigator")
+        app.navigationBars.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(tabs.waitForNonExistence(timeout: 10))
+        sleep(2)
+        XCTAssertEqual(page.frame.minY, before, accuracy: 2, "and after it")
     }
 
     /// The strip through Apple's accessibility audit, light and at the default text size.

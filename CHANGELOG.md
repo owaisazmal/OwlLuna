@@ -14,6 +14,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - With two notebooks side by side and a sheet or a card open in one, ⌘Z and ⌘X no longer change the word in the other's Find field.
 - With a sheet or a card open over Find, ⌘Z and ⌘X no longer change the word in its field.
 - The editor and every sheet show waiting as the app's own thread, as the library does. They showed the system's spinner, or its bar.
+- With a sheet or a card open over a text box you are typing in, ⌘Z and ⌘X no longer change its words, and typing goes on where the caret was.
+- What you are typing in a text box is there when you duplicate or export the page, or delete it and press Undo. The words you had just typed were missing.
+- With "Your latest changes aren't saved yet" or the card for a PDF from another app open, shortcuts no longer change the notebook behind it.
+- When two things go wrong at once, you are told of each in turn. An error that came as another's card closed was never shown.
+- If something goes wrong while a menu is open, what you choose in it is still done. It was dropped.
+- After an error over an open sheet or card, the notebook's shortcuts go on working and later errors are shown. Both stopped until you opened the notebook again.
+- Esc on the card that asks for a PDF's password no longer leaves the import waiting with nothing on screen. The card stays until you choose Skip or Unlock.
+- In an iPad window with several notebooks open in tabs, the first tab starts beside the window's own buttons. They covered its name.
+- With one page at a time, the page stays where it is when Focus Mode or Find begins or ends, and when tabs or a second notebook come or go. It went back to its top.
+- With two notebooks one above the other, the pages of both stay where they are when Focus Mode or Find begins or ends in one. The keyboard no longer puts the notebooks side by side.
+- At the end of the last page, the pages stay where they are as Focus Mode begins and ends. They slid down under the tools and stayed there.
+- A page you go to or fit in Focus Mode, Find or Select Ink has its top in view when the bar comes back. It was left under the bar.
+- After you add a page taller than the others, you can zoom out until all of it shows straight away. That only worked once the view had changed, such as after a turn.
+- On an iPhone, in a narrow iPad window and at the largest text sizes, the tip on your first whiteboard shows both its buttons whole. They read "…" or were off the screen.
+- On an iPhone, the bar over a selected text box or picture no longer covers the bookmark and the page number. They make way where it would reach them, and come back when you tap Done.
+- On an iPhone, the zoom window's title stays on one line, so the strip under it is whole. Where the title doesn't fit, the page number stands alone. It pushed part of the strip off the screen, or all of it on a small iPhone and at the largest text sizes.
+- At the largest text sizes, the icons in menus no longer run into the words.
+- On a folded iPhone Duo held sideways, the Back button is clear of the camera and every pen can be reached. The pens, the eraser, the lasso and Tools scroll there.
+- On an iPhone Duo, Find's field keeps the keyboard when you turn, fold or unfold the phone.
 
 ## [1.0.1-build.13] - 2026-12-30
 

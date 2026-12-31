@@ -43,6 +43,9 @@ struct PageStackLayout {
     /// The page laid out in place of the stack, if one is.
     var alone: Int? { solo ?? single }
 
+    /// How tall the tallest page is.
+    var tallest: CGFloat { frames.map(\.height).max() ?? 1 }
+
     /// Whether the page is on show at its own size: the open whiteboard, or any page but a whiteboard in the stack
     /// or on its own.
     func isLaidOut(_ index: Int, in pages: [NotebookPage]) -> Bool {

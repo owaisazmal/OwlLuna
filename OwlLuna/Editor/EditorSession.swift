@@ -31,6 +31,8 @@ protocol EditorCanvasControlling: AnyObject {
     var pencilIsNear: Bool { get }
     func select(_ selection: ItemSelection?)
     func editText()
+    /// Puts down the text box being typed in, with the words typed so far.
+    func finishTyping()
     func beginCrop()
     func endCrop(keeping: Bool)
     func resetCrop()
@@ -212,8 +214,10 @@ final class EditorSession {
     @ObservationIgnored var onPencilDown: (() -> Void)?
     /// Whether this is the pane being worked in: a double-tap of the Pencil reaches both panes of a window.
     @ObservationIgnored var isActivePane: () -> Bool = { true }
-    /// Whether a sheet or a card of the notebook beside this one lies over it.
+    /// Whether a sheet or a card that isn't this notebook's own lies over it.
     @ObservationIgnored var isBehindSheet: () -> Bool = { false }
+    /// Whether the window's tabs have gone with the bar of the first notebook, which can be the one beside this.
+    @ObservationIgnored var tabsAreAway: () -> Bool = { false }
     @ObservationIgnored var openURL: (URL) -> Void = { UIApplication.shared.open($0) }
     /// Opens another notebook, at a page if the link names one; the last value is the page the link sits on.
     @ObservationIgnored var openNotebook: ((UUID, UUID?, UUID) -> Void)?
@@ -850,7 +854,20 @@ final class EditorSession {
     }
 
     func duplicatePage(at index: Int) async {
+        putDownTyping()
         if let position = await document.duplicatePage(at: index) { go(to: position) }
+    }
+
+    /// What is being typed on the page goes with it, for Undo to bring back.
+    func deletePage(_ id: UUID) {
+        putDownTyping()
+        document.removePages([id])
+    }
+
+    /// The words typed so far are an undo step before the one that follows.
+    private func putDownTyping() {
+        canvas?.finishTyping()
+        document.undoManager.endStep()
     }
 
     /// Inserts a whiteboard after `index` (or at the end) and opens it. It takes the colour of the page before it.

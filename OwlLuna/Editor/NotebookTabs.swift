@@ -36,6 +36,8 @@ struct TabStrip: View {
     @Namespace private var thumb
     @State private var dragging: UUID?
     @State private var dropTarget: UUID?
+    /// The end of the strip an iPad window's own buttons are over.
+    @State private var windowButtons = EdgeInsets()
 
     /// With two notebooks side by side, the shortcuts belong to the tabs only while the first pane is the one being worked in, and not behind a sheet of the other's.
     private var takesShortcuts: Bool { (window.active == nil || window.active == window.selected) && !window.isBehindSheet(window.selected) }
@@ -76,10 +78,17 @@ struct TabStrip: View {
         }
         .padding(.horizontal, Space.x4)
         .clearsTrafficLights()
+        .padding(windowButtons)
         .padding(.top, Space.x1)
         .padding(.bottom, Space.x2)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .background { shortcuts }
+        .onGeometryChange(for: EdgeInsets.self) { [isPhone = Device.isPhone] proxy in
+            guard #available(iOS 26.0, *), !isPhone, !Device.isMac else { return EdgeInsets() }
+            // The corner without the buttons is only round, and the strip's margin clears that.
+            let start = proxy.containerCornerInsets.topLeading.width, end = proxy.containerCornerInsets.topTrailing.width
+            return EdgeInsets(top: 0, leading: start > end ? start : 0, bottom: 0, trailing: end > start ? end : 0)
+        } action: { windowButtons = $0 }
         .task(id: records.count) {
             let present = Set(records.map(\.id))
             if !present.isEmpty { window.keepTabs { present.contains($0) } }

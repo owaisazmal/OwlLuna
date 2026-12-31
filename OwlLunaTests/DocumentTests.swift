@@ -411,6 +411,24 @@ final class DocumentTests: XCTestCase {
         XCTAssertTrue(saved)
     }
 
+    func testAStepEndedByHandIsNeverLeftEmpty() async throws {
+        let (document, _) = try await makeDocument(pages: 1)
+        let manager = document.undoManager
+        for _ in 0..<2 {
+            // In one pass of the run loop, which would be one step.
+            for _ in 0..<2 {
+                document.insertPages([.template(.blank, color: .white, size: .letter)], at: 0)
+                manager.endStep()
+            }
+            await waitUntil { manager.groupingLevel == 0 }
+        }
+        for left in [4, 3, 2, 1] {
+            manager.undo()
+            XCTAssertEqual(document.pages.count, left)
+        }
+        XCTAssertFalse(manager.canUndo)
+    }
+
     func testForeignUndoRegistrationsAreDropped() {
         let manager = DocumentUndoManager()
         manager.groupsByEvent = false

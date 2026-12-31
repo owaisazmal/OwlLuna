@@ -278,6 +278,50 @@ final class NotebookTabsUITests: XCTestCase {
         XCTAssertLessThan(differing, 0.005, "the page shows the same part: \(differing * 100)% of it differs")
     }
 
+    /// iPadOS lays a window's own buttons over the top of the app. The tabs start after them, and in full screen at the margin.
+    func testTheTabsStartAfterAnIPadWindowsOwnButtons() throws {
+        guard #available(iOS 26.0, *), UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("only an iPad's windows have buttons of their own") }
+        XCUIDevice.shared.orientation = .portrait
+        let app = launch(["-resetStorage", "-seedLibrary", "4"]), window = app.windows.firstMatch
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let buttons = system.element("window-controls:com.owais.OwlLuna"), green = system.buttons["Zoom-button"].firstMatch
+        // iPadOS remembers a window's size, for the tests after this one too.
+        func fillScreen() {
+            guard buttons.waitForExistence(timeout: 3) else { return }
+            if !green.exists { buttons.tap() }
+            if green.waitForExistence(timeout: 5) { green.tap() }
+            window.waitUntilStill()
+        }
+        addTeardownBlock { @MainActor in fillScreen() }
+        fillScreen()
+        let studio = app.buttons["notebook.Studio Notes 2"]
+        XCTAssertTrue(studio.waitForExistence(timeout: 30))
+        studio.tap()
+        XCTAssertTrue(app.buttons["editor.ribbon"].waitForExistence(timeout: 20))
+        app.buttons["editor.title"].tap()
+        app.buttons["Open Another Notebook in a Tab…"].firstMatch.tap()
+        pick("Physics II 3", in: app)
+        let first = app.buttons["tabs.tab.Studio Notes 2"], back = app.buttons["editor.back"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.waitUntilStill()
+        let backMargin = back.frame.minX - window.frame.minX
+        XCTAssertEqual(first.frame.minX - window.frame.minX, 16, accuracy: 1, "in full screen the tabs start at the margin")
+
+        // The app's bottom corner, dragged in, makes a window of it.
+        let corner = system.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.frame.maxX - 6, dy: window.frame.maxY - 6))
+        corner.press(forDuration: 0.3, thenDragTo: corner.withOffset(CGVector(dx: -60, dy: -160)), withVelocity: 400, thenHoldForDuration: 0.3)
+        XCTAssertTrue(buttons.waitForExistence(timeout: 10), "the app has a window of its own")
+        first.waitUntilStill()
+        attach(app, "tabs-in-a-window")
+        XCTAssertGreaterThan(first.frame.minX, buttons.frame.maxX, "the first tab stands clear of the window's buttons")
+        XCTAssertEqual(back.frame.minX - window.frame.minX, backMargin, accuracy: 1, "the bar under the tabs leaves no room for buttons that aren't over it")
+
+        fillScreen()
+        XCTAssertTrue(buttons.waitForNonExistence(timeout: 10))
+        first.waitUntilStill()
+        XCTAssertEqual(first.frame.minX - window.frame.minX, 16, accuracy: 1, "and back at the margin in full screen")
+    }
+
     /// The page area of the screen: below the editor bar and above the tool tray.
     private func pageShot(_ app: XCUIApplication) -> (image: CGImage, region: CGRect)? {
         guard let image = XCUIScreen.main.screenshot().image.cgImage else { return nil }

@@ -82,7 +82,11 @@ struct PageNavigator: View {
             }
             .onChange(of: tab) { _, _ in selection = nil }
             .onChange(of: pageIDs) { _, ids in selection?.keep(only: ids) }
-            .onChange(of: selecting, initial: true) { _, on in if on, document.isReadOnly { selection = nil } }
+            .onChange(of: selecting, initial: true) { _, on in
+                if on, document.isReadOnly { selection = nil }
+                // What is done to the pages picked is done with the words typed so far.
+                if on { session.canvas?.finishTyping() }
+            }
             .navigationTitle(Text(document.pageCountText))
             .navigationBarTitleDisplayMode(.inline)
             .barGround(Color.desk)
@@ -107,7 +111,7 @@ struct PageNavigator: View {
             .notice("Delete this page?", isPresented: Binding(isPresent: $pendingDelete),
                     message: Text("You can undo this.")) {
                 Button("Cancel", role: .cancel) {}
-                Button("Delete Page", role: .destructive) { if let pendingDelete { document.removePages([pendingDelete]) } }
+                Button("Delete Page", role: .destructive) { if let pendingDelete { session.deletePage(pendingDelete) } }
             }
             .notice(deleteTitle, isPresented: $confirmingDelete, message: deleteMessage) {
                 Button("Cancel", role: .cancel) {}

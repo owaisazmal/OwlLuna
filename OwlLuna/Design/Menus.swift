@@ -436,12 +436,20 @@ private struct MenuRowToggleStyle: ToggleStyle {
     }
 }
 
-private struct MenuRowLabelStyle: LabelStyle {
+struct MenuRowLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: Space.x3) {
-            configuration.icon.frame(width: 24)
+            IconColumn { configuration.icon }.dynamicTypeSize(...barTextLimit)
             configuration.title
         }
+    }
+
+    /// Icons grow as far as those in a bar do, and their column with them. Any wider, and it would break long words.
+    private struct IconColumn<Icon: View>: View {
+        @ScaledMetric(relativeTo: .callout) private var width: CGFloat = 24
+        @ViewBuilder let icon: Icon
+
+        var body: some View { icon.frame(width: max(width, 24)) }
     }
 }
 

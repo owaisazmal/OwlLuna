@@ -6,16 +6,17 @@ final class DocumentUndoManager: UndoManager {
     private(set) var droppedRegistrations = 0
     /// Goes up with every step taken on, an undo's and a redo's too, so a run of changes can tell nothing has come since its own.
     private(set) var registrations = 0
+    private var endsStep = false
 
     override func registerUndo(withTarget target: Any, selector: Selector, object anObject: Any?) {
         guard target is NotebookDocument else { droppedRegistrations += 1; return }
-        registrations += 1
+        willRegister()
         super.registerUndo(withTarget: target, selector: selector, object: anObject)
     }
 
     override func __registerUndoWithTarget(_ target: Any, handler undoHandler: @escaping @MainActor (Any) -> Void) {
         guard target is NotebookDocument else { droppedRegistrations += 1; return }
-        registrations += 1
+        willRegister()
         super.__registerUndoWithTarget(target, handler: undoHandler)
     }
 
@@ -26,8 +27,21 @@ final class DocumentUndoManager: UndoManager {
             if discarded.groupingLevel == 0 { discarded.beginUndoGrouping() }
             return discarded.prepare(withInvocationTarget: target)
         }
-        registrations += 1
+        willRegister()
         return super.prepare(withInvocationTarget: target)
+    }
+
+    /// Makes what comes next a step of its own. Everything in one pass of the run loop would be one step.
+    func endStep() { endsStep = groupsByEvent && groupingLevel == 1 }
+
+    private func willRegister() {
+        registrations += 1
+        // Begun any sooner, a step that nothing came to would be an Undo that does nothing.
+        if endsStep, groupingLevel == 1, !isUndoing, !isRedoing {
+            endUndoGrouping()
+            beginUndoGrouping()
+        }
+        endsStep = false
     }
 
     private lazy var discarded: UndoManager = {

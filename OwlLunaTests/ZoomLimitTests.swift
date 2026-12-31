@@ -85,4 +85,62 @@ final class ZoomLimitTests: XCTestCase {
         controller.scrollViewDidEndZooming(scroll, with: nil, atScale: 1)
         XCTAssertLessThan(controller.liveCanvasCount, pages, "at rest, only the pages near the view are left")
     }
+
+    /// The smallest zoom shows the whole of the tallest page, from when one is added until it is deleted. The pages stay as they are.
+    func testAPageTallerThanTheOthersCanBeSeenWholeAsSoonAsItIsAdded() async throws {
+        let (session, controller, scroll) = try await open(pages: 3, at: 0), document = session.document
+        let least = controller.minimumZoom, bakes = controller.bakeCount, offset = scroll.contentOffset
+        let tall = NotebookPage(background: .template(.blank), paperColor: .white, size: CGSize(width: document.pages[0].size.width, height: 2400))
+        document.insertPages([tall], at: 3)
+        XCTAssertLessThan(controller.minimumZoom, least)
+        XCTAssertEqual(controller.bakeCount, bakes, "nothing is laid out again")
+        XCTAssertEqual(scroll.contentOffset, offset, "and nothing moves")
+
+        session.go(to: 3, animated: false)
+        controller.pinch(scroll, by: 0.01)
+        let page = try XCTUnwrap(controller.canvas(forPage: 3)?.superview)
+        XCTAssertLessThanOrEqual(page.convert(page.bounds, to: controller.view).height, controller.view.bounds.height, "a pinch shows all of it")
+
+        // Deleted while all of it shows, it leaves the pages as small until they are fitted or pinched.
+        for isFitted in [true, false] {
+            document.removePages([tall.id])
+            XCTAssertLessThan(controller.zoom, least)
+            if isFitted { controller.fit(.width) } else { controller.pinch(scroll, by: 1.2 / controller.zoom) }
+            XCTAssertEqual(controller.minimumZoom, least, accuracy: 0.001, "deleted, it no longer counts, \(isFitted ? "fitted" : "pinched")")
+            XCTAssertEqual(scroll.minimumZoomScale, controller.minimumZoom / controller.zoom, accuracy: 0.001)
+            document.insertPages([tall], at: 3)
+            controller.pinch(scroll, by: 0.01)
+        }
+        document.removePages([tall.id])
+
+        // A zoom picked below the smallest is kept through both.
+        controller.zoom(to: 0.25)
+        document.insertPages([tall], at: 3)
+        XCTAssertEqual(controller.minimumZoom, 0.25, accuracy: 0.001)
+        document.removePages([tall.id])
+        XCTAssertEqual(controller.minimumZoom, 0.25, accuracy: 0.001)
+        XCTAssertEqual(controller.zoom, 0.25, accuracy: 0.001)
+    }
+
+    /// In a wide window Fit Page goes further out than a pinch does. From then on a pinch goes that far too.
+    func testAPinchGoesBackAsFarOutAsFitPageWent() async throws {
+        let (_, controller, scroll) = try await open(pages: 3, at: 0)
+        controller.view.window?.frame.size = CGSize(width: 1194, height: 834)
+        controller.view.layoutIfNeeded()
+        await PagesOnScreen.pass(0.4)
+        let least = controller.minimumZoom
+        controller.fit(.page)
+        let whole = controller.zoom
+        XCTAssertLessThan(whole, least)
+        for scale in [2.5, 0.01] { controller.pinch(scroll, by: scale) }
+        XCTAssertEqual(controller.zoom, whole, accuracy: 0.001)
+    }
+}
+
+private extension PageStackController {
+    func pinch(_ scroll: UIScrollView, by scale: CGFloat) {
+        scrollViewWillBeginZooming(scroll, with: nil)
+        scroll.zoomScale = scale
+        scrollViewDidEndZooming(scroll, with: nil, atScale: scroll.zoomScale)
+    }
 }

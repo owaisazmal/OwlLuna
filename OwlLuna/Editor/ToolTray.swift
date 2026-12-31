@@ -93,21 +93,39 @@ struct ToolTray: View {
         if vertical { column } else if inBand { row } else if let places, let lift { tray(places, lift) }
     }
 
-    /// The pens scroll when the column is too short for them all.
+    /// The pens scroll when the column is too short for them all. With no room for even one beside the rest, everything scrolls together.
     private var column: some View {
         let pens = toolbox.shelf.usable
-        let rows = CGFloat(pens.count + (toolbox.shelf.isFull ? 0 : 1))
-        return VStack(spacing: 0) {
-            penRow(pens, axis: .vertical)
-                .frame(maxHeight: rows * Self.slot)
-                .mask { edgeFade(true, axis: .vertical) }
-            Rectangle().fill(Color.hairline).frame(width: 24, height: 1).padding(.vertical, Space.x1)
-            eraserButton
-            lassoButton
+        let need = Self.need(pens.count), rest = Space.x1 * 2 + 1 + Self.button * 3
+        return GeometryReader { proxy in
+            let scrolls = proxy.size.height < Self.slot + rest
+            VStack(spacing: 0) {
+                if scrolls {
+                    penRow(pens, axis: .vertical) { columnTools }
+                        .mask { edgeFade(true, axis: .vertical) }
+                } else {
+                    penRow(pens, axis: .vertical)
+                        .frame(maxHeight: need)
+                        .mask { edgeFade(true, axis: .vertical) }
+                    columnTools
+                }
+            }
+            .onChange(of: scrolls) { (editing, editingEraser) = (nil, false) }
         }
+        .frame(width: Self.button)
+        .frame(maxHeight: need + rest)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Tools"))
         .accessibilityIdentifier("editor.tools.tray")
+    }
+
+    /// What follows the pens in the column.
+    @ViewBuilder
+    private var columnTools: some View {
+        Rectangle().fill(Color.hairline).frame(width: 24, height: 1).padding(.vertical, Space.x1)
+        eraserButton.id(ToolChoice.eraser)
+        lassoButton.id(ToolChoice.lasso)
+        ToolsCard(session: session, use: use)
     }
 
     /// The pens scroll when the band leaves too little room for them all.
@@ -274,10 +292,7 @@ struct ToolTray: View {
                 let x = geometry.contentOffset.x, end = geometry.contentSize.width - geometry.containerSize.width
                 return (x > 1 ? Edge.Set.leading : []).union(x < end - 1 ? .trailing : [])
             } action: { _, edges in hidden = edges }
-            .onChange(of: toolbox.choice) { _, choice in
-                guard case .pen(let id) = choice else { return }
-                withAnimation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion)) { proxy.scrollTo(id) }
-            }
+            .onChange(of: toolbox.choice) { withAnimation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion)) { showToolInHand(proxy) } }
             .onChange(of: pens.map(\.id)) {
                 guard case .pen(let id) = toolbox.choice else { return }
                 withAnimation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion)) { proxy.scrollTo(id) }
@@ -287,13 +302,20 @@ struct ToolTray: View {
             .onChange(of: places?.area.size) { if isUpright { showPenInHand(proxy) } }
             .onChange(of: toolbox.shape == nil) { if isUpright { showPenInHand(proxy) } }
             .onAppear { if isUpright { showPenInHand(proxy) } }
+            // The rail of an iPhone Duo starts from the tool in hand where everything scrolls, and a recording's Stop button takes some of its room.
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in if vertical, After.self != EmptyView.self { showPenInHand(proxy) } }
         }
     }
 
     /// Shapes comes before it where it scrolls with the pens, for its strip to be put away.
     private func showPenInHand(_ proxy: ScrollViewProxy) {
-        if case .pen(let id) = toolbox.choice { proxy.scrollTo(id) }
+        showToolInHand(proxy)
         if toolbox.shape != nil { proxy.scrollTo(ToolExtra.shapes.id) }
+    }
+
+    /// The eraser and the lasso scroll only down the rail of an iPhone Duo. Anywhere else nothing moves for them.
+    private func showToolInHand(_ proxy: ScrollViewProxy) {
+        if case .pen(let id) = toolbox.choice { proxy.scrollTo(id) } else { proxy.scrollTo(toolbox.choice) }
     }
 
     private func penButton(_ pen: ToolPreset, at index: Int, of count: Int) -> some View {

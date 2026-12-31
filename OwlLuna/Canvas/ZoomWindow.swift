@@ -257,7 +257,9 @@ final class ZoomWindowPanel: UIView {
         title.font = .preferredFont(forTextStyle: .subheadline).bold()
         title.adjustsFontForContentSizeCategory = true
         title.textColor = .ink
-        title.numberOfLines = 0
+        // The shortest title there is shrinks where even that has no room.
+        title.adjustsFontSizeToFitWidth = true
+        title.minimumScaleFactor = 0.2
         title.setContentHuggingPriority(.defaultLow, for: .horizontal)
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         title.accessibilityTraits = .header
@@ -325,6 +327,7 @@ final class ZoomWindowPanel: UIView {
             rule.heightAnchor.constraint(equalToConstant: 1),
         ])
         accessibilityIdentifier = "zoom.panel"
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in self.fitTitle(to: self.bounds.width) }
         NotificationCenter.default.addObserver(self, selector: #selector(buttonShapesChanged),
                                                name: UIAccessibility.buttonShapesEnabledStatusDidChangeNotification, object: nil)
     }
@@ -350,10 +353,38 @@ final class ZoomWindowPanel: UIView {
         buttons.values.forEach { $0.setNeedsUpdateConfiguration() }
     }
 
-    func setTitle(_ text: String) { title.text = text }
+    private var titles: [String] = []
+
+    /// Where the title doesn't fit beside the buttons, the first of the `shorter` ones that does stands in for it. VoiceOver reads it whole.
+    func setTitle(_ text: String, shorter: [String] = []) {
+        titles = [text] + shorter
+        title.accessibilityLabel = text
+        fitTitle(to: bounds.width)
+    }
+
+    /// A title is on one line, which grows until it is as tall as the buttons. On an iPad the whole one may take several at the accessibility text sizes, with no word broken.
+    private func fitTitle(to width: CGFloat) {
+        let views = bar.arrangedSubviews
+        let gaps = zip(views, views.dropFirst()).reduce(0) { sum, pair in
+            let gap = bar.customSpacing(after: pair.0)
+            return sum + (gap == UIStackView.spacingUseDefault ? bar.spacing : gap)
+        }
+        let room = width - Space.x4 - Space.x2 - safeAreaInsets.left - safeAreaInsets.right - CGFloat(buttons.count) * 44 - gaps
+        // The label itself takes a new text size a little later.
+        let size = traitCollection.preferredContentSizeCategory, largest = UIContentSizeCategory.accessibilityExtraLarge
+        func fits(_ text: String, at size: UIContentSizeCategory) -> Bool {
+            let traits = traitCollection.modifyingTraits { $0.preferredContentSizeCategory = size }
+            return text.size(withAttributes: [.font: UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits).bold()]).width <= room
+        }
+        let wraps = !Device.isPhone && size.isAccessibilityCategory && titles.first?.components(separatedBy: " ").allSatisfy { fits($0, at: size) } == true
+        title.numberOfLines = wraps ? 0 : 1
+        title.maximumContentSizeCategory = wraps ? nil : largest
+        title.text = wraps ? titles.first : titles.first { fits($0, at: min(size, largest)) } ?? titles.last
+    }
 
     /// How tall the row of buttons is at `width`: taller when the title wraps at large text sizes.
     func barHeight(forWidth width: CGFloat) -> CGFloat {
+        fitTitle(to: width)
         let room = CGSize(width: max(width - Space.x4 - Space.x2 - safeAreaInsets.left - safeAreaInsets.right, 100), height: UIView.layoutFittingCompressedSize.height)
         let fitted = bar.systemLayoutSizeFitting(room, withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
         return max(fitted.rounded(.up), Self.minimumBarHeight)

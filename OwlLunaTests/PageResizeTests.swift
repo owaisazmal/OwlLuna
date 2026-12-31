@@ -204,6 +204,35 @@ final class PageResizeTests: XCTestCase {
         XCTAssertEqual(canvas.zoomScale, 620 / (sheet.width + PageStackLayout.margin * 2), accuracy: 0.001)
     }
 
+    /// With one page at a time. An unfolded iPhone Duo has a column of pages beside it, which goes in Focus Mode and in Find.
+    func testAPageOnItsOwnKeepsItsPlaceAsWhatIsBesideItComesAndGoes() async throws {
+        let (session, controller, window) = try await show(try await makeDocument(), under: 50)
+        controller.setPageFlow(.single)
+        session.go(to: 2, animated: false)
+        // Near enough to the page's middle for it to be scrolled there at either zoom.
+        let point = CGPoint(x: 306, y: 420)
+        for zoom: CGFloat in [1.5, 3] {
+            controller.setZoom(zoom)
+            try bring(point, to: middle, controller)
+            let before = try place(of: point, onPage: 2, controller)
+            for width in [portrait.width - 132, portrait.width] {
+                controller.view.frame.size.width = width
+                controller.view.layoutIfNeeded()
+                await pause(0.4)
+                assertNear(try share(of: point, onPage: 2, controller), middle, 0.01, "at \(zoom)×, \(width) points wide")
+            }
+            assertNear(try place(of: point, onPage: 2, controller), before, 2, "at \(zoom)×, it is back where it was")
+        }
+
+        // As the window turns, it goes to its top.
+        window.frame.size = landscape
+        controller.view.frame.size = CGSize(width: landscape.width, height: landscape.height - 50)
+        controller.view.layoutIfNeeded()
+        let view = try XCTUnwrap(controller.view), slot = try XCTUnwrap(controller.canvas(forPage: 2)?.superview)
+        XCTAssertEqual(try place(of: .zero, onPage: 2, controller).y,
+                       view.convert(CGPoint.zero, to: nil).y + view.safeAreaInsets.top + PageStackLayout.margin / 2 * slot.bounds.width / sheet.width, accuracy: 1)
+    }
+
     // MARK: What is being worked on
 
     func testATextBoxBeingTypedInKeepsItsPlaceInTheViewWhenTurning() async throws {

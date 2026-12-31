@@ -40,6 +40,9 @@ final class IncomingPDFDesk {
     /// Whether the Card waits for the screen in front to be free. Not while pages from the last are still going in.
     var waits: Bool { !asking.isEmpty && !showsCard && !showsList && !listing && run?.isFinished != false }
 
+    /// Whether the Card, its list or a notice about what is coming in is out.
+    var isAsking: Bool { showsCard || showsList || run?.isAsking == true || notebookRun?.isAsking == true }
+
     /// PDFs shared in, opened from Files or dropped on the icon. With no notebook to take them they become notebooks without asking.
     func receive(_ urls: [URL], store: LibraryStore) {
         guard !urls.isEmpty else { return }

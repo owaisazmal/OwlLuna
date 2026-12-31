@@ -342,6 +342,7 @@ final class TrayLaneTests: XCTestCase {
             let page = try shown.frame(ofPage: 0), scale = page.width / PageSize.letter.points.width
             XCTAssertEqual(page.minY, shown.readable.minY + margin * scale, accuracy: 1, "\(edge.rawValue): scrolled to the top, the first page starts under the tray")
             shown.session.go(to: 2, animated: false)
+            pages.scrollViewWillBeginDragging(shown.scroll)
             let before = try onScreen(2)
             putBar(false)
             XCTAssertEqual(try onScreen(2), before, accuracy: 1, "\(edge.rawValue): the pages stay where they were on the screen")

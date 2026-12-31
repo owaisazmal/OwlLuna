@@ -13,6 +13,7 @@ final class PaneKeysTests: XCTestCase {
     private var panes: [PageStackController] = []
     /// Kept past the test: a notebook that has closed is still being indexed.
     private var library: ModelContainer?
+    private var cards: FlashcardLibrary?
     private var wentBack = false
 
     private func anchor(of pane: PageStackController) throws -> ResponderAnchor {
@@ -293,6 +294,188 @@ final class PaneKeysTests: XCTestCase {
         }
     }
 
+    /// Behind the same two, the words of a text box being typed in. Leaving the app under one keeps them.
+    func testNoKeyChangesATextBoxBehindItsOwnNotebooksSheet() async throws {
+        try await hostTwo(workedIn: 0, beside: false)
+        let window = try XCTUnwrap(panes[0].view.window), words = try typeInABox(of: 0)
+        let card = { (open: Bool) in self.documents[0].recorder?.errorMessage = open ? "The microphone is in use." : nil }
+        for cover in [card, { self.editors.pickingTab = $0 }] {
+            words.selectedRange = NSRange(location: 2, length: 0)
+            cover(true)
+            await waitUntil { window.rootViewController?.presentedViewController?.isBeingPresented == false }
+            XCTAssertNotNil(window.rootViewController?.presentedViewController)
+            undoSelectAllAndCut()
+            XCTAssertEqual(words.text, "cells")
+
+            cover(false)
+            await waitUntil { window.rootViewController?.presentedViewController == nil && words.isFirstResponder }
+            XCTAssertTrue(words.isFirstResponder, "it goes on being typed in")
+            words.insertText("!")
+            XCTAssertEqual(words.text, "ce!lls", "where the caret was")
+            UIApplication.shared.sendAction(Selector(("undo:")), to: nil, from: nil, for: nil)
+            XCTAssertEqual(words.text, "cells", "and Undo is the box's again")
+        }
+
+        words.insertText("!")
+        card(true)
+        await waitUntil { window.rootViewController?.presentedViewController?.isBeingPresented == false }
+        XCTAssertEqual(boxes(of: 0), ["cell"], "what is typed goes to the page once the box is put down")
+        NotificationCenter.default.post(name: UIScene.willDeactivateNotification, object: nil)
+        XCTAssertEqual(boxes(of: 0), ["ce!lls"])
+        card(false)
+        await waitUntil { self.holder == 0 }
+        XCTAssertEqual(holder, 0, "the keys are the page's")
+    }
+
+    /// Go to Page has a field of its own, which has the keys while its card is out.
+    func testTypingGoesOnAfterACardWithAFieldUnlessItWentToAnotherPage() async throws {
+        try await hostTwo(workedIn: 0, beside: false)
+        let window = try XCTUnwrap(panes[0].view.window), document = documents[0]
+        document.insertPages([PagesOnScreen.letter], at: 1)
+        let words = try typeInABox(of: 0)
+        words.selectedRange = NSRange(location: 2, length: 0)
+        let number = try await goToPage(in: window)
+        number.insertText("2")
+        XCTAssertEqual(number.text, "2")
+        XCTAssertTrue(press(UIKeyCommand.inputEscape), "the card's own key")
+        await waitUntil { window.rootViewController?.presentedViewController == nil && words.isFirstResponder }
+        XCTAssertTrue(words.isFirstResponder, "it goes on being typed in")
+        words.insertText("!")
+        XCTAssertEqual(words.text, "ce!lls", "where the caret was")
+        XCTAssertEqual(document.manifest.library.currentPage, 0)
+
+        let next = try await goToPage(in: window)
+        next.insertText("2")
+        next.sendActions(for: .editingDidEndOnExit)
+        await waitUntil { window.rootViewController?.presentedViewController == nil && self.holder == 0 }
+        XCTAssertEqual(holder, 0, "the box doesn't call the reader back")
+        XCTAssertEqual(document.manifest.library.currentPage, 1)
+        XCTAssertEqual(boxes(of: 0), ["ce!lls"], "and what was typed in it is kept")
+    }
+
+    /// As with Find, below.
+    func testATextBoxLeavesTheKeysToTheNotebookWorkedInFromItsSheet() async throws {
+        try await hostTwo(workedIn: 1)
+        let window = try XCTUnwrap(panes[1].view.window)
+        _ = try typeInABox(of: 1)
+        await card(true, over: window)
+        editors.touched(documents[0].id)
+        await card(false, over: window)
+        await waitUntil { self.holder == 0 }
+        XCTAssertEqual(holder, 0)
+        XCTAssertNil(panes[1].view.firstView(UITextView.self))
+        XCTAssertEqual(boxes(of: 1), ["cells"], "what was typed is kept")
+    }
+
+    /// The screen round the editor shows it, over both notebooks of the window.
+    func testNoKeyReachesTheNotebooksBehindTheNoticeOfACloseThatCouldntSave() async throws {
+        // The tabs have keys of their own.
+        editors.show(OpenNotebook(id: UUID()))
+        try await hostTwo(workedIn: 1)
+        let window = try XCTUnwrap(panes[1].view.window)
+        documents[0].setBookmark("Kept", forPage: documents[0].pages[0].id)
+        try await closeUnsaved(1, over: window)
+        for worked in [1, 0] {
+            editors.touched(documents[worked].id)
+            await waitUntil { self.panes.allSatisfy { $0.keyCommands?.isEmpty == true } && !self.takes("z", .command) }
+            XCTAssertFalse(press(UIKeyCommand.inputDownArrow), "worked in \(worked)")
+            for key in ["z", "f", "n"] { XCTAssertFalse(press(key, .command), "\(key), worked in \(worked)") }
+            XCTAssertFalse(press("]", [.command, .shift]))
+            XCTAssertTrue(press("w", .command), "left to iPadOS, it closes the window")
+            undoSelectAllAndCut()
+            await PagesOnScreen.pass(0.3)
+            XCTAssertEqual(documents.map { $0.pages.map(\.bookmark) }, [["Kept"], ["Kept"]], "nothing undone, no page added")
+            XCTAssertEqual(editors.selected, documents[0].id)
+            XCTAssertEqual(editors.beside?.id, documents[1].id)
+        }
+
+        editors.touched(documents[1].id)
+        try window.rootViewController?.presentedViewController?.pressEscape()
+        await waitUntil { self.holder == 1 && self.takes("z", .command) }
+        XCTAssertEqual(holder, 1, "Keep Editing gives the keys back")
+        XCTAssertTrue(press("z", .command))
+        XCTAssertNil(documents[1].pages[0].bookmark)
+    }
+
+    /// Close Anyway takes the notebook with its notice.
+    func testTheNotebookLeftTakesTheKeysWhenOneThatCouldntSaveGoes() async throws {
+        try await hostTwo(workedIn: 1)
+        documents[0].setBookmark("Kept", forPage: documents[0].pages[0].id)
+        try await closeUnsaved(1, over: try XCTUnwrap(panes[1].view.window))
+        editors.beside = nil
+        await waitUntil { self.holder == 0 && self.takes("z", .command) }
+        XCTAssertEqual(holder, 0)
+        XCTAssertTrue(press("z", .command))
+        XCTAssertNil(documents[0].pages[0].bookmark)
+    }
+
+    func testNoKeyChangesFindsWordBehindTheNoticeOfACloseThatCouldntSave() async throws {
+        try await hostTwo(workedIn: 0, beside: false)
+        let window = try XCTUnwrap(panes[0].view.window), field = try await find(in: window)
+        field.insertText("cells")
+        try await closeUnsaved(0, over: window)
+        undoSelectAllAndCut()
+        XCTAssertEqual(field.text, "cells")
+
+        try window.rootViewController?.presentedViewController?.pressEscape()
+        await waitUntil { field.isFirstResponder }
+        XCTAssertTrue(field.isFirstResponder, "it goes on being typed in")
+        field.insertText("!")
+        XCTAssertEqual(field.text, "cells!")
+    }
+
+    /// The Card for a PDF from another app is the window's, as are the notices about what came in and about a note that couldn't be created.
+    func testNoKeyReachesTheNotebooksBehindTheWindowsOwnCard() async throws {
+        let desk = IncomingPDFDesk(), run = PDFImportRun()
+        editors.isUnderCard = { desk.isAsking || run.isAsking }
+        try await hostTwo(workedIn: 1)
+        documents[1].setBookmark("Kept", forPage: documents[1].pages[0].id)
+        await waitUntil { self.takes("z", .command) }
+        let missed = { run.add([URL(filePath: "/Notes.pdf")]) { _, _, _ in throw ImportError.invalidPDF } }
+        let covers: [(comes: () -> Void, goes: (() -> Void)?)] = [
+            ({ desk.showsCard = true }, { desk.showsCard = false }),
+            ({ self.editors.quickNoteError = "The device is full." }, { self.editors.quickNoteError = nil }),
+            (missed, nil),
+        ]
+        for cover in covers {
+            cover.comes()
+            await waitUntil { self.panes.allSatisfy { $0.keyCommands?.isEmpty == true } && !self.takes("z", .command) }
+            XCTAssertFalse(press("z", .command))
+            undoSelectAllAndCut()
+            XCTAssertTrue(press("w", .command), "left to iPadOS, it closes the window")
+            await PagesOnScreen.pass(0.3)
+            XCTAssertEqual(documents[1].pages[0].bookmark, "Kept")
+            XCTAssertEqual(editors.beside?.id, documents[1].id)
+            guard let goes = cover.goes else { continue }
+            goes()
+            await waitUntil { self.holder == 1 && self.takes("z", .command) }
+            XCTAssertEqual(holder, 1, "the keys come back")
+        }
+    }
+
+    /// OK on the first cleared them all.
+    func testErrorsFromTwoPlacesAreEachTold() async throws {
+        try await hostTwo(workedIn: 0, beside: false)
+        let window = try XCTUnwrap(panes[0].view.window), recorder = try XCTUnwrap(documents[0].recorder), cards = try XCTUnwrap(cards)
+        recorder.errorMessage = "The microphone is in use."
+        await waitUntil { window.rootViewController?.presentedViewController?.isBeingPresented == false }
+        let first = try XCTUnwrap(window.rootViewController?.presentedViewController)
+        try refuseWrites(to: documents[0])
+        cards.add([Flashcard(front: .init(text: "Q"), back: .init(text: "A"))], to: documents[0].id)
+        await cards.flush()
+        XCTAssertNotNil(cards.lastError)
+
+        try first.pressEscape()
+        await waitUntil { window.rootViewController?.presentedViewController.map { $0 !== first && !$0.isBeingPresented } == true }
+        XCTAssertNil(recorder.errorMessage)
+        XCTAssertNotNil(cards.lastError, "the other is still to be told")
+        XCTAssertEqual(panes[0].keyCommands, [], "and its card has the keys")
+        try window.rootViewController?.presentedViewController?.pressEscape()
+        await waitUntil { window.rootViewController?.presentedViewController == nil && self.holder == 0 }
+        XCTAssertNil(cards.lastError)
+        XCTAssertEqual(holder, 0)
+    }
+
     /// Something added to a notebook from its own sheet makes it the one worked in.
     func testFindLeavesTheKeysToTheNotebookWorkedInFromItsSheet() async throws {
         let field = try await findBehindACard()
@@ -322,6 +505,59 @@ final class PaneKeysTests: XCTestCase {
         await card(true, over: window)
         XCTAssertNotNil(window.rootViewController?.presentedViewController)
         return field
+    }
+
+    /// The system's own keys, which go to whatever is being typed in, and else to the notebook's undo.
+    private func undoSelectAllAndCut() {
+        for action in [Selector(("undo:")), #selector(UIResponder.selectAll(_:)), #selector(UIResponder.cut(_:))] {
+            UIApplication.shared.sendAction(action, to: nil, from: nil, for: nil)
+        }
+    }
+
+    /// A text box on a notebook's first page with "cell" in it, being typed in: an "s" so far.
+    private func typeInABox(of index: Int) throws -> UITextView {
+        let document = documents[index], pane = panes[index], page = document.pages[0].id
+        let note = PageItem(content: .text(TextBox(string: "cell")), center: CGPoint(x: 300, y: 200), size: CGSize(width: 160, height: 40))
+        document.updateItems(onPage: page, actionName: "Add Text") { $0.append(note) }
+        pane.select(ItemSelection(pageID: page, itemID: note.id))
+        pane.editText()
+        let words = try XCTUnwrap(pane.view.firstView(UITextView.self))
+        // iOS ends the typing if the simulator's own keyboard stops, as it can on a slow machine.
+        words.inputView = UIView()
+        words.reloadInputViews()
+        words.insertText("s")
+        return words
+    }
+
+    /// The words of the text boxes on a notebook's first page.
+    private func boxes(of index: Int) -> [String?] { documents[index].pages[0].items.map { $0.text?.string } }
+
+    /// Opens Go to Page as a hold on the ribbon does, for its field.
+    private func goToPage(in window: UIWindow) async throws -> UITextField {
+        func holds(_ view: UIView) -> [HoldProbe.HoldView] { ((view as? HoldProbe.HoldView).map { [$0] } ?? []) + view.subviews.flatMap(holds) }
+        try XCTUnwrap(holds(window).first { !$0.draggable && $0.followed == nil }, "the ribbon").hold(.began, at: .zero)
+        await waitUntil { window.keyHolder is UITextField }
+        return try XCTUnwrap(window.keyHolder as? UITextField, "its field has the keys")
+    }
+
+    private func refuseWrites(to document: NotebookDocument) throws {
+        let package = document.package.url.path(percentEncoded: false)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: package)
+        addTeardownBlock { @MainActor in
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: package)
+            // Saved, it isn't tried again in the tests that follow.
+            await document.flush()
+        }
+    }
+
+    /// Closes the notebook worked in with a change that can't be saved, for the notice that says so.
+    private func closeUnsaved(_ index: Int, over window: UIWindow) async throws {
+        let document = documents[index]
+        try refuseWrites(to: document)
+        document.setBookmark("Kept", forPage: document.pages[0].id)
+        XCTAssertTrue(press("w", .command))
+        await waitUntil { window.rootViewController?.presentedViewController?.isBeingPresented == false }
+        XCTAssertNotNil(window.rootViewController?.presentedViewController, "the notice is out")
     }
 
     /// Opens Find in the notebook worked in.
@@ -442,7 +678,8 @@ final class PaneKeysTests: XCTestCase {
         let root = temporaryRoot(self), schema = LibraryIndex.schema
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         library = container
-        let store = LibraryStore(root: root, context: container.mainContext), registry = DocumentRegistry.shared
+        let store = LibraryStore(root: root, context: container.mainContext), registry = DocumentRegistry.shared, cards = FlashcardLibrary(root: root)
+        self.cards = cards
         for title in ["First", "Second"] {
             let manifest = NotebookManifest(title: title, defaults: PageDefaults(template: .blank, paperColor: .white, pageSize: .letter), pages: [PagesOnScreen.letter])
             try await NotebookPackage(root: root, id: manifest.id).create(manifest)
@@ -455,7 +692,7 @@ final class PaneKeysTests: XCTestCase {
         if beside { editors.beside = OpenNotebook(id: documents[1].id) }
         editors.active = documents[worked].id
         let panes = UIHostingController(rootView: EditorPanes(primary: OpenNotebook(id: documents[0].id), sceneID: "a") { self.wentBack = true }
-            .environment(store).environment(FlashcardLibrary(root: root)).environment(WritingActivity(root: root)).environment(editors).modelContainer(container))
+            .environment(store).environment(cards).environment(WritingActivity(root: root)).environment(editors).modelContainer(container))
         let window = try PagesOnScreen.window(self, panes, size: PagesOnScreen.landscape)
         addTeardownBlock { @MainActor in window.rootViewController = nil }
         let shown = documents.prefix(beside ? 2 : 1)

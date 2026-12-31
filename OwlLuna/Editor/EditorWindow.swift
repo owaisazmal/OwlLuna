@@ -24,6 +24,12 @@ final class EditorWindow {
     var active: UUID?
     /// The notebooks with a sheet or a card open. It lies over the whole window, so no key reaches the notebook beside it either.
     var sheets: Set<UUID> = []
+    /// The notebooks with the notice out that a close couldn't save. It lies over the whole window, its own notebook too.
+    var unsaved: Set<UUID> = []
+    /// Whether a card of the window's own lies over the editors, such as the one for a PDF from another app.
+    var isUnderCard: () -> Bool = { false }
+    /// Why a note couldn't be created. The library says so, and with Reduce Motion that lies over the editors.
+    var quickNoteError: String?
     /// Where the first pane ends, as a fraction of the window.
     var split: CGFloat = 0.5
     /// The notebooks open in tabs, in the order of the tab bar. A notebook on its own is one tab, and shows no bar.
@@ -203,8 +209,8 @@ final class EditorWindow {
         if beside != nil, active != id { active = id }
     }
 
-    /// Whether a sheet or a card of the notebook beside this one lies over it.
-    func isBehindSheet(_ id: UUID?) -> Bool { beside != nil && sheets.contains { $0 != id } }
+    /// Whether a sheet or a card that isn't the notebook's own lies over it: the window's, or one of the notebook beside it.
+    func isBehindSheet(_ id: UUID?) -> Bool { !unsaved.isEmpty || quickNoteError != nil || isUnderCard() || beside != nil && sheets.contains { $0 != id } }
 
     /// Whether a notebook's pane is the one being worked in: a double-tap or squeeze of the Pencil reaches both panes of a window.
     func isActive(_ id: UUID) -> Bool {

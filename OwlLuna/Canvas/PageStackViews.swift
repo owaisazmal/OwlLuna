@@ -951,16 +951,6 @@ final class ResponderAnchor: UIView {
     }
 }
 
-/// The words of a text box while they are typed. Behind a sheet of the notebook beside this one they wait, and no key changes them.
-final class BoxTextView: UITextView {
-    var isBehindSheet: () -> Bool = { false }
-    override var undoManager: UndoManager? { isBehindSheet() ? nil : super.undoManager }
-
-    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        !isBehindSheet() && super.canPerformAction(action, withSender: sender)
-    }
-}
-
 /// Marks where the words being looked for are on a page. The match being shown is outlined as well as filled,
 /// so it never stands out by colour alone. Each mark is its own small layer: a page zoomed to 5× is too large to draw whole.
 final class FindHighlightView: UIView {

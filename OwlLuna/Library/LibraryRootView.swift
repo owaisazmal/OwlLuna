@@ -25,7 +25,6 @@ struct LibraryRootView: View {
     @State private var open: OpenNotebook?
     @State private var showingSettings = false
     @State private var creating = false
-    @State private var quickNoteError: String?
     @State private var creatingQuickNote = false
     @Environment(AppModel.self) private var app
     @Environment(LaunchCurtain.self) private var curtain: LaunchCurtain?
@@ -235,7 +234,7 @@ struct LibraryRootView: View {
                 if case .success(let files) = result { incoming.bringIn(files, shelf: folder?.id, store: store) }
             }
         }
-        .notice("The note couldn't be created", message: $quickNoteError)
+        .notice("The note couldn't be created", message: $window.quickNoteError)
         .onChange(of: app.sync.question, initial: true) { _, question in syncQuestion = question }
         .notice(Text(SyncQuestion.title(syncQuestion ?? .firstSync)),
                 // Taken down because something came in front of the library, the question still stands for when it is back.
@@ -295,6 +294,7 @@ struct LibraryRootView: View {
             incoming.toShelf = { shelfRequests.incomingPDFs += $0 }
             incoming.open = { id, page in window.openNotebook?(id, page) }
             incoming.isOnShow = { id in shownID == id || window.beside?.id == id }
+            window.isUnderCard = { [weak desk = incoming] in desk?.isAsking ?? false }
         }
         .task { await shareLaunchPDFs() }
         .task(id: app.phase) { await openWhatWaits() }
@@ -431,7 +431,7 @@ struct LibraryRootView: View {
                 openNotebook(id, pageID: page)
             }
         } catch {
-            quickNoteError = error.localizedDescription
+            window.quickNoteError = error.localizedDescription
         }
     }
 
@@ -445,7 +445,7 @@ struct LibraryRootView: View {
                 let (id, page) = try await todayPage()
                 openNotebook(id, pageID: page, zoomSource: scope == .all ? "today-\(id.uuidString)" : nil)
             } catch {
-                quickNoteError = error.localizedDescription
+                window.quickNoteError = error.localizedDescription
             }
         }
     }
@@ -537,7 +537,7 @@ struct LibraryRootView: View {
             do {
                 openNotebook(try await create())
             } catch {
-                quickNoteError = error.localizedDescription
+                window.quickNoteError = error.localizedDescription
             }
         }
     }

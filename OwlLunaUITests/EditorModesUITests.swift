@@ -425,10 +425,14 @@ final class EditorModesUITests: XCTestCase {
         let picture = app.images["Picture"]
         if !picture.waitForExistence(timeout: 20), photo.exists { photo.tap() }
         XCTAssertTrue(picture.waitForExistence(timeout: 30), "the photo is placed on the current page")
-        XCTAssertTrue(app.buttons["editor.arrange.done"].waitForExistence(timeout: 5), "selected, ready to move")
-        XCTAssertEqual(app.buttons["editor.ribbon"].label, "Page 1 of 3", "and no page was added")
+        let done = app.buttons["editor.arrange.done"], ribbon = app.buttons["editor.ribbon"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "selected, ready to move")
         sleep(1)
         attach(app, "picture-on-page")
+        // On an iPhone the page's number makes way for the bar until then.
+        done.tap()
+        XCTAssertTrue(ribbon.waitForExistence(timeout: 5))
+        XCTAssertEqual(ribbon.label, "Page 1 of 3", "and no page was added")
     }
 
     private func openNotebook(_ app: XCUIApplication, input: String) -> XCUIElement {

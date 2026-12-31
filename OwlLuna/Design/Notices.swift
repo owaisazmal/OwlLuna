@@ -16,9 +16,11 @@ extension View {
         notice(Text(title), isPresented: isPresented, message: message, actions: actions)
     }
 
-    /// A notice with only OK, shown while `message` holds something to say.
-    func notice(_ title: LocalizedStringKey, message: Binding<String?>) -> some View {
-        notice(title, isPresented: Binding(isPresent: message), message: Text(message.wrappedValue ?? "")) {
+    /// A notice with only OK, for each message in its turn. It clears only the one it told: another can come as it closes.
+    func notice(_ title: LocalizedStringKey, message messages: Binding<String?>...) -> some View {
+        let shown = messages.first { $0.wrappedValue != nil }, said = shown?.wrappedValue
+        return notice(title, isPresented: Binding(get: { messages.contains { $0.wrappedValue != nil } },
+                                                  set: { if !$0, shown?.wrappedValue == said { shown?.wrappedValue = nil } }), message: Text(said ?? "")) {
             Button("OK", role: .cancel) {}
         }
     }

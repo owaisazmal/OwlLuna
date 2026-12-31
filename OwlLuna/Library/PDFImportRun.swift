@@ -48,6 +48,8 @@ final class PDFImportRun {
     var name: String? { names.indices.contains(done) ? names[done] : nil }
     /// Once it's over, whether something didn't come in other than what was skipped.
     var hasNews: Bool { isFinished && missed.contains { !$0.wasSkipped } }
+    /// Whether one of its notices is out: for a password, or for what didn't come in.
+    var isAsking: Bool { asking != nil || hasNews }
 
     init(noun: Noun = .pdfs) {
         self.noun = noun

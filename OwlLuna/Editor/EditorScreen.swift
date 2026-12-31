@@ -78,6 +78,7 @@ struct EditorScreen: View {
         }
         .onDisappear {
             lock.lock(notebookID)
+            window?.unsaved.remove(notebookID)
             #if DEBUG
             SaveInterruption.editorGone()
             #endif
@@ -107,6 +108,7 @@ struct EditorScreen: View {
             Button("Close Anyway", role: .destructive) { closeWhileSaving() }
             Button("Try Again") { close() }
         }
+        .onChange(of: unsavedReason != nil) { _, isOut in if isOut { window?.unsaved.insert(notebookID) } else { window?.unsaved.remove(notebookID) } }
     }
 
     /// The place the editor opens at: the tab's own, or after a sync the one the pages were at, if that page is still there.
