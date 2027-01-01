@@ -28,10 +28,11 @@ struct ShelfView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @Environment(\.undoManager) private var undoManager
+    @Environment(\.libraryUndo) private var undoManager
     @Environment(LibraryChangeCenter.self) private var changes
     @Environment(AppModel.self) private var app: AppModel?
     @Environment(ShelfRequests.self) private var requests: ShelfRequests?
+    @Environment(EditorWindow.self) private var window
     @Environment(\.libraryInStrip) private var inStrip
     @Environment(\.verticalBar) private var rail
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -56,7 +57,6 @@ struct ShelfView: View {
     @State private var isSelecting = false
     @State private var selection: Set<UUID> = []
     @State private var importingPDF = false
-    @State private var pdfImport: PDFImportRun?
     /// What is being dragged over the shelf, when the shelf would take it.
     @State private var dropping: ShelfDrop.Kind?
     @State private var addingFromEmpty = false
@@ -68,7 +68,6 @@ struct ShelfView: View {
     @State private var renaming: NotebookRecord?
     @State private var renameText = ""
     @State private var confirmingEmptyTrash = false
-    @State private var errorMessage: String?
     @State private var shelfWidth: CGFloat?
     @State private var listWidth: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
@@ -80,6 +79,17 @@ struct ShelfView: View {
     @State private var fullActionsWidth: CGFloat?
 
     private var folder: FolderRecord? { scope.folder(in: folders) }
+
+    /// The window tells what goes wrong here, and what an import asks: a notebook can be open by then.
+    private var errorMessage: String? {
+        get { window.shelfError }
+        nonmutating set { window.shelfError = newValue }
+    }
+
+    private var pdfImport: PDFImportRun? {
+        get { window.shelfImport }
+        nonmutating set { window.shelfImport = newValue }
+    }
 
     private var title: String {
         switch scope {
@@ -274,11 +284,6 @@ struct ShelfView: View {
         .notice("Delete all notebooks in Recently Deleted?", isPresented: $confirmingEmptyTrash, message: Text("This can't be undone.")) {
             Button("Cancel", role: .cancel) {}
             Button("Delete All", role: .destructive) { store.deletePermanently(visible) }
-        }
-        .notice("Something went wrong", isPresented: Binding(get: { errorMessage != nil || store.lastError != nil || flashcards.lastError != nil },
-                                                             set: { if !$0 { errorMessage = nil; store.clearError(); flashcards.clearError() } }),
-                message: Text(errorMessage ?? store.lastError ?? flashcards.lastError ?? "")) {
-            Button("OK", role: .cancel) {}
         }
         .folderCards(folderDesk, folders: folders) { made in
             if made.parentID == folder?.id { newCases += 1 } else { onShowFolder(made.id) }
@@ -1213,7 +1218,7 @@ struct ShelfView: View {
 
     private var slip: some View {
         VStack(spacing: 0) {
-            if let pdfImport { PDFImportStatus(run: pdfImport) { self.pdfImport = nil }.id(ObjectIdentifier(pdfImport)) }
+            if let pdfImport { PDFImportThread(run: pdfImport).id(ObjectIdentifier(pdfImport)) }
             ZStack {
                 if let change = changes.current {
                     LibrarySlipView(change: change) { changes.dismiss() }

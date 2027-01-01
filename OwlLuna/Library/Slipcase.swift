@@ -139,7 +139,7 @@ struct SlipcaseHandling: ViewModifier {
     @State private var isOver = false
     @Environment(LibraryStore.self) private var store
     @Environment(LibraryChangeCenter.self) private var changes
-    @Environment(\.undoManager) private var undoManager
+    @Environment(\.libraryUndo) private var undoManager
 
     func body(content: Content) -> some View {
         content

@@ -331,6 +331,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         scrollView.addSubview(contentView)
         endPullView.isHidden = true
         scrollView.addSubview(endPullView)
+        undoProxy.isBehindNotice = { [weak self] in NoticeMark.isOut(in: self?.viewIfLoaded?.window) }
         anchor.undoProxy = undoProxy
         anchor.onResign = { [weak self] in DispatchQueue.main.async { self?.reclaimAnchor() } }
         anchor.isWanted = { [weak self] in self.map { $0.session.isActivePane() && !$0.session.isBehindSheet() } ?? false }

@@ -28,8 +28,14 @@ final class EditorWindow {
     var unsaved: Set<UUID> = []
     /// Whether a card of the window's own lies over the editors, such as the one for a PDF from another app.
     var isUnderCard: () -> Bool = { false }
-    /// Why a note couldn't be created. The library says so, and with Reduce Motion that lies over the editors.
+    /// What went wrong in the library: with a note, with the journal, or else on the shelf. It is told over the editors when they are open.
     var quickNoteError: String?
+    var journalError: String?
+    var shelfError: String?
+    /// PDFs coming in on the shelf. A password one needs is asked for over the editors too, and what didn't come in is told there.
+    var shelfImport: PDFImportRun?
+    /// The screen the library is telling something over, while it does.
+    var toldOver: ObjectIdentifier?
     /// Where the first pane ends, as a fraction of the window.
     var split: CGFloat = 0.5
     /// The notebooks open in tabs, in the order of the tab bar. A notebook on its own is one tab, and shows no bar.
@@ -210,7 +216,7 @@ final class EditorWindow {
     }
 
     /// Whether a sheet or a card that isn't the notebook's own lies over it: the window's, or one of the notebook beside it.
-    func isBehindSheet(_ id: UUID?) -> Bool { !unsaved.isEmpty || quickNoteError != nil || isUnderCard() || beside != nil && sheets.contains { $0 != id } }
+    func isBehindSheet(_ id: UUID?) -> Bool { !unsaved.isEmpty || toldOver != nil || isUnderCard() || beside != nil && sheets.contains { $0 != id } }
 
     /// Whether a notebook's pane is the one being worked in: a double-tap or squeeze of the Pencil reaches both panes of a window.
     func isActive(_ id: UUID) -> Bool {

@@ -56,6 +56,8 @@ final class BehindCardsTests: XCTestCase {
                 XCTAssertTrue(try XCTUnwrap(labelled("Delete")).accessibilityActivate())
                 await waitUntil(8) { self.labelled("Delete Page") != nil }
                 await PagesOnScreen.pass(0.3)
+                UIApplication.shared.sendAction(Selector(("undo:")), to: nil, from: nil, for: nil)
+                XCTAssertEqual(words(document), [["cells"], []], "behind the question nothing is undone")
                 XCTAssertTrue(try XCTUnwrap(labelled("Delete Page")).accessibilityActivate())
             } else {
                 try session(id).deletePage(document.pages[0].id)
@@ -91,7 +93,10 @@ final class BehindCardsTests: XCTestCase {
             await PagesOnScreen.pass(0.4)
             XCTAssertEqual(words(try document(id)), [["cell"]], "the menu leaves the box being typed in")
             XCTAssertTrue(try XCTUnwrap(labelled(row)).accessibilityActivate())
+            await waitUntil(8) { self.labelled(row) == nil && self.isCardUp }
             XCTAssertEqual(words(try document(id)), [["cells"]], row)
+            try escape()
+            await waitUntil(8) { self.card == nil }
             window.rootViewController = nil
         }
     }

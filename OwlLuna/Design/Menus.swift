@@ -380,7 +380,7 @@ private struct MenuRows<Content: View>: View {
                             if breaks {
                                 if index > 0, index < rows.count - 1, !afterBreak { MenuStrip() }
                             } else {
-                                row.overlay(alignment: .top) { if index > 0, !afterBreak { HairlineRule() } }
+                                row.pressable.overlay(alignment: .top) { if index > 0, !afterBreak { HairlineRule() } }
                             }
                         }
                     }
@@ -419,12 +419,10 @@ private struct MenuRowButtonStyle: PrimitiveButtonStyle {
         @Environment(\.panelClose) private var close
 
         var body: some View {
-            Button {
-                if let close { close(then: configuration.trigger) } else { configuration.trigger() }
-            } label: {
-                configuration.label
-            }
-            .buttonStyle(MenuRowBody(role: configuration.role))
+            let press = { if let close { close(then: configuration.trigger) } else { configuration.trigger() } }
+            Button(action: press) { configuration.label }
+                .buttonStyle(MenuRowBody(role: configuration.role))
+                .handsOut(press)
         }
     }
 }

@@ -33,6 +33,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - At the largest text sizes, the icons in menus no longer run into the words.
 - On a folded iPhone Duo held sideways, the Back button is clear of the camera and every pen can be reached. The pens, the eraser, the lasso and Tools scroll there.
 - On an iPhone Duo, Find's field keeps the keyboard when you turn, fold or unfold the phone.
+- With VoiceOver, choosing something in a menu closes the menu, and so does a button on a question or an error. They stayed open, and OK on an error did nothing at all.
+- When something goes wrong in the library while you have a notebook open, you are told over the notebook, and it stays on the screen. It went away until you tapped OK. If a sheet or a card is open, you are told once you close it.
+- ⌘Z in a notebook no longer undoes your last change in the library, where you couldn't see it. It did when the notebook had nothing left to undo, and with the page navigator open.
+- With a question or an error on the screen, such as "Delete this page?", ⌘Z leaves what is behind it alone.
 
 ## [1.0.1-build.13] - 2026-12-30
 

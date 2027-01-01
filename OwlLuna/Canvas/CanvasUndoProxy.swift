@@ -8,6 +8,9 @@ final class CanvasUndoProxy: UndoManager {
     private var purgeScheduled = false
     /// Nothing is undone while presenting, or while a recording is replayed and the page shows ink as it was.
     var isSuspended = false
+    /// Nor behind a notice.
+    var isBehindNotice: () -> Bool = { false }
+    private var isHeld: Bool { isSuspended || isBehindNotice() }
     /// Only read again in deinit, when nothing else can reach it.
     nonisolated(unsafe) private var relays: [NSObjectProtocol] = []
 
@@ -30,14 +33,14 @@ final class CanvasUndoProxy: UndoManager {
         relays.forEach(NotificationCenter.default.removeObserver)
     }
 
-    override var canUndo: Bool { !isSuspended && document?.canUndo ?? false }
-    override var canRedo: Bool { !isSuspended && document?.canRedo ?? false }
+    override var canUndo: Bool { !isHeld && document?.canUndo ?? false }
+    override var canRedo: Bool { !isHeld && document?.canRedo ?? false }
     override var undoActionName: String { document?.undoActionName ?? "" }
     override var redoActionName: String { document?.redoActionName ?? "" }
     override var undoMenuItemTitle: String { document?.undoMenuItemTitle ?? super.undoMenuItemTitle }
     override var redoMenuItemTitle: String { document?.redoMenuItemTitle ?? super.redoMenuItemTitle }
-    override func undo() { if !isSuspended { document?.undo() } }
-    override func redo() { if !isSuspended { document?.redo() } }
+    override func undo() { if !isHeld { document?.undo() } }
+    override func redo() { if !isHeld { document?.redo() } }
 
     override func endUndoGrouping() {
         super.endUndoGrouping()

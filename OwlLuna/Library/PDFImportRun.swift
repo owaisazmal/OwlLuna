@@ -101,9 +101,14 @@ struct PDFImportStatus: View {
     /// The edge the thread stands at: the shelf's foot, or the top of the editor, clear of its tools.
     var edge: VerticalEdge = .bottom
     let onEnd: () -> Void
-    @State private var shown = false
 
-    private static let most = 8
+    var body: some View { PDFImportThread(run: run, edge: edge).pdfImportNotices(run, onEnd: onEnd) }
+}
+
+struct PDFImportThread: View {
+    let run: PDFImportRun
+    var edge: VerticalEdge = .bottom
+    @State private var shown = false
 
     var body: some View {
         ZStack {
@@ -130,17 +135,36 @@ struct PDFImportStatus: View {
                 .accessibilityIdentifier("pdfImport.progress")
             }
         }
-        .pdfPasswordNotice(run.password, message: Text("Type its password to import it."))
-        .notice(missedTitle, isPresented: Binding(get: { run.hasNews }, set: { if !$0 { onEnd() } }), message: missedMessage) {
-            if run.names.count > 1 { missedRows }
-        } actions: {
-            Button("OK", role: .cancel) {}
-        }
         .task {
             try? await Task.sleep(for: .milliseconds(400))
             shown = true
         }
-        .onChange(of: run.isFinished, initial: true) { _, finished in if finished, !run.hasNews { onEnd() } }
+    }
+}
+
+extension View {
+    /// An import's notices: a locked PDF's password, then what didn't come in. Where several screens could show them, `isOut` picks this one.
+    func pdfImportNotices(_ run: PDFImportRun, isOut: Bool? = nil, onEnd: @escaping () -> Void) -> some View {
+        modifier(PDFImportNotices(run: run, isOut: isOut, onEnd: onEnd))
+    }
+}
+
+private struct PDFImportNotices: ViewModifier {
+    let run: PDFImportRun
+    let isOut: Bool?
+    let onEnd: () -> Void
+
+    private static let most = 8
+
+    func body(content: Content) -> some View {
+        content
+            .pdfPasswordNotice(run.password, message: Text("Type its password to import it."), isOut: isOut)
+            .notice(missedTitle, isPresented: Binding(get: { isOut != false && run.hasNews }, set: { if !$0 { onEnd() } }), message: missedMessage) {
+                if run.names.count > 1 { missedRows }
+            } actions: {
+                Button("OK", role: .cancel) {}
+            }
+            .onChange(of: run.isFinished, initial: true) { _, finished in if finished, !run.hasNews { onEnd() } }
     }
 
     private var missedTitle: Text {
@@ -218,19 +242,21 @@ final class PDFPasswordRequest {
 
 extension View {
     /// Asks for a locked PDF's password in a notice: Skip, or Unlock. After a wrong one the field is ruled tomato and says so.
-    func pdfPasswordNotice(_ request: PDFPasswordRequest, message: Text) -> some View {
-        modifier(PDFPasswordNotice(request: request, message: message))
+    /// A screen that goes skips the PDF, unless `isOut` says that another can ask.
+    func pdfPasswordNotice(_ request: PDFPasswordRequest, message: Text, isOut: Bool? = nil) -> some View {
+        modifier(PDFPasswordNotice(request: request, message: message, isOut: isOut))
     }
 }
 
 private struct PDFPasswordNotice: ViewModifier {
     let request: PDFPasswordRequest
     let message: Text
+    let isOut: Bool?
     @State private var password = ""
 
     func body(content: Content) -> some View {
         content
-            .notice(Text("“\(request.asking?.name ?? "")” is locked"), isPresented: Binding(get: { request.asking != nil }, set: { _ in }),
+            .notice(Text("“\(request.asking?.name ?? "")” is locked"), isPresented: Binding(get: { isOut != false && request.asking != nil }, set: { _ in }),
                     message: request.asking?.wrong == true ? Text("That password didn't work. Try again.").foregroundStyle(Color.tomato) : message) {
                 SecureField("Password", text: $password)
                     .textInputAutocapitalization(.never)
@@ -241,10 +267,10 @@ private struct PDFPasswordNotice: ViewModifier {
                 Button("Skip", role: .cancel) { answer(nil) }
                 Button("Unlock") { answer(password) }
             }
-            .onChange(of: request.asking?.wrong) { _, wrong in
-                if wrong == true { AccessibilityNotification.Announcement(String(localized: "That password didn't work. Try again.")).post() }
+            .onChange(of: isOut != false && request.asking?.wrong == true) { _, wrong in
+                if wrong { AccessibilityNotification.Announcement(String(localized: "That password didn't work. Try again.")).post() }
             }
-            .onDisappear { if request.asking != nil { answer(nil) } }
+            .onDisappear { if isOut == nil, request.asking != nil { answer(nil) } }
     }
 
     private func answer(_ typed: String?) {

@@ -730,8 +730,7 @@ fileprivate struct EditorContent: View {
             Button("Cancel", role: .cancel) {}
             Button("Save") { document.rename(titleText) }
         }
-        .notice("Something went wrong", message: $errorMessage, Bindable(session.recorder).errorMessage,
-                Binding(get: { flashcards.lastError }, set: { _ in flashcards.clearError() }))
+        .notice("Something went wrong", message: $errorMessage, Bindable(session.recorder).errorMessage)
         .onChange(of: isPresentingModal, initial: true) { _, presenting in session.canvas?.setModalShowing(presenting) }
         .onChange(of: hasSheet) { if hasSheet { window?.sheets.insert(document.id) } else { window?.sheets.remove(document.id) } }
         .onChange(of: isCovered, initial: true) { session.isCovered = isCovered }
@@ -825,7 +824,7 @@ fileprivate struct EditorContent: View {
             || confirmingDelete || hasError || pdfImport?.isAsking == true
     }
 
-    private var hasError: Bool { errorMessage != nil || session.recorder.errorMessage != nil || flashcards.lastError != nil }
+    private var hasError: Bool { errorMessage != nil || session.recorder.errorMessage != nil }
 
     private func enter(_ mode: EditorMode) {
         guard !isPresentingModal else { return }

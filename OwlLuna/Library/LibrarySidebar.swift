@@ -8,7 +8,7 @@ struct LibrarySidebar: View {
     var hideSidebar: (() -> Void)?
     @Environment(LibraryStore.self) private var store
     @Environment(LibraryChangeCenter.self) private var changes
-    @Environment(\.undoManager) private var undoManager
+    @Environment(\.libraryUndo) private var undoManager
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

@@ -32,7 +32,7 @@ struct NotebookCoverItem: View {
     @Environment(LibraryStore.self) private var store
     @Environment(LibraryChangeCenter.self) private var changes
     @Environment(AppModel.self) private var app: AppModel?
-    @Environment(\.undoManager) private var undoManager
+    @Environment(\.libraryUndo) private var undoManager
 
     var body: some View {
         let renderWidth = ShelfMetrics.renderWidth(for: width)

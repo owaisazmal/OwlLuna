@@ -1,6 +1,11 @@
 import SwiftUI
 import SwiftData
 
+extension EnvironmentValues {
+    /// What ⌘Z undoes in the library. In the window's own undo the system would find it from inside a notebook too.
+    @Entry var libraryUndo: UndoManager?
+}
+
 /// The window's library changes: each one is undoable (the slip, ⌘Z), and permanent deletes wait for a confirmation.
 @MainActor
 @Observable

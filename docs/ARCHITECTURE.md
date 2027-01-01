@@ -266,7 +266,7 @@ Widget links (`owlluna://today`, `quicknote`, `continue`, `notebook/<id>`) and A
 
 A drag carries a `PageReference` whose `stack` lists every page lifted. A drag's preview is drawn once, so the tiles leave their thumbnails in `PageImages`, which holds them weakly. When the page on show is deleted, `PageStackController.relayout` shows the nearest page after it that stays, else the one before.
 
-The editor's `ResponderAnchor` stays first responder under a sheet, so SwiftUI shortcuts inside the sheet never fire. A text box or Find's field being typed in waits instead: behind a sheet or a card `setModalShowing` takes the keys from it, and gives them and its caret back after (`waitingField`). A copy, a deletion, a selection of pages or an export made meanwhile first puts the box down with the words typed so far (`finishTyping`). Behind a card from outside the editor, such as the one for a PDF from another app, no key reaches a notebook (`EditorWindow.isBehindSheet`). `PageSelectionKeys` takes first responder while selecting, for ⌘A, Delete, Escape and ⌘Z, and hands it back through `reclaimKeys()`. A Shift-click is read from the touch's `modifierFlags` by a recogniser on the window (`ShiftProbe`) that never takes a touch. When a card closes while another waits, SwiftUI puts the other in its place and never calls `onDismiss`, so what a card or a notice was closed for is also done when its content goes (`PanelPresenter`). The rail of an iPhone Duo goes and comes back in a turn. The pages don't take the keys then while Find's field is typed in (`toolTrayDidChange`).
+The editor's `ResponderAnchor` stays first responder under a sheet, so SwiftUI shortcuts inside the sheet never fire. A text box or Find's field being typed in waits instead: behind a sheet or a card `setModalShowing` takes the keys from it, and gives them and its caret back after (`waitingField`). A copy, a deletion, a selection of pages or an export made meanwhile first puts the box down with the words typed so far (`finishTyping`). Behind a card from outside the editor, such as the one for a PDF from another app, no key reaches a notebook (`EditorWindow.isBehindSheet`). ⌘Z goes on working under a sheet, because the navigator needs it for a deleted page, but not behind a notice (`NoticeMark`). `PageSelectionKeys` takes first responder while selecting, for ⌘A, Delete, Escape and ⌘Z, and hands it back through `reclaimKeys()`. A Shift-click is read from the touch's `modifierFlags` by a recogniser on the window (`ShiftProbe`) that never takes a touch. When a card closes while another waits, SwiftUI puts the other in its place and never calls `onDismiss`, so what a card or a notice was closed for is also done when its content goes (`PanelPresenter`). The rail of an iPhone Duo goes and comes back in a turn. The pages don't take the keys then while Find's field is typed in (`toolTrayDidChange`).
 
 ## Folders inside folders
 
@@ -281,6 +281,12 @@ The folders inside the open one are slipcases (`Slipcase`), drawn by `CoverRende
 Notebook tags are `library.tags` in the manifest and page tags are `tags` on the page, both extra fields so older builds keep them. Page tags aren't part of `appearanceKey`, so tagging never re-renders a thumbnail. `Tags.key` folds case and accents, so two spellings are one tag. There is no table of tags: the sidebar counts them from the index's `tagsRaw` and `pageTagsRaw`.
 
 Smart shelves are saved filters (`TagRule`) in `Library/smart-shelves.json` (`SmartShelfFile`). Each shelf stamps `changedAt`, and a save applies only changed shelves to the file as it stands (`SmartShelfFile.apply`), so one a sync brought in meanwhile survives.
+
+## Errors and Undo in the library
+
+The library lies under an open notebook, and a notice presented from there would take the notebook off the screen. So `EditorWindow` and the stores keep what went wrong, and `.libraryNotices` tells it over whichever of the two is in front, once nothing else is presented.
+
+The library's changes have an `UndoManager` of their own (`libraryUndo`). The system's Undo climbs as far as the window's, and would undo them from inside a notebook. The shelf holds the keys for it (`SearchActivator`). A list of places with no shelf beside it has shortcuts instead (`LibraryUndoKeys`), so that the arrow keys stay with the list.
 
 ## Two notebooks in one window
 
@@ -455,6 +461,8 @@ All three targets build in the Swift 6 language mode with no warnings. What matt
 ## Colour and accessibility
 
 Small labels use `textSecondary`, which keeps 7:1 in light, dark and Increase Contrast, so anti-aliased small text clears Apple's audit (`DesignTokenTests`); `inkSecondary` is for decoration and large text only.
+
+VoiceOver presses a `Button` past its `PrimitiveButtonStyle`. So the styles that close a card before their button's work hand that press out (`handsOut`), and the card puts it on the button for VoiceOver (`pressable`).
 
 `AccessibilityAuditUITests` runs Apple's full audit over the library, the editor's modes and the sheets, in light and dark with and without Increase Contrast (`-increaseContrast`), then at a large text size. Reports it makes whatever the colours, such as text on system glass bars, are logged rather than failed. It runs in portrait, because in landscape the iPadOS 27 simulator hands it a rotated screenshot. Layouts that change with text size use `AnyLayout`, not `ViewThatFits`, whose two copies of the text read as partly unscaled, and no text uses `caption2` for the same reason.
 

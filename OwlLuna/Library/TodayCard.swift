@@ -11,6 +11,7 @@ struct DeskCards: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(FlashcardLibrary.self) private var flashcards
+    @Environment(EditorWindow.self) private var window
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
@@ -23,7 +24,6 @@ struct DeskCards: View {
     @State private var resurfaced: Resurfaced?
     @State private var width: CGFloat = 0
     @State private var newJournalID = UUID()
-    @State private var failure: String?
     @State private var isOpening = false
 
     private var journal: NotebookRecord? {
@@ -88,7 +88,6 @@ struct DeskCards: View {
             StartJournalCard(today: today, zoomID: "today-\(newJournalID.uuidString)", zoomNamespace: zoomNamespace, asRow: asRows,
                              action: startJournal) { promptHidden = true }
                 .keepsDayCurrent($today, scenePhase: scenePhase)
-                .notice("The journal couldn't be created", message: $failure)
         }
     }
 
@@ -146,7 +145,7 @@ struct DeskCards: View {
                 onOpen(journal, journal.firstPageID, "today-\(id.uuidString)")
                 newJournalID = UUID()
             } catch {
-                failure = error.localizedDescription
+                window.journalError = error.localizedDescription
             }
         }
     }

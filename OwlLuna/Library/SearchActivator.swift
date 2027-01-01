@@ -5,7 +5,7 @@ struct SearchActivator: UIViewRepresentable {
     let isSearching: Bool
     let isCovered: Bool
     let onFind: () -> Void
-    @Environment(\.undoManager) private var undoManager
+    @Environment(\.libraryUndo) private var undoManager
     @Environment(AppModel.self) private var app: AppModel?
 
     func makeUIView(context: Context) -> ActivatorView { ActivatorView() }
@@ -43,9 +43,13 @@ struct SearchActivator: UIViewRepresentable {
         weak var libraryUndoManager: UndoManager?
 
         override var canBecomeFirstResponder: Bool { !isCovered }
+        override var undoManager: UndoManager? { isHeldBack ? nil : libraryUndoManager }
+
+        /// Behind a sheet or a notice nothing is looked for or undone.
+        private var isHeldBack: Bool { isCovered || NoticeMark.isOut(in: window) }
 
         override var keyCommands: [UIKeyCommand]? {
-            guard !isCovered else { return [] }
+            guard !isHeldBack else { return [] }
             let commands = [
                 UIKeyCommand(title: String(localized: "Search Library"), action: #selector(findRequested), input: "f", modifierFlags: .command),
                 UIKeyCommand(title: String(localized: "Undo"), action: #selector(undoLibraryChange), input: "z", modifierFlags: .command),
@@ -55,19 +59,19 @@ struct SearchActivator: UIViewRepresentable {
             return commands
         }
 
-        @objc private func findRequested() { if !isCovered { onFind?() } }
+        @objc private func findRequested() { if !isHeldBack { onFind?() } }
 
-        @objc private func undoLibraryChange() { libraryUndoManager?.undo() }
+        @objc private func undoLibraryChange() { if !isHeldBack { libraryUndoManager?.undo() } }
 
-        @objc private func redoLibraryChange() { libraryUndoManager?.redo() }
+        @objc private func redoLibraryChange() { if !isHeldBack { libraryUndoManager?.redo() } }
 
         override func find(_ sender: Any?) { findRequested() }
 
         override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
             switch action {
-            case #selector(undoLibraryChange): !isCovered && libraryUndoManager?.canUndo == true
-            case #selector(redoLibraryChange): !isCovered && libraryUndoManager?.canRedo == true
-            default: (action == #selector(find(_:)) && !isCovered) || super.canPerformAction(action, withSender: sender)
+            case #selector(undoLibraryChange): !isHeldBack && libraryUndoManager?.canUndo == true
+            case #selector(redoLibraryChange): !isHeldBack && libraryUndoManager?.canRedo == true
+            default: (action == #selector(find(_:)) && !isHeldBack) || super.canPerformAction(action, withSender: sender)
             }
         }
 
@@ -90,6 +94,22 @@ struct SearchActivator: UIViewRepresentable {
             if let field = UIResponder.current as? UIView, field is UITextInput, field.window === window { return }
             becomeFirstResponder()
         }
+    }
+}
+
+/// ⌘Z and ⇧⌘Z for the list of places where no shelf stands beside it. Holding the keys there would take the arrows from the list.
+struct LibraryUndoKeys: View {
+    @Environment(\.libraryUndo) private var libraryUndo
+    @State private var front = FrontSpot()
+
+    var body: some View {
+        Group {
+            Button("Undo") { if front.isFront { libraryUndo?.undo() } }.keyboardShortcut("z", modifiers: .command)
+            Button("Redo") { if front.isFront { libraryUndo?.redo() } }.keyboardShortcut("z", modifiers: [.command, .shift])
+        }
+        .hidden()
+        .accessibilityHidden(true)
+        .background { FrontProbe(spot: front) }
     }
 }
 

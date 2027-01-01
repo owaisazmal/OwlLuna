@@ -660,6 +660,17 @@ Only checked in the simulator and in tests. A Shift-click and Escape have never 
 
 Expect: a tap ticks a page and never opens it. The selected pages travel as one stack with their count and land together, in their order, where the mustard rule shows. Move leaves them selected and the grid scrolls to them. Each action is one Undo, and deleting the page on show leaves the editor on the page that took its place. Shift-click ticks the whole run, and Escape stops selecting with the navigator still open. At large text every row has a box, and on an iPhone the foot bar shows symbols.
 
+## Menus, errors and Undo
+
+Only checked in tests, which press a button the way VoiceOver does and send the keys from inside the app. Neither VoiceOver nor a real keyboard has been tried.
+
+1. With VoiceOver on, choose another order from Sort, then New › New Folder… and Cancel. In a notebook choose ⋯ › Delete Page, then Cancel.
+2. Import PDF… a text file renamed to .pdf, and choose OK. Then a locked PDF, with a wrong password first.
+3. With a keyboard attached, delete a notebook, open one you haven't changed since, and press ⌘Z. Press it again with the page navigator open, and with "Delete this page?" on the screen. Go back to the library and press it there.
+4. On an iPhone with a keyboard, go back to the list of places, delete a folder and press ⌘Z. Then choose a place with the arrow keys and Return.
+
+Expect: each menu and notice closes, what you chose is done once, and VoiceOver goes on to what is in front. It says that the password didn't work. In the notebook ⌘Z leaves the deleted notebook alone, and in the library it brings it back, as it does the folder.
+
 ## Whiteboards
 
 A board has only been laid out at 5× in the simulator, never written on with a Pencil.

@@ -30,6 +30,7 @@ struct LibraryRootView: View {
     @Environment(LaunchCurtain.self) private var curtain: LaunchCurtain?
     @State private var sceneID: String?
     @State private var changes = LibraryChangeCenter()
+    @State private var libraryUndo = UndoManager()
     @State private var openingToday = false
     @State private var triedRestore = false
     @State private var performingAction = false
@@ -118,6 +119,7 @@ struct LibraryRootView: View {
                         LibrarySidebar(scope: chosenScope, showingSettings: Binding(get: { false }, set: { if $0 { openSettingsFromShelves() } }),
                                        hideSidebar: { showingShelves = false })
                     }
+                    .background(LibraryUndoKeys())
                     .environment(changes)
                     .presentationCornerRadius(Radius.sheet)
                     .appModels()
@@ -126,6 +128,7 @@ struct LibraryRootView: View {
         } else {
             NavigationSplitView {
                 LibrarySidebar(scope: chosenScope, showingSettings: $showingSettings, hideSidebar: hidesSidebar ? { sidebar.toggle() } : nil)
+                    .background { if sizeClass == .compact, scope == nil, libraryInFront { LibraryUndoKeys() } }
             } detail: {
                 NavigationStack {
                     shelf.modifier(BoardSidebarToggle(shows: sizeClass == .regular && !sidebarBeside) { sidebar.toggle() })
@@ -178,7 +181,9 @@ struct LibraryRootView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rootWidth = $0 }
             .tint(Color.accentColor)
             .environment(changes)
+            .environment(\.libraryUndo, libraryUndo)
             .environment(shelfRequests)
+            .environment(window)
             .accessibilityHidden(editorCoversLibrary)
             .disabled(editorCoversLibrary)
             .onChange(of: strip) { old, new in turning = old != nil && new == nil }
@@ -201,8 +206,10 @@ struct LibraryRootView: View {
         .animation(.easeInOut(duration: 0.18), value: open)
         .incomingPDFs(incoming, active: !usesZoom || open == nil, leading: sidebarWidth, clearsSearch: open == nil,
                       edge: open == nil ? .bottom : .top)
+        .libraryNotices(window, active: !usesZoom || open == nil)
         .editorCover($open, enabled: usesZoom, window: window) { item in
             EditorPanes(primary: item, sceneID: sceneID) { open = nil }
+                .libraryNotices(window, active: true)
                 .environment(window)
                 .appModels(app)
                 .risesIntoTitlebar()
@@ -234,7 +241,6 @@ struct LibraryRootView: View {
                 if case .success(let files) = result { incoming.bringIn(files, shelf: folder?.id, store: store) }
             }
         }
-        .notice("The note couldn't be created", message: $window.quickNoteError)
         .onChange(of: app.sync.question, initial: true) { _, question in syncQuestion = question }
         .notice(Text(SyncQuestion.title(syncQuestion ?? .firstSync)),
                 // Taken down because something came in front of the library, the question still stands for when it is back.

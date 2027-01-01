@@ -692,6 +692,7 @@ final class PaneKeysTests: XCTestCase {
         if beside { editors.beside = OpenNotebook(id: documents[1].id) }
         editors.active = documents[worked].id
         let panes = UIHostingController(rootView: EditorPanes(primary: OpenNotebook(id: documents[0].id), sceneID: "a") { self.wentBack = true }
+            .libraryNotices(editors, active: true)
             .environment(store).environment(cards).environment(WritingActivity(root: root)).environment(editors).modelContainer(container))
         let window = try PagesOnScreen.window(self, panes, size: PagesOnScreen.landscape)
         addTeardownBlock { @MainActor in window.rootViewController = nil }

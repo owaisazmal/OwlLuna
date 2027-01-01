@@ -185,7 +185,7 @@ struct PageSelectionKeys: UIViewRepresentable {
         weak var documentUndo: UndoManager?
 
         override var canBecomeFirstResponder: Bool { true }
-        override var undoManager: UndoManager? { documentUndo ?? super.undoManager }
+        override var undoManager: UndoManager? { NoticeMark.isOut(in: window) ? nil : documentUndo ?? super.undoManager }
 
         private var isCovered: Bool {
             var responder = next

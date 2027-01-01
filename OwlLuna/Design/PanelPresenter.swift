@@ -278,6 +278,24 @@ private struct PanelStage<Panel: View>: View {
     }
 }
 
+/// Stands behind each notice, so whatever has the keys under it can tell that one is out and leave ⌘Z alone.
+final class NoticeMark: UIView {
+    private static let marks = NSHashTable<NoticeMark>.weakObjects()
+
+    static func isOut(in window: UIWindow?) -> Bool { window != nil && marks.allObjects.contains { $0.window === window } }
+
+    fileprivate struct Placed: UIViewRepresentable {
+        func makeUIView(context: Context) -> NoticeMark {
+            let mark = NoticeMark()
+            mark.isUserInteractionEnabled = false
+            NoticeMark.marks.add(mark)
+            return mark
+        }
+
+        func updateUIView(_ mark: NoticeMark, context: Context) {}
+    }
+}
+
 /// Dims what is behind a notice and holds the notice in the middle of what the keyboard leaves.
 private struct NoticeStage<Panel: View>: View {
     @ViewBuilder var panel: () -> Panel
@@ -288,7 +306,7 @@ private struct NoticeStage<Panel: View>: View {
             .padding(Space.x4)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .opacity(shown ? 1 : 0)
-            .background { Color.black.opacity(shown ? 0.35 : 0).ignoresSafeArea() }
+            .background { Color.black.opacity(shown ? 0.35 : 0).background(NoticeMark.Placed()).ignoresSafeArea() }
             .accessibilityElement(children: .contain)
             .onAppear { withAnimation(Motion.quick) { shown = true } }
     }
@@ -340,6 +358,42 @@ extension UIView {
         var responder = next
         while let current = responder, !(current is UIViewController) { responder = current.next }
         return (responder as? UIViewController)?.viewIfLoaded
+    }
+}
+
+// MARK: VoiceOver
+
+/// What a tap on a card's button does, for VoiceOver to do too.
+@MainActor
+private final class CardPress {
+    var action: (() -> Void)?
+}
+
+extension ContainerValues {
+    @Entry fileprivate var cardPress: CardPress?
+}
+
+private struct HandsOutPress: ViewModifier {
+    let press: () -> Void
+    @State private var held = CardPress()
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        held.action = isEnabled ? press : nil
+        return content.containerValue(\.cardPress, held)
+    }
+}
+
+extension View {
+    /// For a style that does more than its button's action, such as closing the card. VoiceOver runs the action alone, past the style.
+    func handsOut(_ press: @escaping () -> Void) -> some View { modifier(HandsOutPress(press: press)) }
+}
+
+extension Subview {
+    /// A card's button, with what its style hands out put on it for VoiceOver.
+    @MainActor @ViewBuilder
+    var pressable: some View {
+        if let press = containerValues.cardPress { accessibilityAction { press.action?() } } else { self }
     }
 }
 

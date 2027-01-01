@@ -44,7 +44,7 @@ struct ThumbIndex: View {
     @Environment(LibraryStore.self) private var store
     @Environment(ShelfRequests.self) private var requests
     @Environment(LibraryChangeCenter.self) private var changes
-    @Environment(\.undoManager) private var undoManager
+    @Environment(\.libraryUndo) private var undoManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \FolderRecord.sortIndex) private var folders: [FolderRecord]
     @Query(filter: #Predicate<NotebookRecord> { $0.deletedAt == nil }) private var notebooks: [NotebookRecord]
