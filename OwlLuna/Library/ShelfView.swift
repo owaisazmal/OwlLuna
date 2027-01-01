@@ -256,6 +256,7 @@ struct ShelfView: View {
         .toolbarTitleDisplayMode(.inline)
         .barGround(.paper)
         .background(SearchActivator(isSearching: searchFocused, isCovered: isCovered) { searchFocused = true })
+        .background { if !isCovered { FindKey { searchFocused = true } } }
         .toolbar { toolbar(visible) }
         .toolbar { if isSelecting, !footInStrip { selectionBar(visible) } }
         .modifier(HiddenBar(hidden: inStrip))
@@ -897,7 +898,8 @@ struct ShelfView: View {
 
     /// A bar without room for the search field would drop it into the overflow menu, so there it sits under the bar.
     private var searchInBar: Bool {
-        guard let fullActionsWidth else { return false }
+        // The Duo's strip has the field, and a second one in the hidden bar would take ⌘F from it.
+        guard !inStrip, let fullActionsWidth else { return false }
         return barRoom >= fullActionsWidth + 308 && !dynamicTypeSize.isAccessibilitySize
     }
 
@@ -1294,7 +1296,7 @@ struct ShelfView: View {
         do {
             let urls = try result.get(), folder = folder, store = store
             guard !urls.isEmpty else { return }
-            let run = pdfImport.flatMap { $0.isFinished ? nil : $0 } ?? PDFImportRun()
+            let run = pdfImport.flatMap { $0.takesMore ? $0 : nil } ?? PDFImportRun()
             pdfImport = run
             run.add(urls) { url, password, progress in
                 defer { IncomingPDFs.discard(url) }

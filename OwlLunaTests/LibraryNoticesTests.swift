@@ -146,6 +146,8 @@ final class LibraryNoticesTests: XCTestCase {
     func testUndoInANotebookLeavesTheLibraryAsItIs() async throws {
         try await openTheLibrary()
         try changeTheLibrary()
+        await PagesOnScreen.pass(0.1)
+        try changeTheLibrary()
         try await openTheNotebook()
         let document = try document, page = document.pages[0].id, below = screens
         document.setBookmark("One", forPage: page)
@@ -165,20 +167,29 @@ final class LibraryNoticesTests: XCTestCase {
         XCTAssertEqual(change.undone, 0, "with nothing left to undo in the notebook")
 
         NotificationCenter.default.post(name: .owlLunaCloseEditor, object: id)
-        await waitUntil(20) { self.screens == 1 && self.holder is SearchActivator.ActivatorView && self.command("z", .command) != nil }
-        XCTAssertTrue(press("z", .command))
-        XCTAssertEqual(change.undone, 1, "it waits in the library")
+        await waitUntil(20) { self.screens == 1 && self.isSettled }
+        for round in 1...2 {
+            // With a keyboard attached the list of places takes the keys from the shelf about a second later.
+            await PagesOnScreen.pass(round == 1 ? 0.3 : 1.2)
+            XCTAssertTrue(press("z", .command))
+            XCTAssertEqual(change.undone, round, "it waits in the library")
+        }
+        XCTAssertTrue(press("f", .command))
+        await waitUntil(5) { self.holder is UITextField }
+        XCTAssertTrue(holder is UITextField, "and ⌘F goes to its search field")
     }
 
     func testUndoDoesNothingBehindANotice() async throws {
         try await openTheLibrary()
         try changeTheLibrary()
         try await failToSave()
-        await waitUntil(10) { self.screens == 2 && self.isSettled && self.command("z", .command) == nil }
-        XCTAssertNil(command("z", .command))
-        XCTAssertNil(command("f", .command), "nothing is searched for there either")
+        await waitUntil(10) { self.screens == 2 && self.isSettled }
+        _ = press("z", .command)
+        _ = press("f", .command)
         undoAsTheSystemDoes()
+        await PagesOnScreen.pass(0.3)
         XCTAssertEqual(change.undone, 0, "in the library")
+        XCTAssertFalse(holder is UITextField, "nothing is searched for there either")
         try front?.pressEscape()
         await waitUntil(10) { self.screens == 1 && self.command("z", .command) != nil }
 
@@ -211,7 +222,6 @@ final class LibraryNoticesTests: XCTestCase {
         guard let pile = controllers(in: window.rootViewController).compactMap({ $0 as? UINavigationController }).first(where: { $0.viewControllers.count > 1 }) else {
             throw XCTSkip("This iPhone has the places in its bar.")
         }
-        XCTAssertFalse(screenHas("z", .command), "on a shelf, what holds the keys has it")
         pile.popViewController(animated: true)
         await waitUntil(10) { shelf.window == nil && self.screenHas("z", .command) }
         XCTAssertNil(shelf.window, "the shelf has gone")
@@ -220,21 +230,112 @@ final class LibraryNoticesTests: XCTestCase {
         XCTAssertTrue(screenHas("z", [.command, .shift]))
     }
 
+    // MARK: Keys
+
+    /// Each of them reached the shelf behind its own menus and sheets, and all but ⌘Z and ⌘F behind a notice too.
+    func testNoKeyReachesTheShelfBehindWhatIsInFront() async throws {
+        try OnScreen.read(self)
+        try await openTheLibrary()
+        try changeTheLibrary()
+        let keys: [(input: String, flags: UIKeyModifierFlags)] = [("z", .command), ("f", .command), ("n", .command), ("n", [.command, .shift]), ("t", .command),
+                                                                 (",", .command), ("s", [.command, .control])]
+        func sidebar() -> Bool { OnScreen.things(in: window)["Hide Sidebar"] != nil }
+        let hadSidebar = sidebar()
+        for cover in ["a menu", "a notice", "a sheet"] {
+            switch cover {
+            case "a menu": XCTAssertTrue(OnScreen.press("Sort", in: window))
+            case "a notice": try await failToSave()
+            default:
+                XCTAssertTrue(OnScreen.press("library.select", in: window))
+                await waitUntil(10) { OnScreen.things(in: self.window)["library.selectAll"] != nil }
+                XCTAssertTrue(OnScreen.press("library.selectAll", in: window))
+                await waitUntil(10) { OnScreen.things(in: self.window)["library.selection.tags"]?.contains { !$0.accessibilityTraits.contains(.notEnabled) } == true }
+                XCTAssertTrue(OnScreen.press("library.selection.tags", in: window))
+            }
+            await waitUntil(10) { self.screens == 2 && self.isSettled }
+            XCTAssertEqual(screens, 2, cover)
+            for key in keys { _ = press(key.input, key.flags) }
+            undoAsTheSystemDoes()
+            await PagesOnScreen.pass(0.5)
+            XCTAssertEqual(change.undone, 0, cover)
+            XCTAssertEqual(screens, 2, "\(cover): nothing opens over it")
+            if cover == "a sheet" { window.rootViewController?.dismiss(animated: false) } else { try front?.pressEscape() }
+            await waitUntil(10) { self.screens == 1 && self.isSettled }
+            await PagesOnScreen.pass(0.8)
+            XCTAssertEqual(screens, 1, "\(cover): nor once it has closed")
+            XCTAssertEqual(sidebar(), hadSidebar, "\(cover): the sidebar stays as it was")
+            XCTAssertEqual(root.packageIDs(), [id], "\(cover): and no note is made")
+        }
+        await waitUntil(10) { self.command("z", .command) != nil }
+        XCTAssertTrue(press("z", .command))
+        XCTAssertEqual(change.undone, 1, "with nothing in front it is undone")
+        XCTAssertTrue(press("n", .command))
+        await waitUntil(10) { self.screens == 2 && self.isSettled }
+        XCTAssertEqual(screens, 2, "and ⌘N opens New Notebook")
+    }
+
+    /// ⌘, has its button in the list of places, which is off the screen on an iPhone and with the sidebar hidden.
+    func testEachKeyWorksOnTheShelfWithNothingInFront() async throws {
+        try OnScreen.read(self)
+        for narrow in [false, true] {
+            try await openTheLibrary(narrow: narrow)
+            func opens(_ input: String, _ flags: UIKeyModifierFlags, _ what: String) async {
+                let name = "\(what), \(narrow ? "narrow" : "wide")"
+                XCTAssertTrue(press(input, flags), name)
+                await waitUntil(10) { self.screens == 2 && self.isSettled }
+                XCTAssertEqual(screens, 2, name)
+                window.rootViewController?.dismiss(animated: false)
+                await waitUntil(10) { self.screens == 1 && self.isSettled && self.command("n", .command) != nil }
+            }
+            func sidebar() -> Bool { OnScreen.things(in: window)["Hide Sidebar"] != nil }
+            await opens(",", .command, "Settings")
+            await opens("n", .command, "New Notebook")
+            if window.traitCollection.horizontalSizeClass == .regular {
+                let before = sidebar()
+                for now in [!before, before] {
+                    XCTAssertTrue(press("s", [.command, .control]))
+                    await waitUntil(10) { sidebar() == now }
+                    XCTAssertEqual(sidebar(), now, "the sidebar comes and goes")
+                    await PagesOnScreen.pass(0.5)
+                    await opens(",", .command, "Settings with the sidebar \(now ? "showing" : "hidden")")
+                    await opens("n", .command, "New Notebook with the sidebar \(now ? "showing" : "hidden")")
+                }
+            }
+            XCTAssertTrue(press("f", .command))
+            await waitUntil(10) { self.holder is UITextField }
+            XCTAssertTrue(holder is UITextField, "the search field has the keys")
+            holder?.resignFirstResponder()
+            await waitUntil(10) { !(self.holder is UITextField) && self.command("t", .command) != nil }
+            XCTAssertTrue(press(narrow ? "t" : "n", narrow ? .command : [.command, .shift]))
+            await waitUntil(20) { self.root.packageIDs().count == 2 && self.screens == 2 && self.isSettled }
+            XCTAssertEqual(root.packageIDs().count, 2, narrow ? "today's page is made" : "a note is made")
+            XCTAssertEqual(screens, 2, "and opened")
+            window.rootViewController = nil
+        }
+    }
+
     // MARK: PDFs coming in
 
     @Observable
-    fileprivate final class Shown { var isOpen = false }
+    fileprivate final class Shown {
+        var isOpen = false
+        var isLeaving = false
+    }
 
     /// The library and a notebook over it, as far as its notices go.
     fileprivate struct Screens: View {
         let editors: EditorWindow
         let app: AppModel
+        var desk = IncomingPDFDesk()
         @Bindable var shown: Shown
 
         var body: some View {
             Color.white
-                .libraryNotices(editors, active: !shown.isOpen)
-                .fullScreenCover(isPresented: $shown.isOpen) { Color.gray.libraryNotices(editors, active: true).appModels(app) }
+                .incomingPDFs(desk, active: !shown.isOpen && !shown.isLeaving)
+                .libraryNotices(editors, desk, active: !shown.isOpen && !shown.isLeaving)
+                .fullScreenCover(isPresented: $shown.isOpen) {
+                    Color.gray.libraryNotices(editors, desk, active: true).incomingPDFs(desk, active: true, edge: .top).appModels(app)
+                }
                 .appModels(app)
         }
     }
@@ -273,21 +374,23 @@ final class LibraryNoticesTests: XCTestCase {
         let editors = EditorWindow(), shown = Shown(), run = PDFImportRun()
         app = AppModel(root: temporaryRoot(self))
         Self.kept.append(app!)
-        show(Screens(editors: editors, app: app, shown: shown))
-        for what in ["an error", "a PDF"] {
-            func isLeft() -> Bool { editors.shelfError != nil || editors.shelfImport?.hasNews == true }
+        let desk = IncomingPDFDesk()
+        show(Screens(editors: editors, app: app, desk: desk, shown: shown))
+        for what in ["an error", "a PDF", "a PDF for a notebook", "the file of a notebook"] {
+            func isLeft() -> Bool { editors.shelfError != nil || editors.shelfImport?.hasNews == true || desk.isAsking }
             shown.isOpen = true
             await waitUntil(10) { self.screens == 2 && self.isSettled }
-            if what == "a PDF" {
+            switch what {
+            case "an error": editors.shelfError = "The device is full."
+            case "a PDF":
                 editors.shelfImport = run
                 run.add([URL(filePath: "/Notes.pdf")]) { _, _, _ in throw ImportError.invalidPDF }
-            } else {
-                editors.shelfError = "The device is full."
+            case "a PDF for a notebook": try await sharePDF(with: desk)
+            default: desk.bringIn([try file("Notes.owlluna")], shelf: nil, store: app.library)
             }
             await waitUntil(10) { self.screens == 3 && self.isSettled }
             XCTAssertEqual(screens, 3, what)
-            shown.isOpen = false
-            await waitUntil(10) { self.screens == 1 }
+            await close(shown)
             await waitUntil(10) { self.screens == 2 && self.isSettled }
             XCTAssertEqual(screens, 2, "\(what): nobody has pressed OK yet")
             XCTAssertTrue(isLeft(), what)
@@ -295,6 +398,51 @@ final class LibraryNoticesTests: XCTestCase {
             await waitUntil(10) { self.screens == 1 && !isLeft() }
             XCTAssertFalse(isLeft(), what)
         }
+    }
+
+    func testALockedPDFForANotebookIsAskedAboutAgainInTheLibrary() async throws {
+        let shown = Shown(), desk = IncomingPDFDesk()
+        app = AppModel(root: temporaryRoot(self))
+        Self.kept.append(app!)
+        show(Screens(editors: EditorWindow(), app: app, desk: desk, shown: shown))
+        shown.isOpen = true
+        await waitUntil(10) { self.screens == 2 && self.isSettled }
+        let notebook = try await sharePDF(with: desk, password: "secret")
+        await waitUntil(10) { self.screens == 3 && self.isSettled }
+        XCTAssertEqual(screens, 3, "asked over the notebook")
+        await close(shown)
+        await waitUntil(10) { self.screens == 2 && self.isSettled }
+        XCTAssertEqual(screens, 2, "then over the library")
+        XCTAssertNotNil(desk.run?.asking, "it wasn't skipped")
+        desk.run?.answer("secret")
+        await waitUntil(10) { self.screens == 1 && desk.added != nil }
+        XCTAssertEqual(desk.added?.notebook, notebook, "its pages are in")
+        XCTAssertNil(desk.run)
+    }
+
+    /// Those of the first were never told when others came before OK.
+    func testWhatDidntComeInIsToldWithWhatIsPickedMeanwhile() async throws {
+        try OnScreen.read(self)
+        let desk = IncomingPDFDesk()
+        app = AppModel(root: temporaryRoot(self))
+        Self.kept.append(app!)
+        show(Screens(editors: EditorWindow(), app: app, desk: desk, shown: Shown()))
+        // The chooser for the second is still up as the first ends.
+        let chooser = UIViewController()
+        window.rootViewController?.present(chooser, animated: false)
+        for name in ["One", "Two"] {
+            desk.bringIn([try file("\(name).owlluna")], shelf: nil, store: app.library)
+            await waitUntil(10) { desk.notebookRun?.isFinished == true }
+        }
+        XCTAssertEqual(desk.notebookRun?.missed.map(\.name), ["One", "Two"])
+        chooser.dismiss(animated: false)
+        await waitUntil(10) { self.screens == 2 && self.isSettled && self.front !== chooser }
+        let words = OnScreen.things(in: try XCTUnwrap(front?.view)).keys
+        for name in ["One", "Two"] { XCTAssertTrue(words.contains { $0.contains(name) }, "\(name) in \(words.sorted())") }
+        try front?.pressEscape()
+        await waitUntil(10) { self.screens == 1 && desk.notebookRun == nil }
+        XCTAssertEqual(screens, 1, "told once")
+        XCTAssertNil(desk.notebookRun)
     }
 
     func testAPDFThatDidntComeInIsToldInFront() async throws {
@@ -310,7 +458,7 @@ final class LibraryNoticesTests: XCTestCase {
             await waitUntil(10) { self.screens == below + 1 && self.isSettled }
             XCTAssertEqual(screens, below + 1, "open \(open)")
             try front?.pressEscape()
-            await waitUntil(10) { self.screens == below && editors.shelfImport == nil }
+            await waitUntil(10) { self.screens == below && editors.shelfImport == nil && editors.toldOver == nil }
             XCTAssertNil(editors.shelfImport, "open \(open): told once")
             XCTAssertNil(editors.toldOver, "open \(open)")
             window.rootViewController = nil
@@ -318,6 +466,40 @@ final class LibraryNoticesTests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// A file that is no PDF and no notebook, or a PDF with a password.
+    private func file(_ name: String, password: String? = nil) throws -> URL {
+        let url = temporaryRoot(self).url.appending(path: name)
+        guard let password else {
+            try Data("not one".utf8).write(to: url)
+            return url
+        }
+        let format = UIGraphicsPDFRendererFormat()
+        format.documentInfo = [kCGPDFContextUserPassword as String: password, kCGPDFContextOwnerPassword as String: password]
+        try UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 200), format: format).writePDF(to: url) { $0.beginPage() }
+        return url
+    }
+
+    /// Shares a PDF from another app and picks a notebook for it. Without a password it is one that can't be read.
+    @discardableResult
+    private func sharePDF(with desk: IncomingPDFDesk, password: String? = nil) async throws -> UUID {
+        let manifest = NotebookManifest(title: "Shared", defaults: PageDefaults(template: .blank, paperColor: .white, pageSize: .letter), pages: [PagesOnScreen.letter])
+        try await NotebookPackage(root: app.root, id: manifest.id).create(manifest)
+        app.library.index(manifest)
+        desk.receive([try file("Lab Sheet.pdf", password: password)], store: app.library)
+        desk.add(to: manifest.id, title: manifest.title, store: app.library)
+        return manifest.id
+    }
+
+    /// As in the app, the notebook is on its way out before the library has its notices back.
+    private func close(_ shown: Shown) async {
+        let notebook = chain[1]
+        shown.isLeaving = true
+        shown.isOpen = false
+        await waitUntil(10) { self.screens == 1 || notebook.isBeingDismissed }
+        shown.isLeaving = false
+        await waitUntil(10) { self.screens == 1 || self.chain[1] !== notebook }
+    }
 
     private func show(_ view: some View, narrow: Bool = false) {
         window = try? PagesOnScreen.window(self, UIHostingController(rootView: view), size: narrow ? CGSize(width: 390, height: 844) : PagesOnScreen.landscape)
@@ -408,9 +590,9 @@ final class LibraryNoticesTests: XCTestCase {
     private var front: UIViewController? { chain.last }
     private var isSettled: Bool { chain.allSatisfy { !$0.isBeingPresented && !$0.isBeingDismissed } }
 
-    /// The command for a key, from what has the keys up to the window.
+    /// The command for a key, from what has the keys, or else iPadOS's focus, up to the window.
     private func command(_ input: String, _ flags: UIKeyModifierFlags) -> UIKeyCommand? {
-        var next: UIResponder? = holder
+        var next = keysGoTo
         while let responder = next, !(responder is UIApplication) {
             if let command = responder.keyCommands?.first(where: { $0.input == input && $0.modifierFlags == flags }) { return command }
             next = responder.next
@@ -418,13 +600,15 @@ final class LibraryNoticesTests: XCTestCase {
         return nil
     }
 
+    private var keysGoTo: UIResponder? { holder ?? UIFocusSystem.focusSystem(for: window)?.focusedItem as? UIResponder ?? front?.view }
+
     /// Whether the screen itself has a key, with nobody holding the keys for it.
     private func screenHas(_ input: String, _ flags: UIKeyModifierFlags) -> Bool {
         controllers(in: window.rootViewController).contains { $0.keyCommands?.contains { $0.input == input && $0.modifierFlags == flags } == true }
     }
 
     private func press(_ input: String, _ flags: UIKeyModifierFlags) -> Bool {
-        guard let command = command(input, flags), let action = command.action else { return false }
-        return UIApplication.shared.sendAction(action, to: nil, from: command, for: nil)
+        guard let command = command(input, flags), let action = command.action, let taker = keysGoTo?.target(forAction: action, withSender: command) else { return false }
+        return UIApplication.shared.sendAction(action, to: taker, from: command, for: nil)
     }
 }

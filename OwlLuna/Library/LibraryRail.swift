@@ -49,6 +49,7 @@ struct ThumbIndex: View {
     @Query(sort: \FolderRecord.sortIndex) private var folders: [FolderRecord]
     @Query(filter: #Predicate<NotebookRecord> { $0.deletedAt == nil }) private var notebooks: [NotebookRecord]
     @State private var adding = false
+    @State private var front = FrontSpot()
     /// The ends of the band's row that tabs run on past.
     @State private var hidden: Edge.Set = []
 
@@ -68,6 +69,7 @@ struct ThumbIndex: View {
             }
         }
         .dynamicTypeSize(...barTextLimit)
+        .background { FrontProbe(spot: front) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Shelves"))
     }
@@ -150,7 +152,7 @@ struct ThumbIndex: View {
         Button(action: onShelves) { Label("Shelves", systemImage: "sidebar.leading") }
             .accessibilityHint(Text("Shows every shelf, to add, rename or move them"))
             .accessibilityIdentifier("index.shelves")
-        Button(action: onSettings) { Label("Settings", systemImage: "gearshape") }
+        Button { if front.isFront { onSettings() } } label: { Label("Settings", systemImage: "gearshape") }
             .keyboardShortcut(",", modifiers: .command)
             .accessibilityIdentifier("index.settings")
     }

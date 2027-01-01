@@ -58,10 +58,7 @@ struct CardReview: View {
             Button("Cancel", role: .cancel) {}
             Button("Delete Flashcard", role: .destructive, action: deleteCurrent)
         }
-        .notice("Something went wrong", isPresented: Binding(get: { library.lastError != nil }, set: { if !$0 { library.clearError() } }),
-                message: Text(library.lastError ?? "")) {
-            Button("OK", role: .cancel) {}
-        }
+        .notice("Something went wrong", message: Binding(get: { library.lastError }, set: { _ in library.clearError() }))
     }
 
     // MARK: Header

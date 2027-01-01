@@ -284,9 +284,9 @@ Smart shelves are saved filters (`TagRule`) in `Library/smart-shelves.json` (`Sm
 
 ## Errors and Undo in the library
 
-The library lies under an open notebook, and a notice presented from there would take the notebook off the screen. So `EditorWindow` and the stores keep what went wrong, and `.libraryNotices` tells it over whichever of the two is in front, once nothing else is presented.
+The library lies under an open notebook, and a notice presented from there would take the notebook off the screen. So `EditorWindow` and the stores keep what went wrong, and `.libraryNotices` tells it over whichever of the two is in front, once nothing else is presented. PDFs and notebooks coming in are told of there too. An import that has yet to tell what it missed takes what is picked meanwhile, so one notice names them all (`PDFImportRun.takesMore`).
 
-The library's changes have an `UndoManager` of their own (`libraryUndo`). The system's Undo climbs as far as the window's, and would undo them from inside a notebook. The shelf holds the keys for it (`SearchActivator`). A list of places with no shelf beside it has shortcuts instead (`LibraryUndoKeys`), so that the arrow keys stay with the list.
+The library's changes have an `UndoManager` of their own (`libraryUndo`). The system's Undo climbs as far as the window's, and would undo them from inside a notebook. The shelf holds the keys for it (`SearchActivator`), but with a keyboard attached iPadOS hands them to the list of places at an arrow key, or about a second after a notebook closes. So ⌘Z, ⇧⌘Z and ⌘F are SwiftUI shortcuts as well, which work whoever has the keys. Each of the library's shortcuts asks `FrontSpot.isFront` when it is pressed, and does nothing behind a menu, a card, a sheet or a notice.
 
 ## Two notebooks in one window
 
@@ -464,7 +464,7 @@ Small labels use `textSecondary`, which keeps 7:1 in light, dark and Increase Co
 
 VoiceOver presses a `Button` past its `PrimitiveButtonStyle`. So the styles that close a card before their button's work hand that press out (`handsOut`), and the card puts it on the button for VoiceOver (`pressable`).
 
-`AccessibilityAuditUITests` runs Apple's full audit over the library, the editor's modes and the sheets, in light and dark with and without Increase Contrast (`-increaseContrast`), then at a large text size. Reports it makes whatever the colours, such as text on system glass bars, are logged rather than failed. It runs in portrait, because in landscape the iPadOS 27 simulator hands it a rotated screenshot. Layouts that change with text size use `AnyLayout`, not `ViewThatFits`, whose two copies of the text read as partly unscaled, and no text uses `caption2` for the same reason.
+`AccessibilityAuditUITests` runs Apple's full audit over the library, the editor's modes and the sheets, in light and dark with and without Increase Contrast (`-increaseContrast`), then at a large text size. Reports it makes whatever the colours, such as text on system glass bars, are logged rather than failed. It runs in portrait, because in landscape the iPadOS 27 simulator hands it a rotated screenshot. Layouts that change with text size use `AnyLayout`, not `ViewThatFits`, whose two copies of the text read as partly unscaled, and no text uses `caption2` for the same reason. A bar over the page stays one view too: unseen copies behind it find the form that fits (`atTop` in `EditorView`), so what is open on the bar also stays open.
 
 ## Languages
 

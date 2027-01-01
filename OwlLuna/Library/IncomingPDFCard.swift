@@ -37,8 +37,8 @@ final class IncomingPDFDesk {
     @ObservationIgnored var open: (UUID, UUID?) -> Void = { _, _ in }
     @ObservationIgnored var isOnShow: (UUID) -> Bool = { _ in false }
 
-    /// Whether the Card waits for the screen in front to be free. Not while pages from the last are still going in.
-    var waits: Bool { !asking.isEmpty && !showsCard && !showsList && !listing && run?.isFinished != false }
+    /// Whether the Card waits for the screen in front to be free. Not while pages from the last are still going in, or what didn't is still to be told.
+    var waits: Bool { !asking.isEmpty && !showsCard && !showsList && !listing && run?.takesMore != true }
 
     /// Whether the Card, its list or a notice about what is coming in is out.
     var isAsking: Bool { showsCard || showsList || run?.isAsking == true || notebookRun?.isAsking == true }
@@ -102,10 +102,10 @@ final class IncomingPDFDesk {
     /// slip says what came of them. A copy made for the app goes once it is in.
     func bringIn(_ files: [URL], shelf: UUID?, store: LibraryStore) {
         guard !files.isEmpty else { return }
-        // Files that come while others are still coming in join them, and one slip tells of them all.
-        let going = notebookRun.flatMap { $0.isFinished ? nil : $0 }
+        // Files that come while others are still coming in join them, and one slip tells of them all. So does one notice, of any that didn't come in before it was out.
+        let going = notebookRun.flatMap { $0.takesMore ? $0 : nil }, joins = going?.isFinished == false
         let run = going ?? PDFImportRun(noun: .files)
-        if going == nil { notebookTally = Tally() }
+        if !joins { notebookTally = Tally() }
         let tally = notebookTally
         notebookRun = run
         run.add(files) { url, _, progress in
@@ -123,7 +123,7 @@ final class IncomingPDFDesk {
             tally.summary.add(summary)
             tally.files += 1
         }
-        guard going == nil else { return }
+        guard !joins else { return }
         Task {
             await run.finish()
             guard tally.files > 0 else { return }
@@ -370,7 +370,7 @@ private struct IncomingPDFRows: View {
     }
 }
 
-/// Over the screen in front: the pages going in, then the slip saying where they went.
+/// Over the screen in front: the pages going in, then the slip saying where they went. What didn't is for `libraryNotices` to tell.
 private struct IncomingPDFNews: View {
     let desk: IncomingPDFDesk
     let edge: VerticalEdge
@@ -379,8 +379,8 @@ private struct IncomingPDFNews: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let run = desk.run { PDFImportStatus(run: run, edge: edge) { desk.endRun(run) }.id(ObjectIdentifier(run)) }
-            if let run = desk.notebookRun { PDFImportStatus(run: run, edge: edge) { desk.endRun(run) }.id(ObjectIdentifier(run)) }
+            if let run = desk.run { PDFImportThread(run: run, edge: edge).id(run.id) }
+            if let run = desk.notebookRun { PDFImportThread(run: run, edge: edge).id(run.id) }
             ZStack {
                 if let added = desk.added {
                     IncomingPDFSlip(added: added) {

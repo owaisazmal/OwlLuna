@@ -69,6 +69,34 @@ final class NoticeTests: XCTestCase {
         XCTAssertNil(errors.second)
     }
 
+    /// OK on the first cleared both.
+    func testTwoErrorsAboutFlashcardsAreEachTold() async throws {
+        try OnScreen.read(self)
+        let document = try await PagesOnScreen.document(self, [PagesOnScreen.letter]), cards = FlashcardLibrary(root: document.package.root), id = document.id
+        let tape = PageItem(content: .tape(TapeColor.allCases[0]), center: CGPoint(x: 300, y: 200), size: CGSize(width: 160, height: 40))
+        document.updateItems(onPage: document.pages[0].id, actionName: EditorSession.addTextAction) { $0.append(tape) }
+        try show(DeckSheet(session: EditorSession(document: document)).environment(cards))
+        let screen = try XCTUnwrap(window)
+        await waitUntil { OnScreen.things(in: screen)["deck.tape"] != nil }
+        let package = document.package.url.path(percentEncoded: false)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: package)
+        addTeardownBlock { @MainActor in
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: package)
+            await document.flush()
+        }
+        XCTAssertTrue(OnScreen.press("deck.tape", in: screen), "a picture of the page can't be written")
+        let first = try await notice()
+        cards.add([Flashcard(front: .init(text: "Q"), back: .init(text: "A"))], to: id)
+        await cards.flush()
+        XCTAssertNotNil(cards.lastError, "nor can a card")
+        try first.pressEscape()
+        let second = try await notice(after: first)
+        XCTAssertNotNil(cards.lastError, "it is still to be told")
+        try second.pressEscape()
+        await gone()
+        XCTAssertNil(cards.lastError)
+    }
+
     func testAMessageTakenBackTakesItsNoticeWithItAndNotTheNext() async throws {
         try show(ErrorsView(errors: errors))
         errors.first = "First"

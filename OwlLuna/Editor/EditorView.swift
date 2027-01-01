@@ -281,9 +281,11 @@ fileprivate struct EditorContent: View {
     @ScaledMetric(relativeTo: .body) private var findWidth: CGFloat = 260
     @ScaledMetric(relativeTo: .body) private var compactFindWidth: CGFloat = 190
     @State private var bar = BarWidths()
-    /// What the page's ribbons take of the top corner, and how wide the bar over something selected is.
-    @State private var ribbonsSize = CGSize.zero
-    @State private var arrangeWidth: CGFloat = 0
+    /// What the page's ribbons take of the top corner, or in Focus Mode the way out of it, and the size of the bar over what is selected.
+    @State private var cornerSize = CGSize.zero
+    @State private var barSize = CGSize.zero
+    /// How much a bar over the page has to give up to fit, 0 being nothing.
+    @State private var barForm = 0
 
     init(session: EditorSession, isCovered: Bool, width: CGFloat?, close: @escaping () -> Void) {
         self.session = session
@@ -477,12 +479,17 @@ fileprivate struct EditorContent: View {
             .overlay(alignment: side.topCorner) {
                 switch session.mode {
                 case .writing:
-                    if !inStrip, !ribbonsGiveWay {
+                    if !inStrip, !barReachesCorner {
                         ribbons.padding(Edge.Set(side.edge), shapesReachRibbons ? ToolTray.lane : 0)
-                            .onGeometryChange(for: CGSize.self) { $0.size } action: { ribbonsSize = $0 }
+                            .onGeometryChange(for: CGSize.self) { $0.size } action: { cornerSize = $0 }
                             .padding(lane)
                     }
-                case .focus: focusExit.padding(lane)
+                case .focus:
+                    focusExit
+                        .onGeometryChange(for: CGSize.self) { $0.size } action: { cornerSize = $0 }
+                        // It stays in reach, under the bar.
+                        .padding(.top, barReachesCorner ? barSize.height + Space.x2 : 0)
+                        .padding(lane)
                 case .presenting, .replaying, .selecting, .finding, .selectingText: EmptyView()
                 }
             }
@@ -517,7 +524,8 @@ fileprivate struct EditorContent: View {
                               transcript: isCompact || session.replayLines.isEmpty ? nil : !hidesTranscript,
                               toggleTranscript: { withAnimation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion)) { hidesTranscript.toggle() } },
                               done: { enter(.writing) })
-                        .floatingBar()
+                        .floatingBar(gives: true)
+                        .padding(.horizontal, Space.x2)
                         .padding(.bottom, Space.x5)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else if session.isEditingText, session.mode == .writing || session.mode == .focus, !isCovered, let box = session.selectedItem?.text {
@@ -543,14 +551,20 @@ fileprivate struct EditorContent: View {
     private var trayLane: TrayEdge? { session.trayLane(at: Toolbox.shared.edge) }
 
     /// In a narrow pane the bar for caught ink takes the ribbons' place, as it does in Select Ink. One over something selected does where it reaches them, on an iPhone on its side too.
-    private var ribbonsGiveWay: Bool {
-        if isCompact, session.inkSelectionCount > 0 { return true }
-        guard Device.isPhone || isNarrow, session.selection != nil else { return false }
-        return arrangeWidth > roomAcross - ribbonsSize.width * 2
+    private var barReachesCorner: Bool {
+        if isCompact, session.inkSelectionCount > 0, session.mode == .writing { return true }
+        guard Device.isPhone || isNarrow, session.selection != nil || session.inkSelectionCount > 0 else { return false }
+        return barSize.width > roomAcross - (cornerSize.width + Space.x2) * 2
     }
 
     /// How wide the pages are beside the tray's lane and an unfolded iPhone Duo's column of pages.
     private var roomAcross: CGFloat { paneWidth - (showsPagesColumn ? PagesColumn.width : 0) - lane.leading - lane.trailing }
+
+    /// What a bar over the page is offered. Offered the width it has just taken, it could drop words that fit.
+    private var barRoom: CGFloat { max(roomAcross - Space.x2 * 2, 0) }
+
+    /// Too little room for Done to grow with the text: a narrow pane, or an iPhone Duo opened upright, beside its column of pages.
+    private var barIsTight: Bool { isCompact || roomAcross < EditorPanes.narrowWidth }
 
     /// What the tray keeps of the pages' edges, and the strip of shapes under one at the top. A bar that takes the tray's place has its lane too.
     private var lane: EdgeInsets {
@@ -1277,6 +1291,41 @@ fileprivate struct EditorContent: View {
 
     /// Shown while something on the page is selected. A text box and a link add their own controls in front.
     private var arrangeBar: some View {
+        // Tape and a voice note have a button more than the rest, so the text size has two steps down.
+        let sizes: [DynamicTypeSize] = barIsTight ? [.accessibility5, .xLarge, .large] : [.accessibility5]
+        return atTop("Arrange", "editor.arrange.bar", forms: 0...sizes.count - 1) { form, live in
+            AnyView(arrangeButtons(live: live).floatingBar().dynamicTypeSize(...sizes[form]))
+        }
+    }
+
+    /// A bar over the page, in the first of its `forms` that fits. Unseen copies tell which, so that it stays one bar, and what is open on it stays open.
+    /// It stands in the middle of what a tray at a side leaves. With no room there it leans over the tray's lane, as far as it needs to.
+    private func atTop(_ title: LocalizedStringKey, _ identifier: String, forms: ClosedRange<Int>, bar: @escaping (_ form: Int, _ live: Bool) -> AnyView) -> some View {
+        let over = max(barSize.width - barRoom, 0) / 2
+        return bar(min(max(barForm, forms.lowerBound), forms.upperBound), true)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { barSize = $0 }
+            .background {
+                if forms.count > 1 {
+                    ViewThatFits(in: .horizontal) {
+                        ForEach(forms, id: \.self) { bar($0, false).preference(key: BarForm.self, value: $0) }
+                    }
+                    .frame(width: barRoom)
+                    .hidden()
+                    .disabled(true)
+                    .accessibilityHidden(true)
+                }
+            }
+            .onPreferenceChange(BarForm.self) { barForm = $0 ?? 0 }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text(title))
+            .accessibilityIdentifier(identifier)
+            .frame(width: barRoom)
+            .offset(x: min(over, lane.trailing / 2) - min(over, lane.leading / 2))
+            .padding(.top, Space.x2)
+            .transition(.move(edge: .top).combined(with: .opacity))
+    }
+
+    private func arrangeButtons(live: Bool) -> some View {
         let item = session.selectedItem
         return HStack(spacing: 0) {
             if let box = item?.text {
@@ -1284,7 +1333,7 @@ fileprivate struct EditorContent: View {
                     .disabled(session.isEditingText)
                     .accessibilityIdentifier("editor.arrange.edit")
                 AnyView(TextStyleControls(session: session, box: box, roomy: textBarIsRoomy,
-                                          shortcuts: isActivePane && !isPresentingModal))
+                                          shortcuts: live && isActivePane && !isPresentingModal))
             }
             if let link = item?.link {
                 arrangeButton("Open Link", "arrow.turn.down.right") {
@@ -1299,7 +1348,7 @@ fileprivate struct EditorContent: View {
                     .accessibilityIdentifier("editor.arrange.crop")
             }
             if let item, let note = item.voice {
-                AnyView(VoiceNoteControls(session: session, item: item, note: note, isBusy: $noteBusy))
+                AnyView(VoiceNoteControls(session: session, item: item, note: note, isBusy: live ? $noteBusy : .constant(false)))
                 arrangeButton("Duplicate", "plus.square.on.square") { session.duplicateSelection() }
             } else if let tape = item?.tape, let id = item?.id {
                 let lifted = session.liftedTapes.contains(id)
@@ -1332,43 +1381,29 @@ fileprivate struct EditorContent: View {
             barDone { session.canvas?.select(nil) }
                 .accessibilityIdentifier("editor.arrange.done")
         }
-        .floatingBar()
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { arrangeWidth = $0 }
-        .padding(.top, Space.x2)
-        .transition(.move(edge: .top).combined(with: .opacity))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Arrange"))
-        .accessibilityIdentifier("editor.arrange.bar")
     }
 
     /// While a picture is being cropped: back to the whole of it, or leave with the crop kept or as it was.
     private var cropBar: some View {
-        let says = !(isCompact || dynamicTypeSize.isAccessibilitySize)
-        return HStack(spacing: 0) {
-            if says {
-                Text("Drag an edge or corner")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.ink)
-                    .lineLimit(1)
-                    .padding(.trailing, Space.x2)
-            }
+        atTop("Crop", "editor.crop.bar", forms: (isCompact || dynamicTypeSize.isAccessibilitySize ? 1 : 0)...1) { form, _ in AnyView(cropButtons(says: form == 0)) }
+    }
+
+    private func cropButtons(says: Bool) -> some View {
+        HStack(spacing: 0) {
+            if says { barWords(Text("Drag an edge or corner")) }
             arrangeButton("Reset Crop", "arrow.counterclockwise") { session.canvas?.resetCrop() }
                 .disabled(session.crop.map(PageItem.isWhole) ?? true)
                 .accessibilityIdentifier("editor.crop.reset")
             barRule
             Button("Cancel") { session.canvas?.endCrop(keeping: false) }
                 .buttonStyle(.owlLuna(.secondary, compact: true))
+                .modifier(BarLimit(active: barIsTight))
                 .fixedSize()
                 .accessibilityIdentifier("editor.crop.cancel")
             barDone { session.canvas?.endCrop(keeping: true) }
                 .accessibilityIdentifier("editor.crop.done")
         }
-        .floatingBar(leading: says ? Space.x5 : Space.x1)
-        .padding(.top, Space.x2)
-        .transition(.move(edge: .top).combined(with: .opacity))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Crop"))
-        .accessibilityIdentifier("editor.crop.bar")
+        .floatingBar()
     }
 
     private func tapeColorMenu(_ current: TapeColor) -> some View {
@@ -1388,25 +1423,39 @@ fileprivate struct EditorContent: View {
         let count = session.inkSelectionCount
         // With ink caught, the buttons need the room in a narrow pane and at the largest text sizes.
         let says = count == 0 || !(isCompact || dynamicTypeSize.isAccessibilitySize)
+        return atTop("Select Ink", "editor.ink.bar", forms: (says ? 0 : 1)...(count > 0 && session.canKeepHeldLoop ? 2 : 1)) { AnyView(inkButtons($0, live: $1)) }
+            // What the card on the caught ink holds, for those who can't tap the ink itself.
+            .accessibilityActions {
+                if count > 0 {
+                    if !document.isReadOnly { Button("Colour and Width") { session.canvas?.showInkMenu() } }
+                    Button("Cut") { session.canvas?.cutInkSelection() }
+                    Button("Copy") { session.canvas?.copyInkSelection() }
+                    Button("Duplicate") { session.canvas?.duplicateInkSelection() }
+                    Button("Delete") { session.canvas?.deleteInkSelection() }
+                }
+            }
+    }
+
+    /// Without the room for it all, what to do takes up to three lines or the count of strokes goes, and then Keep Circle is a circle.
+    private func inkButtons(_ form: Int, live: Bool) -> some View {
+        let count = session.inkSelectionCount, lines = form == 0 ? 1 : count == 0 ? 3 : 0
         return HStack(spacing: 0) {
-            if says {
-                Text(count == 0 ? String(localized: "Draw round ink on any page")
-                                : String(localized: "\(count) strokes. Drag to move, tap for more."))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.ink)
-                    .lineLimit(1)
-                    // It carries the bar's actions for assistive technologies, so it is as tall as anything else that acts.
-                    .frame(minHeight: 44)
-                    .contentShape(.accessibility, Rectangle())
-                    .padding(.trailing, Space.x2)
+            if lines > 0 {
+                barWords(Text(count == 0 ? String(localized: "Draw round ink on any page")
+                                         : String(localized: "\(count) strokes. Drag to move, tap for more.")), lines: lines)
                     .accessibilityIdentifier("editor.ink.status")
             }
             if count > 0, session.canKeepHeldLoop {
-                Button("Keep Circle") { session.canvas?.keepHeldLoop() }
-                    .buttonStyle(.owlLuna(.secondary, compact: true))
-                    .fixedSize()
-                    .padding(.trailing, Space.x1)
-                    .accessibilityIdentifier("editor.ink.keep")
+                if form < 2 {
+                    Button("Keep Circle") { session.canvas?.keepHeldLoop() }
+                        .buttonStyle(.owlLuna(.secondary, compact: true))
+                        .fixedSize()
+                        .padding(.trailing, Space.x1)
+                        .accessibilityIdentifier("editor.ink.keep")
+                } else {
+                    arrangeButton("Keep Circle", "circle") { session.canvas?.keepHeldLoop() }
+                        .accessibilityIdentifier("editor.ink.keep")
+                }
             }
             if count > 0 {
                 arrangeButton("Turn into Text", "text.viewfinder") {
@@ -1418,30 +1467,13 @@ fileprivate struct EditorContent: View {
                         .accessibilityIdentifier("editor.ink.card")
                 }
             }
-            arrangeButton("Undo", "arrow.uturn.backward") { document.undoManager.undo() }
-                .disabled(!session.canUndo)
-                .undoHold(session)
-                .accessibilityIdentifier("editor.ink.undo")
+            let undo = arrangeButton("Undo", "arrow.uturn.backward") { document.undoManager.undo() }.disabled(!session.canUndo)
+            if live { undo.undoHold(session).accessibilityIdentifier("editor.ink.undo") } else { undo }
             barRule
             barDone { if session.mode == .selecting { enter(.writing) } else { session.canvas?.clearInkSelection() } }
                 .accessibilityIdentifier("editor.ink.done")
         }
-        .floatingBar(leading: says ? Space.x5 : Space.x1)
-        .padding(.top, Space.x2)
-        .transition(.move(edge: .top).combined(with: .opacity))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Select Ink"))
-        .accessibilityIdentifier("editor.ink.bar")
-        // What the card on the caught ink holds, for those who can't tap the ink itself.
-        .accessibilityActions {
-            if count > 0 {
-                if !document.isReadOnly { Button("Colour and Width") { session.canvas?.showInkMenu() } }
-                Button("Cut") { session.canvas?.cutInkSelection() }
-                Button("Copy") { session.canvas?.copyInkSelection() }
-                Button("Duplicate") { session.canvas?.duplicateInkSelection() }
-                Button("Delete") { session.canvas?.deleteInkSelection() }
-            }
-        }
+        .floatingBar(gives: lines > 1)
     }
 
     /// While the notebook is being searched: what to look for, how many times it was found, and the way from one to the next.
@@ -1522,17 +1554,14 @@ fileprivate struct EditorContent: View {
 
     /// While a PDF page's text is being selected: what to do, then what can be done with the words that are selected.
     private var textBar: some View {
+        let says = session.selectedText == nil && !(isCompact || dynamicTypeSize.isAccessibilitySize)
+        return atTop("Select Text", "editor.text.bar", forms: (says ? 0 : 1)...1) { form, _ in AnyView(textButtons(says: form == 0)) }
+    }
+
+    private func textButtons(says: Bool) -> some View {
         let text = session.selectedText
-        let says = text == nil && !(isCompact || dynamicTypeSize.isAccessibilitySize)
         return HStack(spacing: 0) {
-            if says {
-                Text("Drag across the words of a PDF page")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.ink)
-                    .lineLimit(1)
-                    .padding(.trailing, Space.x2)
-                    .accessibilityIdentifier("editor.text.status")
-            }
+            if says { barWords(Text("Drag across the words of a PDF page")).accessibilityIdentifier("editor.text.status") }
             arrangeButton("Select All on This Page", "text.justify.leading") { session.canvas?.selectAllText() }
                 .accessibilityIdentifier("editor.text.all")
             if let text {
@@ -1569,12 +1598,7 @@ fileprivate struct EditorContent: View {
             barDone { enter(.writing) }
                 .accessibilityIdentifier("editor.text.done")
         }
-        .floatingBar(leading: says ? Space.x5 : Space.x1)
-        .padding(.top, Space.x2)
-        .transition(.move(edge: .top).combined(with: .opacity))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Select Text"))
-        .accessibilityIdentifier("editor.text.bar")
+        .floatingBar()
     }
 
     /// After a link was followed: the way back to the page it was on, or to the notebook it was in.
@@ -1591,7 +1615,8 @@ fileprivate struct EditorContent: View {
     }
 
     private func returnBar(_ title: String, back: @escaping () -> Void, dismiss: @escaping () -> Void) -> some View {
-        HStack(spacing: 0) {
+        let corner = session.mode == .focus || session.mode == .writing && !inStrip ? cornerSize : .zero
+        let bar = HStack(spacing: 0) {
             Button(action: back) {
                 HStack(spacing: Space.x2) {
                     Image(systemName: "arrow.uturn.backward").accessibilityHidden(true)
@@ -1605,8 +1630,14 @@ fileprivate struct EditorContent: View {
             barRule
             Button(action: dismiss) { Label("Dismiss", systemImage: "xmark").imageScale(.medium) }
         }
-        .frame(maxWidth: 420)
+        .frame(maxWidth: max(min(420, roomAcross - Space.x6), 0))
         .floatingBar(leading: Space.x1, trailing: Space.x1)
+        // In the middle, or else clear of what stands in the corner: beside it, or under it.
+        return ViewThatFits(in: .horizontal) {
+            bar.padding(.horizontal, corner.width + Space.x2)
+            bar.padding(Edge.Set(side.edge), corner.width).padding(.horizontal, Space.x2)
+            bar.padding(.top, corner.height)
+        }
         .padding(.top, Space.x2)
         .transition(.move(edge: .top).combined(with: .opacity))
     }
@@ -1652,7 +1683,7 @@ fileprivate struct EditorContent: View {
     /// Shown over a whiteboard until it is put away once.
     private var boardTip: some View {
         // An iPhone on its side has little height for it, and none under the ribbons.
-        let isShort = heightClass == .compact && !inStrip, clear = max(Space.x8 + 100, isShort ? 0 : ribbonsSize.width + Space.x2)
+        let isShort = heightClass == .compact && !inStrip, clear = max(Space.x8 + 100, isShort ? 0 : cornerSize.width + Space.x2)
         let isTight = isShort || inStrip || dynamicTypeSize.isAccessibilitySize || roomAcross < WhiteboardTip.width + clear * 2
         let tip = WhiteboardTip(isTight: isTight, showGuide: { showingBoardGuide = true }, dismiss: {
             withAnimation(Motion.adaptive(Motion.standard, reduceMotion: reduceMotion)) { boardTipSeen = true }
@@ -1661,7 +1692,7 @@ fileprivate struct EditorContent: View {
             // Keeps clear of the ribbons, and stays in the middle.
             tip.padding(.horizontal, clear)
             // Under them where that would cut its buttons short.
-            if isTight, !isShort { tip.padding(.horizontal, Space.x3).padding(.top, inStrip ? 0 : ribbonsSize.height) }
+            if isTight, !isShort { tip.padding(.horizontal, Space.x3).padding(.top, inStrip ? 0 : cornerSize.height) }
         }
         .dynamicTypeSize(...(isShort ? barTextLimit : .accessibility5))
         .padding(.top, Space.x2)
@@ -1669,10 +1700,27 @@ fileprivate struct EditorContent: View {
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 
+    /// What to do, in front of a bar's buttons.
+    private func barWords(_ words: Text, lines: Int = 1) -> some View {
+        words
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.ink)
+            .lineLimit(lines)
+            .minimumScaleFactor(lines > 1 ? 0.7 : 1)
+            .modifier(BarLimit(active: barIsTight))
+            .padding(.vertical, Space.x1)
+            // It carries the bar's actions for assistive technologies, so it is as tall as anything else that acts.
+            .frame(minHeight: 44)
+            .contentShape(.accessibility, Rectangle())
+            .padding(.leading, lines > 1 ? Space.x3 : Space.x4)
+            .padding(.trailing, lines > 1 ? Space.x1 : Space.x2)
+    }
+
     /// Cloth, like the library slip's Undo.
     private func barDone(_ action: @escaping () -> Void) -> some View {
         Button("Done", action: action)
             .buttonStyle(.owlLuna(.primary, compact: true))
+            .modifier(BarLimit(active: barIsTight))
             .fixedSize()
             .padding(.leading, Space.x1)
     }
@@ -1693,8 +1741,10 @@ fileprivate struct EditorContent: View {
             Text("Page \(page) of \(count)")
                 .font(.subheadline.weight(.semibold).monospacedDigit())
                 .foregroundStyle(Color.ink)
-                .lineLimit(1)
-                .fixedSize()
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .multilineTextAlignment(.center)
+                .modifier(BarLimit(active: barIsTight))
                 .padding(.horizontal, Space.x1)
             Button { session.step(1) } label: { Label("Next Page", systemImage: "chevron.down") }
                 .disabled(page >= count)
@@ -1733,7 +1783,8 @@ fileprivate struct EditorContent: View {
             barDone { enter(.writing) }
                 .accessibilityIdentifier("editor.present.done")
         }
-        .floatingBar()
+        .floatingBar(gives: true)
+        .padding(.horizontal, Space.x2)
         .padding(.bottom, Space.x5)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("editor.present.bar")
@@ -1947,7 +1998,7 @@ fileprivate struct EditorContent: View {
     private func insertPDF(_ result: Result<URL, Error>, at position: Int) {
         do {
             let url = try result.get(), package = document.package, session = session
-            let run = pdfImport.flatMap { $0.isFinished ? nil : $0 } ?? PDFImportRun()
+            let run = pdfImport.flatMap { $0.takesMore ? $0 : nil } ?? PDFImportRun()
             pdfImport = run
             document.perform {
                 run.add([url]) { url, password, progress in
@@ -2137,15 +2188,21 @@ private struct EditorBar: ViewModifier {
     }
 }
 
+private struct BarForm: PreferenceKey {
+    static let defaultValue: Int? = nil
+
+    static func reduce(value: inout Int?, nextValue: () -> Int?) { value = value ?? nextValue() }
+}
+
 private extension View {
-    /// The board that floats over the page: the presenter's controls and the arrange bar.
-    func floatingBar(leading: CGFloat = Space.x1, trailing: CGFloat = Space.x2) -> some View {
+    /// The board that floats over the page: the presenter's controls and the arrange bar. One that `gives` keeps to the room there is.
+    func floatingBar(leading: CGFloat = Space.x1, trailing: CGFloat = Space.x2, gives: Bool = false) -> some View {
         fontWeight(.semibold)
             .buttonStyle(.barIcon)
             .padding(.leading, leading)
             .padding(.trailing, trailing)
             .padding(.vertical, 2)
-            .fixedSize()
+            .fixedSize(horizontal: !gives, vertical: true)
             .board(in: RoundedRectangle.bar)
     }
 }
@@ -2160,8 +2217,8 @@ extension EditorView {
 
 extension EditorContent {
     nonisolated static var viewTypes: [Any.Type] {
-        [Body.self, of { $0.layout }, of { $0.sidePanels }, of { $0.stripBar(.vertical) }, of { $0.runningHead }, of { $0.inkBar },
-         of { $0.cropBar }, of { $0.titleMenu }, of { $0.heading(onPlate: false) }, of { $0.addMenu }, of { $0.moreMenu },
+        [Body.self, of { $0.layout }, of { $0.sidePanels }, of { $0.stripBar(.vertical) }, of { $0.runningHead }, of { $0.inkButtons(0, live: true) },
+         of { $0.cropButtons(says: true) }, of { $0.titleMenu }, of { $0.heading(onPlate: false) }, of { $0.addMenu }, of { $0.moreMenu },
          of { $0.exportMenu }, of { $0.boardMenu }]
     }
 

@@ -6,6 +6,8 @@ struct LibrarySidebar: View {
     @Binding var showingSettings: Bool
     /// Hides the sidebar; nil where it can't be hidden.
     var hideSidebar: (() -> Void)?
+    /// Tells whether the library is in front, as ⌘, works with the list off the screen too; nil in a sheet.
+    var library: FrontSpot?
     @Environment(LibraryStore.self) private var store
     @Environment(LibraryChangeCenter.self) private var changes
     @Environment(\.libraryUndo) private var undoManager
@@ -15,6 +17,7 @@ struct LibrarySidebar: View {
     @Query(sort: \FolderRecord.sortIndex) private var folders: [FolderRecord]
     @Query(filter: #Predicate<NotebookRecord> { $0.deletedAt == nil }) private var notebooks: [NotebookRecord]
     @State private var folderDesk = FolderDesk()
+    @State private var front = FrontSpot()
     @State private var shelfDraft: SmartShelfDraft?
     @State private var renamingTag: String?
     @State private var removingTag: String?
@@ -114,6 +117,7 @@ struct LibrarySidebar: View {
         }
         .scrollContentBackground(.hidden)
         .background(Color.surface)
+        .background { FrontProbe(spot: front) }
         .tint(Color.sidebarTint)
         .navigationTitle("OwlLuna")
         // With a board button of its own, the system's is taken out here as well as over the shelves: iPadOS 27 keeps it otherwise.
@@ -123,7 +127,7 @@ struct LibrarySidebar: View {
                 Button(action: hideSidebar) { Label("Hide Sidebar", systemImage: "sidebar.leading") }
                     .accessibilityIdentifier("ToggleSidebar")
             }
-            Button { showingSettings = true } label: { Label("Settings", systemImage: "gearshape") }
+            Button { if (library ?? front).isFront { showingSettings = true } } label: { Label("Settings", systemImage: "gearshape") }
                 .keyboardShortcut(",", modifiers: .command)
         })
         .folderCards(folderDesk, folders: folders) { scope = .folder($0.id) }

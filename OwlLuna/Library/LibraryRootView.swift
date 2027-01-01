@@ -58,6 +58,7 @@ struct LibraryRootView: View {
     @State private var turning = false
     @State private var showingShelves = false
     @State private var shelfRequests = ShelfRequests()
+    @State private var front = FrontSpot()
     /// A window reopening its notebook builds the library behind it only once something needs it, so the page isn't held up.
     @State private var libraryWaits = LibraryRootView.launchReopens
 
@@ -127,8 +128,7 @@ struct LibraryRootView: View {
                 .onChange(of: scope) { showingShelves = false }
         } else {
             NavigationSplitView {
-                LibrarySidebar(scope: chosenScope, showingSettings: $showingSettings, hideSidebar: hidesSidebar ? { sidebar.toggle() } : nil)
-                    .background { if sizeClass == .compact, scope == nil, libraryInFront { LibraryUndoKeys() } }
+                LibrarySidebar(scope: chosenScope, showingSettings: $showingSettings, hideSidebar: hidesSidebar ? { sidebar.toggle() } : nil, library: front)
             } detail: {
                 NavigationStack {
                     shelf.modifier(BoardSidebarToggle(shows: sizeClass == .regular && !sidebarBeside) { sidebar.toggle() })
@@ -206,10 +206,10 @@ struct LibraryRootView: View {
         .animation(.easeInOut(duration: 0.18), value: open)
         .incomingPDFs(incoming, active: !usesZoom || open == nil, leading: sidebarWidth, clearsSearch: open == nil,
                       edge: open == nil ? .bottom : .top)
-        .libraryNotices(window, active: !usesZoom || open == nil)
+        .libraryNotices(window, incoming, active: !usesZoom || open == nil)
         .editorCover($open, enabled: usesZoom, window: window) { item in
             EditorPanes(primary: item, sceneID: sceneID) { open = nil }
-                .libraryNotices(window, active: true)
+                .libraryNotices(window, incoming, active: true)
                 .environment(window)
                 .appModels(app)
                 .risesIntoTitlebar()
@@ -257,14 +257,17 @@ struct LibraryRootView: View {
         })
         .background(VerticalBarReader { verticalBar = $0 })
         .background(TopBandReader { topBand = $0 })
-        .keyboardShortcut(for: { creating = true }, enabled: libraryInFront)
+        .keyboardShortcut(for: { if front.isFront { creating = true } }, enabled: libraryInFront)
         .background {
             if libraryInFront {
                 Group {
-                    Button("Quick Note", action: quickNote).keyboardShortcut("n", modifiers: [.command, .shift])
-                    Button("Today's Page", action: openToday).keyboardShortcut("t", modifiers: .command)
+                    Button("Quick Note") { if front.isFront { quickNote() } }.keyboardShortcut("n", modifiers: [.command, .shift])
+                    Button("Today's Page") { if front.isFront { openToday() } }.keyboardShortcut("t", modifiers: .command)
+                    // With a keyboard attached the list of places can have the keys instead of the shelf.
+                    Button("Undo") { if front.isFront { libraryUndo.undo() } }.keyboardShortcut("z", modifiers: .command)
+                    Button("Redo") { if front.isFront { libraryUndo.redo() } }.keyboardShortcut("z", modifiers: [.command, .shift])
                     if #available(iOS 26, *), sizeClass == .regular, !inStrip {
-                        Button(sidebarBeside ? "Hide Sidebar" : "Show Sidebar") { sidebar.toggle() }
+                        Button(sidebarBeside ? "Hide Sidebar" : "Show Sidebar") { if front.isFront { sidebar.toggle() } }
                             .keyboardShortcut("s", modifiers: [.command, .control])
                     }
                 }
@@ -272,6 +275,8 @@ struct LibraryRootView: View {
                 .accessibilityHidden(true)
             }
         }
+        // None of them does anything behind a card, a sheet or a notice.
+        .background { FrontProbe(spot: front) }
         .onChange(of: open) {
             if $1 == nil {
                 window.beside = nil

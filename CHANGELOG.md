@@ -37,6 +37,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - When something goes wrong in the library while you have a notebook open, you are told over the notebook, and it stays on the screen. It went away until you tapped OK. If a sheet or a card is open, you are told once you close it.
 - ⌘Z in a notebook no longer undoes your last change in the library, where you couldn't see it. It did when the notebook had nothing left to undo, and with the page navigator open.
 - With a question or an error on the screen, such as "Delete this page?", ⌘Z leaves what is behind it alone.
+- On an iPhone at large text sizes, the bar over something you selected, or over a picture you are cropping, fits the screen with its Done button whole. It ran off the sides, the one over tape most of all. So did the bars in Present and Replay.
+- Select Ink's Done button is always on the screen. On an iPhone it was off the side in French and Spanish, and at large text sizes, where an upright iPad had the same fault. What to do is now said on two or three lines where one is too long, and Keep Circle is shown as a circle where its name doesn't fit.
+- On an iPhone, the bar over something you selected no longer covers the button that leaves Focus Mode, which moves under it.
+- On an iPhone, Back to Page 1, shown after you follow a link, keeps clear of the bookmark and the page number. With a long notebook title it also ran off both sides, and now the title is shortened.
+- On an iPad at the two largest text sizes, the zoom window's writing strip is whole, also when you change the text size while it is open. Its foot was cut off.
+- In the library, shortcuts do nothing while a menu, a card, a sheet or an error is open. ⌘Z, ⌘F, ⌘N and others still worked on the shelf behind it.
+- With a keyboard attached, ⌘F goes to the library's search after you choose a shelf with the arrow keys or close a notebook on an iPad, and on an iPhone Duo unfolded and held sideways. It did nothing then.
+- An error about a PDF from another app stays until you tap OK, also when the notebook under it closes. Files that couldn't be imported are all named when you pick more in the meantime, and the second of two errors about flashcards is shown too.
 
 ## [1.0.1-build.13] - 2026-12-30
 

@@ -356,10 +356,14 @@ final class ZoomWindowPanel: UIView {
     private var titles: [String] = []
 
     /// Where the title doesn't fit beside the buttons, the first of the `shorter` ones that does stands in for it. VoiceOver reads it whole.
-    func setTitle(_ text: String, shorter: [String] = []) {
+    /// Whether it is another title than before, which can take more lines or fewer.
+    @discardableResult
+    func setTitle(_ text: String, shorter: [String] = []) -> Bool {
+        let old = titles
         titles = [text] + shorter
         title.accessibilityLabel = text
         fitTitle(to: bounds.width)
+        return titles != old
     }
 
     /// A title is on one line, which grows until it is as tall as the buttons. On an iPad the whole one may take several at the accessibility text sizes, with no word broken.

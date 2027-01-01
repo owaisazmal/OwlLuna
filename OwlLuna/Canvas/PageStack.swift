@@ -408,10 +408,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             self.updateNight()
         }
         NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged), name: UserDefaults.didChangeNotification, object: nil)
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
-            self.layoutZoomPanel()
-            self.updateInsets()
-        }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in self.updateInsets() }
         NotificationCenter.default.addObserver(self, selector: #selector(sceneDidActivate), name: UIScene.didActivateNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardChanged), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         watchTypeStrip()
@@ -4228,6 +4225,11 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         let panel = ZoomWindowPanel()
         panel.isLeftHanded = UserDefaults.standard.bool(forKey: SettingsKey.leftHanded)
         panel.onAction = { [weak self] in self?.zoomAction($0) }
+        // Told of a new text size after its title has taken it, as the controller isn't.
+        panel.registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { [weak self] (_: ZoomWindowPanel, _) in
+            self?.layoutZoomPanel()
+            self?.updateInsets()
+        }
         view.insertSubview(panel, belowSubview: laser)
         zoomPanel = panel
         let canvas = makeCanvas()
@@ -4273,6 +4275,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// over it grows with the text size.
     private func layoutZoomPanel() {
         guard let panel = zoomPanel else { return }
+        // It would be measured at the text size before a new one.
+        panel.updateTraitsIfNeeded()
         let paper = min(max(view.bounds.height * 0.26, 170), 280) - ZoomWindowPanel.minimumBarHeight
         let height = paper + panel.barHeight(forWidth: view.bounds.width)
         let frame = CGRect(x: 0, y: view.bounds.maxY - height, width: view.bounds.width, height: height)
@@ -4324,7 +4328,14 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
 
     /// Puts the strip's canvas, the paper behind it and the outline on the page where the window now is.
     private func showZoomWindow() {
-        guard let window = zoomWindow, let panel = zoomPanel, let canvas = zoomCanvas, let index = index(of: window.pageID) else { return }
+        guard let panel = zoomPanel, let canvas = zoomCanvas, let index = zoomWindow.flatMap({ index(of: $0.pageID) }) else { return }
+        // The row of buttons is as tall as its title, and the strip keeps its height under it.
+        if panel.setTitle(String(localized: "Zoom Window · Page \(index + 1)"), shorter: [String(localized: "Page \(index + 1)"), (index + 1).formatted()]) {
+            let height = panel.frame.height
+            layoutZoomPanel()
+            if panel.frame.height != height { updateInsets() }
+        }
+        guard let window = zoomWindow else { return }
         let page = pages[index], area = panel.canvasArea.bounds
         guard area.width > 0, window.rect.width > 0 else { return }
         let scale = area.width / window.rect.width
@@ -4334,7 +4345,6 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         canvas.overrideUserInterfaceStyle = page.inkAppearance(night: night)
         canvas.accessibilityLabel = String(localized: "Zoom window, page \(index + 1)")
         if canvas.pageID != page.id { loadZoomInk(page.id, into: canvas) }
-        panel.setTitle(String(localized: "Zoom Window · Page \(index + 1)"), shorter: [String(localized: "Page \(index + 1)"), (index + 1).formatted()])
         panel.setEnabled(zoomLevel > 0, for: .closer)
         panel.setEnabled(zoomLevel < ZoomWindow.widths.count - 1, for: .further)
 

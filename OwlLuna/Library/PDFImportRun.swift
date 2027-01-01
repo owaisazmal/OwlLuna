@@ -4,7 +4,7 @@ import SwiftUI
 /// waiting for its password, and those that didn't come in.
 @MainActor
 @Observable
-final class PDFImportRun {
+final class PDFImportRun: Identifiable {
     typealias Bring = @MainActor (URL, @escaping PDFImport.Password, @escaping PDFImport.Progress) async throws -> Void
 
     struct Missed: Identifiable {
@@ -48,6 +48,8 @@ final class PDFImportRun {
     var name: String? { names.indices.contains(done) ? names[done] : nil }
     /// Once it's over, whether something didn't come in other than what was skipped.
     var hasNews: Bool { isFinished && missed.contains { !$0.wasSkipped } }
+    /// Whether others can join it: while it goes on, or has yet to tell what didn't come in.
+    var takesMore: Bool { !isFinished || hasNews }
     /// Whether one of its notices is out: for a password, or for what didn't come in.
     var isAsking: Bool { asking != nil || hasNews }
 
@@ -157,9 +159,12 @@ private struct PDFImportNotices: ViewModifier {
     private static let most = 8
 
     func body(content: Content) -> some View {
+        let told = run.missed.count
         content
             .pdfPasswordNotice(run.password, message: Text("Type its password to import it."), isOut: isOut)
-            .notice(missedTitle, isPresented: Binding(get: { isOut != false && run.hasNews }, set: { if !$0 { onEnd() } }), message: missedMessage) {
+            .notice(missedTitle, isPresented: Binding(get: { isOut != false && run.hasNews },
+                                                      // More can have joined it as the notice closed.
+                                                      set: { if !$0, run.isFinished, run.missed.count == told { onEnd() } }), message: missedMessage) {
                 if run.names.count > 1 { missedRows }
             } actions: {
                 Button("OK", role: .cancel) {}

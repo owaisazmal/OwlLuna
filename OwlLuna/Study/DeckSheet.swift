@@ -74,11 +74,7 @@ struct DeckSheet: View {
             }
             .appModels()
         }
-        .notice("Something went wrong", isPresented: Binding(get: { failure != nil || library.lastError != nil },
-                                                             set: { if !$0 { failure = nil; library.clearError() } }),
-                message: Text(failure ?? library.lastError ?? "")) {
-            Button("OK", role: .cancel) {}
-        }
+        .notice("Something went wrong", message: $failure, Binding(get: { library.lastError }, set: { _ in library.clearError() }))
     }
 
     private func study() {

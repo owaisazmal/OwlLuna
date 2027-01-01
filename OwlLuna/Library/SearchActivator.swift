@@ -41,19 +41,25 @@ struct SearchActivator: UIViewRepresentable {
         var isCovered = false
         var heldForLaunch = false
         weak var libraryUndoManager: UndoManager?
+        private lazy var front: FrontSpot = {
+            let spot = FrontSpot()
+            spot.view = self
+            return spot
+        }()
 
         override var canBecomeFirstResponder: Bool { !isCovered }
         override var undoManager: UndoManager? { isHeldBack ? nil : libraryUndoManager }
 
-        /// Behind a sheet or a notice nothing is looked for or undone.
-        private var isHeldBack: Bool { isCovered || NoticeMark.isOut(in: window) }
+        /// Behind a sheet, a card or a notice nothing is looked for or undone.
+        private var isHeldBack: Bool { isCovered || NoticeMark.isOut(in: window) || !front.isFront }
 
         override var keyCommands: [UIKeyCommand]? {
             guard !isHeldBack else { return [] }
+            // Without names: the library's hidden buttons for the same keys have them, and the list of shortcuts would say each twice.
             let commands = [
-                UIKeyCommand(title: String(localized: "Search Library"), action: #selector(findRequested), input: "f", modifierFlags: .command),
-                UIKeyCommand(title: String(localized: "Undo"), action: #selector(undoLibraryChange), input: "z", modifierFlags: .command),
-                UIKeyCommand(title: String(localized: "Redo"), action: #selector(redoLibraryChange), input: "z", modifierFlags: [.command, .shift]),
+                UIKeyCommand(input: "f", modifierFlags: .command, action: #selector(findRequested)),
+                UIKeyCommand(input: "z", modifierFlags: .command, action: #selector(undoLibraryChange)),
+                UIKeyCommand(input: "z", modifierFlags: [.command, .shift], action: #selector(redoLibraryChange)),
             ]
             for command in commands { command.wantsPriorityOverSystemBehavior = true }
             return commands
@@ -97,7 +103,21 @@ struct SearchActivator: UIViewRepresentable {
     }
 }
 
-/// ⌘Z and ⇧⌘Z for the list of places where no shelf stands beside it. Holding the keys there would take the arrows from the list.
+/// ⌘F for when the list of places has the keys, as it has with a keyboard attached after an arrow key or a closed notebook.
+struct FindKey: View {
+    let onFind: () -> Void
+    @State private var front = FrontSpot()
+
+    var body: some View {
+        Button("Search Library") { if front.isFront { onFind() } }
+            .keyboardShortcut("f", modifiers: .command)
+            .hidden()
+            .accessibilityHidden(true)
+            .background { FrontProbe(spot: front) }
+    }
+}
+
+/// ⌘Z and ⇧⌘Z for the sheet with the list of places. Holding the keys there would take the arrows from the list.
 struct LibraryUndoKeys: View {
     @Environment(\.libraryUndo) private var libraryUndo
     @State private var front = FrontSpot()

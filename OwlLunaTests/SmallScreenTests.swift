@@ -27,7 +27,7 @@ final class SmallScreenTests: XCTestCase {
     private static let turnedRight = VerticalBar(edge: .trailing, width: 84, margin: 24, top: 3, bottom: 82)
 
     private func showEditor(_ size: CGSize, board: Bool = false, textSize: UIContentSizeCategory = .large,
-                            column: Column = Column(), language: Locale = .current) async throws -> (window: UIWindow, session: EditorSession) {
+                            column: Column = Column(), language: Locale = .current, editors: EditorWindow = EditorWindow()) async throws -> (window: UIWindow, session: EditorSession) {
         let root = temporaryRoot(self), paper = PageDefaults(template: .blank, paperColor: .white, pageSize: .letter), schema = LibraryIndex.schema
         var manifest = NotebookManifest(title: "Small", defaults: paper, pages: [board ? .board(template: .dotted, color: .white) : paper.newPage()])
         manifest.cover.cloth = .tomato
@@ -37,7 +37,7 @@ final class SmallScreenTests: XCTestCase {
         var session: EditorSession?
         let screen = Screen(column: column, editor: EditorView(document: document, shown: { session = $0 }) {})
         let host = UIHostingController(rootView: screen
-            .environment(LibraryStore(root: root, context: container.mainContext)).environment(FlashcardLibrary(root: root)).environment(EditorWindow())
+            .environment(LibraryStore(root: root, context: container.mainContext)).environment(FlashcardLibrary(root: root)).environment(editors)
             .environment(\.editorPaneWidth, size.width).environment(\.locale, language))
         let window = try PagesOnScreen.window(self, host, size: size)
         window.traitOverrides.preferredContentSizeCategory = textSize
@@ -58,8 +58,30 @@ final class SmallScreenTests: XCTestCase {
 
     /// An editor on a folded iPhone Duo has that phone's own column beside it whatever its size, and its screen can't be turned from here.
     private func skipOnAFoldedDuo() throws {
-        let app = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.windows.first
-        try XCTSkipIf(app.flatMap(VerticalBarReader.bar(in:)) != nil, "a folded iPhone Duo can't stand in for other phones, nor for itself on its side")
+        try XCTSkipIf(isAFoldedDuo, "a folded iPhone Duo can't stand in for other phones, nor for itself on its side")
+    }
+
+    /// What an iPhone Duo leaves the page of its width: folded beside the system's column, and opened beside the editor's pages.
+    private static let folded: CGFloat = 382, opened: CGFloat = 537
+
+    /// The editor on an upright phone with this much room across.
+    private func showPhone(_ room: CGFloat, textSize: UIContentSizeCategory, language: Locale = .current,
+                           editors: EditorWindow = EditorWindow()) async throws -> (window: UIWindow, session: EditorSession) {
+        let size = room == Self.folded ? CGSize(width: 466, height: 678) : room == Self.opened ? CGSize(width: 669, height: 951) : CGSize(width: room, height: 780)
+        let shown = try await showEditor(size, textSize: textSize, column: Column(room == Self.folded ? Self.upright : nil), language: language, editors: editors)
+        if room == Self.opened { shown.window.traitOverrides.horizontalSizeClass = .regular }
+        return shown
+    }
+
+    /// The phones a test can play where it runs. Only an iPhone has the column of pages.
+    private func phones<T>(_ ordinary: [(CGFloat, T)], onADuo: [T]) -> [(CGFloat, T)] {
+        let folded = onADuo.map { (Self.folded, $0) }
+        return isAFoldedDuo ? folded : ordinary + folded + (Device.isPhone ? onADuo.map { (Self.opened, $0) } : [])
+    }
+
+    /// The system's column is beside whatever a test shows there.
+    private var isAFoldedDuo: Bool {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.windows.first.flatMap(VerticalBarReader.bar(in:)) != nil
     }
 
     /// A window or a view as it is drawn.
@@ -189,6 +211,175 @@ final class SmallScreenTests: XCTestCase {
         }
     }
 
+    /// At the largest text size Done alone made them wider than an iPhone. Select Ink's words did at the usual size, in French and Spanish.
+    func testTheBarsOverThePageFitAnIPhonesScreen() async throws {
+        try OnScreen.read(self)
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 30)).image { UIColor.red.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 40, height: 30)) }
+        let kinds: [(name: String, content: PageItem.Content)] = [
+            ("a text box", .text(TextBox(string: "Mitochondria"))), ("a sticker", .sticker(Sticker.noteYellow.rawValue)),
+            ("tape", .tape(TapeColor.allCases[0])), ("a voice note", .voice(VoiceNote(file: "missing.m4a", duration: 3))),
+        ]
+        // These two have the longest words in the bars.
+        for (width, language) in phones([(375, "fr"), (402, "fr"), (402, "de")], onADuo: ["fr"]) {
+            for textSize in [UIContentSizeCategory.extraExtraExtraLarge, .accessibilityExtraExtraExtraLarge] {
+                let (window, session) = try await showPhone(width, textSize: textSize, language: Locale(identifier: language))
+                // Outside Writing the column of pages goes, and the page has an opened Duo's whole width.
+                func check(_ bar: String, _ done: String, over what: String, writing: Bool = true) async throws {
+                    let name = "over \(what) in \(language), \(Int(width)) points wide at \(textSize.rawValue)", room = writing || width != Self.opened ? width : window.bounds.width
+                    await waitUntil(10) { OnScreen.places(in: window)[bar] != nil }
+                    await PagesOnScreen.pass(0.3)
+                    let places = OnScreen.places(in: window), whole = try XCTUnwrap(places[bar], name), out = try XCTUnwrap(places[done], name)
+                    XCTAssertGreaterThanOrEqual(whole.minX, 4, name)
+                    XCTAssertLessThanOrEqual(whole.maxX, room - 4, name)
+                    XCTAssertGreaterThanOrEqual(out.height, 43.5, "\(name): Done is as easy to hit")
+                    XCTAssertLessThanOrEqual(out.maxX, whole.maxX + 0.5, name)
+                }
+                for (what, content) in kinds {
+                    session.addItem(content, size: CGSize(width: 200, height: 40))
+                    try await check("editor.arrange.bar", "editor.arrange.done", over: what)
+                    session.canvas?.select(nil)
+                    await waitUntil(10) { OnScreen.places(in: window)["editor.arrange.bar"] == nil }
+                }
+                try await session.addPicture(picture)
+                session.canvas?.beginCrop()
+                try await check("editor.crop.bar", "editor.crop.done", over: "a picture being cropped")
+                session.canvas?.endCrop(keeping: false)
+                session.canvas?.select(nil)
+                session.canKeepHeldLoop = true
+                session.inkSelectionCount = 12
+                try await check("editor.ink.bar", "editor.ink.done", over: "ink with a circle held round it")
+                session.canKeepHeldLoop = false
+                session.inkSelectionCount = 0
+                session.enter(.selecting)
+                try await check("editor.ink.bar", "editor.ink.done", over: "a page with no ink selected", writing: false)
+                let package = session.document.package, talk = RecordingEntry(id: UUID(), file: "talk.wav", createdAt: .now, duration: 4)
+                try FileManager.default.createDirectory(at: package.assetsDirectory, withIntermediateDirectories: true)
+                try ReplaySeed.silence(seconds: 4).write(to: package.assetURL(talk.file))
+                session.document.addRecording(talk)
+                let began = await session.beginReplay(talk)
+                XCTAssertTrue(began)
+                try await check("editor.replay.bar", "editor.replay.done", over: "a recording being replayed", writing: false)
+                session.enter(.presenting)
+                try await check("editor.present.bar", "editor.present.done", over: "a page being presented", writing: false)
+                window.rootViewController = nil
+            }
+        }
+    }
+
+    /// A tray at a side of an upright iPhone leaves tape's bar too little room beside it, and Done stood half past the edge of the screen.
+    func testABarWithNoRoomBesideATrayAtASideLeansOverItsLane() async throws {
+        try skipOnAFoldedDuo()
+        try OnScreen.read(self)
+        let was = Toolbox.shared.edge
+        addTeardownBlock { @MainActor in Toolbox.shared.setEdge(was) }
+        for (edge, textSize) in [(TrayEdge.leading, UIContentSizeCategory.large), (.trailing, .accessibilityExtraExtraExtraLarge)] {
+            Toolbox.shared.setEdge(edge)
+            for width in [375, 402] as [CGFloat] {
+                let (window, session) = try await showEditor(CGSize(width: width, height: 780), textSize: textSize, language: Locale(identifier: "fr"))
+                session.addItem(.tape(TapeColor.allCases[0]), size: CGSize(width: 200, height: 40))
+                await waitUntil(10) { OnScreen.places(in: window)["editor.arrange.done"] != nil }
+                await PagesOnScreen.pass(0.3)
+                let name = "\(Int(width)) points wide, the tray \(edge.rawValue)", bar = try XCTUnwrap(OnScreen.places(in: window)["editor.arrange.bar"], name)
+                XCTAssertGreaterThan(bar.width, width - ToolTray.lane, "\(name): it has no room beside the tray")
+                XCTAssertGreaterThanOrEqual(bar.minX, 4, name)
+                XCTAssertLessThanOrEqual(bar.maxX, width - 4, name)
+                XCTAssertLessThanOrEqual(edge == .leading ? width - bar.maxX : bar.minX, 9, "\(name): it leans no further than it has to")
+                window.rootViewController = nil
+            }
+        }
+    }
+
+    /// A turn of the phone gives the bar another size, and what was open on it stays as it was.
+    func testANameBeingTypedStaysAsAnIPhoneIsTurned() async throws {
+        try OnScreen.read(self)
+        let (window, session) = try await showEditor(CGSize(width: 402, height: 780), textSize: .accessibilityExtraExtraExtraLarge, language: Locale(identifier: "fr"))
+        func bar() -> CGFloat { OnScreen.places(in: window)["editor.arrange.bar"]?.width ?? 0 }
+        func field(in root: UIView) -> UITextField? { root as? UITextField ?? root.subviews.lazy.compactMap { field(in: $0) }.first }
+        func notice() -> UITextField? { window.rootViewController?.presentedViewController?.viewIfLoaded.flatMap(field(in:)) }
+        session.addItem(.voice(VoiceNote(file: "missing.m4a", duration: 3)), size: CGSize(width: 200, height: 40))
+        await waitUntil(10) { bar() > 0 }
+        await PagesOnScreen.pass(0.4)
+        let upright = bar()
+        XCTAssertTrue(OnScreen.press("editor.arrange.rename", in: window))
+        await waitUntil(10) { notice() != nil }
+        let name = try XCTUnwrap(notice(), "its name is asked for")
+        name.text = "Lecture"
+        name.sendActions(for: .editingChanged)
+        for (size, turned) in [(CGSize(width: 780, height: 402), true), (CGSize(width: 402, height: 780), false)] {
+            window.frame.size = size
+            await PagesOnScreen.pass(0.8)
+            XCTAssertTrue(notice() === name, "it is still asked for, \(turned ? "on its side" : "upright again")")
+            XCTAssertEqual(notice()?.text, "Lecture")
+            if turned { XCTAssertGreaterThan(bar(), upright + 10, "the bar behind it is as large as it wants to be") } else { XCTAssertEqual(bar(), upright, accuracy: 1) }
+        }
+    }
+
+    /// The bars covered it on an iPhone.
+    func testTheWayOutOfFocusModeStaysClearOfTheBars() async throws {
+        try OnScreen.read(self)
+        let largest = UIContentSizeCategory.accessibilityExtraExtraExtraLarge, exit = "editor.focus.exit"
+        for (width, textSize) in [(375, .large), (402, .large), (440, .large), (402, largest), (834, .large)] as [(CGFloat, UIContentSizeCategory)] {
+            let (window, session) = try await showEditor(CGSize(width: width, height: 780), textSize: textSize)
+            session.enter(.focus)
+            await waitUntil(10) { OnScreen.places(in: window)[exit] != nil }
+            await PagesOnScreen.pass(0.4)
+            let before = try XCTUnwrap(OnScreen.places(in: window)[exit])
+            for bar in ["editor.arrange.bar", "editor.ink.bar"] {
+                let name = "\(bar), \(Int(width)) points wide at \(textSize.rawValue)"
+                if bar == "editor.ink.bar" { session.inkSelectionCount = 2 } else { session.addItem(.text(TextBox(string: "Mitochondria")), size: CGSize(width: 200, height: 40)) }
+                await waitUntil(10) { OnScreen.places(in: window)[bar] != nil }
+                await PagesOnScreen.pass(0.4)
+                let places = OnScreen.places(in: window), shown = try XCTUnwrap(places[bar], name), out = try XCTUnwrap(places[exit], "\(name): it stays in reach")
+                XCTAssertFalse(out.insetBy(dx: -4, dy: -4).intersects(shown), "\(name): \(out) and \(shown)")
+                XCTAssertTrue(window.bounds.contains(out), name)
+                if width > 800 { XCTAssertEqual(out, before, "\(name): with room for both it stays where it is") }
+                session.canvas?.select(nil)
+                session.inkSelectionCount = 0
+                await waitUntil(10) { OnScreen.places(in: window)[exit] == before }
+                XCTAssertEqual(OnScreen.places(in: window)[exit], before, "\(name): afterwards it is back in its corner")
+            }
+            window.rootViewController = nil
+        }
+    }
+
+    // MARK: The way back after a link
+
+    /// On an iPhone it covered the bookmark, and with a long title it ran off both sides of the screen.
+    func testTheWayBackAfterALinkKeepsClearOfTheCorner() async throws {
+        try OnScreen.read(self)
+        let largest = UIContentSizeCategory.accessibilityExtraExtraExtraLarge
+        for (width, textSize) in phones([(375, .large), (402, .large), (402, largest), (834, .large)], onADuo: [UIContentSizeCategory.large, largest]) {
+            let editors = EditorWindow(), (window, session) = try await showPhone(width, textSize: textSize, editors: editors)
+            let document = session.document, first = document.pages[0].id
+            func check(_ what: String, clearOf corner: [String]) async throws {
+                let name = "\(what), \(Int(width)) points wide at \(textSize.rawValue)"
+                await waitUntil(10) { OnScreen.places(in: window)["editor.link.back"] != nil && OnScreen.places(in: window)[corner[0]] != nil }
+                await PagesOnScreen.pass(0.4)
+                let places = OnScreen.places(in: window), back = try XCTUnwrap(places["editor.link.back"], name).union(try XCTUnwrap(places["Dismiss"], name))
+                for thing in corner {
+                    let place = try XCTUnwrap(places[thing], "\(name): \(thing)")
+                    XCTAssertFalse(back.intersects(place), "\(name): \(back) and \(thing) at \(place)")
+                }
+                XCTAssertGreaterThanOrEqual(back.minX, 4, name)
+                XCTAssertLessThanOrEqual(back.maxX, width - 4, name)
+                XCTAssertGreaterThanOrEqual(back.height, 43.5, name)
+                if width > 800 { XCTAssertEqual(back.midX, width / 2, accuracy: 1, "\(name): with room it stays in the middle") }
+            }
+            // An iPhone Duo has the page number over the page and no bookmark.
+            let corner = [Self.folded, Self.opened].contains(width) ? ["editor.ribbon"] : ["editor.ribbon", "editor.bookmark"]
+            session.addPage(after: 0)
+            session.follow(PageLink(.page(first)), from: document.pages[1].id)
+            try await check("to a page", clearOf: corner)
+            session.enter(.focus)
+            try await check("in Focus Mode", clearOf: ["editor.focus.exit"])
+            session.enter(.writing)
+            session.dismissLinkReturn()
+            editors.linkReturn = NotebookReturn(origin: UUID(), page: first, title: "Organic Chemistry, Spring Term, Professor Lindqvist", destination: document.id)
+            try await check("to a notebook with a long title", clearOf: corner)
+            window.rootViewController = nil
+        }
+    }
+
     // MARK: The zoom window's title
 
     /// Beside its seven buttons an iPhone has little room for a title, which once took four lines there.
@@ -248,6 +439,63 @@ final class SmallScreenTests: XCTestCase {
                 shown.window.rootViewController = nil
             }
         }
+    }
+
+    /// On an iPad the title can take several lines. The strip's foot was cut off for it as the window opened, and as it went on to a page whose number made another.
+    func testTheZoomWindowsStripIsWholeUnderATitleOfSeveralLines() async throws {
+        try XCTSkipIf(Device.isPhone, "an iPhone's is on one line")
+        let document = try await PagesOnScreen.document(self, (0..<12).map { _ in PagesOnScreen.letter })
+        PagesOnScreen.keepSettings(self)
+        func title(_ page: Int) -> String { String(localized: "Zoom Window · Page \(page)") }
+        func open(_ size: CGSize, _ textSize: UIContentSizeCategory, page: Int = 0) async throws -> (shown: PagesOnScreen, panel: ZoomWindowPanel) {
+            let shown = try await PagesOnScreen.show(self, document, at: page, size: size)
+            shown.window.traitOverrides.preferredContentSizeCategory = textSize
+            shown.window.layoutIfNeeded()
+            // As in the app, where the text size is the same for everything that is made.
+            shown.controller.traitCollection.performAsCurrent { shown.session.setZoomWindow(true) }
+            shown.window.layoutIfNeeded()
+            return (shown, try XCTUnwrap(shown.controller.view.subviews.lazy.compactMap { $0 as? ZoomWindowPanel }.first))
+        }
+        func check(_ shown: PagesOnScreen, _ panel: ZoomWindowPanel, _ name: String) throws {
+            let strip = min(max(shown.controller.view.bounds.height * 0.26, 170), 280) - ZoomWindowPanel.minimumBarHeight
+            let canvas = try XCTUnwrap(panel.canvasArea.subviews.lazy.compactMap { $0 as? PageCanvasView }.first)
+            XCTAssertEqual(panel.canvasArea.bounds.height, strip, accuracy: 1, name)
+            XCTAssertLessThanOrEqual(canvas.frame.maxY, panel.canvasArea.bounds.maxY + 0.5, name)
+            XCTAssertEqual(panel.frame.maxY, shown.controller.view.bounds.maxY, accuracy: 1, name)
+            let pages = try XCTUnwrap(shown.controller.view.subviews.lazy.compactMap { $0 as? UIScrollView }.first)
+            XCTAssertGreaterThanOrEqual(pages.contentInset.bottom, panel.frame.height - 1, "\(name): the last page can be read above it")
+        }
+        let largest = UIContentSizeCategory.accessibilityExtraExtraExtraLarge
+        var lines = 0
+        for (size, textSize) in [(CGSize(width: 744, height: 1133), largest), (PagesOnScreen.portrait, .accessibilityExtraExtraLarge), (PagesOnScreen.portrait, largest), (PagesOnScreen.landscape, largest)] {
+            let (shown, panel) = try await open(size, textSize)
+            try check(shown, panel, "\(Int(size.width)) by \(Int(size.height)) at \(textSize.rawValue)")
+            for other in [UIContentSizeCategory.large, textSize] {
+                shown.window.traitOverrides.preferredContentSizeCategory = other
+                shown.window.layoutIfNeeded()
+                try check(shown, panel, "\(Int(size.width)) by \(Int(size.height)), changed to \(other.rawValue) while it is open")
+            }
+            if panel.canvasArea.frame.minY > ZoomWindowPanel.minimumBarHeight + 1 { lines += 1 }
+            // A width at which the tenth page's title takes a line more than the ninth's.
+            guard size == PagesOnScreen.landscape else { shown.window.rootViewController = nil; continue }
+            let width = stride(from: CGFloat(620), through: 1100, by: 4).first { width in
+                let heights = [9, 10].map { page -> CGFloat in
+                    panel.setTitle(title(page))
+                    return panel.barHeight(forWidth: width)
+                }
+                return heights[0] < heights[1]
+            }
+            shown.window.rootViewController = nil
+            let (next, other) = try await open(CGSize(width: try XCTUnwrap(width, "there is such a width"), height: 1100), textSize, page: 8)
+            try check(next, other, "on the ninth page")
+            let before = other.frame.height
+            for _ in 0..<400 where other.accessibilityTitle != title(10) { other.onAction?(.newLine) }
+            next.window.layoutIfNeeded()
+            XCTAssertGreaterThan(other.frame.height, before, "the title has taken another line")
+            try check(next, other, "on the tenth page")
+            next.window.rootViewController = nil
+        }
+        XCTAssertGreaterThan(lines, 0, "titles of several lines were seen")
     }
 
     // MARK: A menu's icons
@@ -345,5 +593,12 @@ final class SmallScreenTests: XCTestCase {
         session.enter(.writing)
         await waitUntil { holder(window) is ResponderAnchor }
         XCTAssertTrue(holder(window) is ResponderAnchor, "once Find is done the pages have the keys")
+    }
+}
+
+private extension ZoomWindowPanel {
+    var accessibilityTitle: String? {
+        func labels(_ view: UIView) -> [UILabel] { ((view as? UILabel).map { [$0] } ?? []) + view.subviews.flatMap(labels) }
+        return labels(self).first { $0.accessibilityIdentifier == "zoom.title" }?.accessibilityLabel
     }
 }

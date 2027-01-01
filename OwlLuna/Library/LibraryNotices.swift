@@ -2,19 +2,25 @@ import SwiftUI
 
 extension View {
     /// Tells what went wrong in the library over this screen while it is in front: a notice from underneath would take an open notebook away.
-    func libraryNotices(_ window: EditorWindow, active: Bool) -> some View { modifier(LibraryNotices(window: window, active: active)) }
+    func libraryNotices(_ window: EditorWindow, _ desk: IncomingPDFDesk, active: Bool) -> some View {
+        modifier(LibraryNotices(window: window, desk: desk, active: active))
+    }
 }
 
 private struct LibraryNotices: ViewModifier {
     @Bindable var window: EditorWindow
+    let desk: IncomingPDFDesk
     let active: Bool
     @Environment(LibraryStore.self) private var store
     @Environment(FlashcardLibrary.self) private var flashcards
     @State private var front = FrontSpot()
 
+    /// What is coming in on the shelf, into a notebook, and as files of notebooks.
+    private var imports: [PDFImportRun] { [window.shelfImport, desk.run, desk.notebookRun].compactMap(\.self) }
+
     private var hasNews: Bool {
         window.quickNoteError != nil || window.journalError != nil || window.shelfError != nil || store.lastError != nil
-            || flashcards.lastError != nil || window.shelfImport?.isAsking == true
+            || flashcards.lastError != nil || imports.contains(where: \.isAsking)
     }
 
     private var isOut: Bool { active && window.toldOver == ObjectIdentifier(front) }
@@ -22,7 +28,7 @@ private struct LibraryNotices: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background { FrontProbe(spot: front) }
-            .background { if let run = window.shelfImport { imported(run).id(ObjectIdentifier(run)) } }
+            .background { ForEach(imports) { imported($0) } }
             .notice("The note couldn't be created", message: told($window.quickNoteError))
             .notice("The journal couldn't be created", message: told($window.journalError))
             .notice("Something went wrong", message: told($window.shelfError),
@@ -33,7 +39,7 @@ private struct LibraryNotices: ViewModifier {
             .onDisappear(perform: leave)
             .onReceive(NotificationCenter.default.publisher(for: UIScene.didDisconnectNotification)) { note in
                 // With the window gone nobody can type the password.
-                if (note.object as? UIScene)?.session.persistentIdentifier == window.scene { window.shelfImport?.answer(nil) }
+                if (note.object as? UIScene)?.session.persistentIdentifier == window.scene { imports.forEach { $0.answer(nil) } }
             }
     }
 
@@ -43,7 +49,11 @@ private struct LibraryNotices: ViewModifier {
     }
 
     private func imported(_ run: PDFImportRun) -> some View {
-        Color.clear.pdfImportNotices(run, isOut: isOut) { if !front.isLeaving, window.shelfImport === run { window.shelfImport = nil } }
+        Color.clear.pdfImportNotices(run, isOut: isOut) {
+            if front.isLeaving { return }
+            if window.shelfImport === run { window.shelfImport = nil }
+            desk.endRun(run)
+        }
     }
 
     /// A sheet or a card that is up is finished with first.
