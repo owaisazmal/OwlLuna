@@ -176,6 +176,33 @@ final class FindTests: XCTestCase {
         }
     }
 
+    func testIndexRetriesUntilItReadsTheExpectedInk() async throws {
+        var page = paper.newPage()
+        try await requireReadableHello(on: page)
+        let original = hello.dataRepresentation()
+        let hash = NotebookPackage.hash(original)
+        page.inkHash = hash
+        let document = try await makeDocument([page])
+        let package = document.package, file = package.inkURL(page.id)
+        let job = HandwritingIndexer.Job(package: package, pages: [page])
+        try await package.writeText("#ink:\(hash)\nHELLO", pageID: page.id)
+
+        let other = PKDrawing(strokes: [dot(at: CGPoint(x: 100, y: 100))]).dataRepresentation()
+        let cases: [(String, Data?)] = [("missing", nil), ("damaged", Data("damaged".utf8)), ("mismatched", other)]
+        for (problem, data) in cases {
+            try data?.write(to: file)
+            await HandwritingIndexer.shared.index(job)
+            let partial = await package.readText(page.id)
+            XCTAssertEqual(partial?.hasPrefix(HandwritingIndexer.quickStamp), true, problem)
+        }
+
+        try original.write(to: file)
+        let text = await HandwritingIndexer.shared.index(job)
+        XCTAssertTrue(text.localizedCaseInsensitiveContains("hello"), text)
+        let reading = await package.readText(page.id)
+        XCTAssertEqual(reading?.hasPrefix(HandwritingIndexer.header(for: page)), true)
+    }
+
     func testWhiteInkIsFoundBeforeAndAfterReindexing() async throws {
         let page = NotebookPage.template(.blank, color: .charcoal, size: .letter)
         try await requireReadableHello(on: page)

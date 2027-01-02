@@ -153,15 +153,21 @@ actor HandwritingIndexer {
         chunks += placed
         let typed = page.typedText
         if !typed.isEmpty { chunks.append(typed) }
-        if page.inkHash != nil, case .ink(let drawing, _) = await package.readInk(page.id), !drawing.strokes.isEmpty {
-            guard !Task.isCancelled else { return }
-            let piece = Whiteboard.whole(page, ink: drawing)
-            let image = InkText.pageImage(piece, ink: drawing, assets: package.assetsDirectory)
-            guard !Task.isCancelled, let lines = await Self.recognizeTextInBackground(in: image) else { return }
-            chunks += lines
+        var readHash: String?
+        if page.inkHash != nil, case .ink(let drawing, let hash) = await package.readInk(page.id) {
+            readHash = hash
+            if !drawing.strokes.isEmpty {
+                guard !Task.isCancelled else { return }
+                let piece = Whiteboard.whole(page, ink: drawing)
+                let image = InkText.pageImage(piece, ink: drawing, assets: package.assetsDirectory)
+                guard !Task.isCancelled, let lines = await Self.recognizeTextInBackground(in: image) else { return }
+                chunks += lines
+            }
         }
         guard !Task.isCancelled else { return }
-        try? await package.writeText(Self.header(for: page) + chunks.joined(separator: "\n"), pageID: page.id)
+        // Keep the words we could read, but retry the page if its ink was missing or different.
+        let stamp = readHash == page.inkHash ? Self.header(for: page) : Self.quickStamp
+        try? await package.writeText(stamp + chunks.joined(separator: "\n"), pageID: page.id)
     }
 
     /// Each picture placed on the page as it shows, crop and all. Its files never change, so what each showed is kept
