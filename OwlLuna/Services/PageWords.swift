@@ -28,7 +28,7 @@ enum PageWords {
         }
         words += self.words(onPictures: placed, of: page, package: package)
         if !ink.strokes.isEmpty {
-            let image = PageRenderer.image(of: page, ink: ink, assets: package.assetsDirectory, width: Whiteboard.readingWidth(for: page), includeBackground: false)
+            let image = InkText.pageImage(page, ink: ink, assets: package.assetsDirectory)
             words += self.words(in: NotebookFind.read(image) ?? [], size: page.size)
         }
         return words

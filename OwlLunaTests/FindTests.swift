@@ -90,9 +90,16 @@ final class FindTests: XCTestCase {
         XCTAssertTrue(NotebookFind.pdfRects(for: SearchQuery("eight"), on: page, pageSize: bounds.size).rects.isEmpty)
     }
 
+    private lazy var hello = PKDrawing(strokes: BlockLetters.strokes("HELLO", origin: CGPoint(x: 150, y: 160)))
+
+    private func requireReadableHello(on page: NotebookPage) async throws {
+        let control = await FindReader().inkRects(for: SearchQuery("hello"), page: page, ink: hello, assets: FileManager.default.temporaryDirectory)
+        try XCTSkipIf(control.rects.isEmpty, "text recognition isn't available on this simulator")
+    }
+
     func testHandwritingIsFoundWhereItWasWritten() async throws {
         let page = paper.newPage()
-        let ink = PKDrawing(strokes: BlockLetters.strokes("HELLO", origin: CGPoint(x: 150, y: 160)))
+        let ink = hello
         let reader = FindReader()
         let rects = await reader.inkRects(for: SearchQuery("hello"), page: page, ink: ink, assets: FileManager.default.temporaryDirectory).rects
         try XCTSkipIf(rects.isEmpty, "text recognition isn't available on this simulator")
@@ -138,12 +145,93 @@ final class FindTests: XCTestCase {
         XCTAssertEqual(finder.query, "")
     }
 
+    func testWhiteInkIsDarkenedOnlyForReading() {
+        let path = dot(at: CGPoint(x: 100, y: 100)).path
+        let inks = [PKInk(.pen, color: .white), PKInk(.pen, color: ToolPreset.uiColor(0x2747_B8FF)),
+                    PKInk(.marker, color: .white), PKInk(.pen, color: ToolPreset.uiColor(0xF4F4_F480))]
+        let ink = PKDrawing(strokes: inks.map { PKStroke(ink: $0, path: path) })
+        let read = InkText.forReading(ink)
+        XCTAssertEqual(read.strokes.map { ToolPreset.bytes(of: $0.ink.color) },
+                       [0x0000_00FF, 0x2747_B8FF, 0xFFFF_FFFF, 0x0000_0080])
+        XCTAssertEqual(ToolPreset.bytes(of: ink.strokes[0].ink.color), 0xFFFF_FFFF)
+    }
+
+    func testAvailablePageContentSurvivesInkReadProblems() async throws {
+        let drawing = hello.dataRepresentation()
+        let cases: [(String, Data?)] = [("missing", nil), ("damaged", Data("damaged".utf8)), ("mismatched", drawing)]
+        for (problem, data) in cases {
+            let document = try await makeDocument(printing: ["Photosynthesis turns light into sugar in the leaf"],
+                                                  items: [textBox("Chlorophyll", at: CGPoint(x: 300, y: 600))])
+            var page = try XCTUnwrap(document.pages.first)
+            page.inkHash = "oldhash"
+            if data == drawing { try await requireReadableHello(on: page) }
+            try data?.write(to: document.package.inkURL(page.id))
+            let old = "#ink:oldhash+\(String(fnv1a(page.typedText), radix: 16))+pdf\n"
+            try await document.package.writeText(old + "obsolete", pageID: page.id)
+            let text = await HandwritingIndexer.shared.index(.init(package: document.package, pages: [page]))
+            XCTAssertTrue(text.localizedCaseInsensitiveContains("photosynthesis"), "\(problem): \(text)")
+            XCTAssertTrue(text.localizedCaseInsensitiveContains("chlorophyll"), "\(problem): \(text)")
+            XCTAssertFalse(text.contains("obsolete"), "\(problem): \(text)")
+            if data == drawing { XCTAssertTrue(text.localizedCaseInsensitiveContains("hello"), text) }
+        }
+    }
+
+    func testIndexRetriesUntilItReadsTheExpectedInk() async throws {
+        var page = paper.newPage()
+        try await requireReadableHello(on: page)
+        let original = hello.dataRepresentation()
+        let hash = NotebookPackage.hash(original)
+        page.inkHash = hash
+        let document = try await makeDocument([page])
+        let package = document.package, file = package.inkURL(page.id)
+        let job = HandwritingIndexer.Job(package: package, pages: [page])
+        try await package.writeText("#ink:\(hash)\nHELLO", pageID: page.id)
+
+        let other = PKDrawing(strokes: [dot(at: CGPoint(x: 100, y: 100))]).dataRepresentation()
+        let cases: [(String, Data?)] = [("missing", nil), ("damaged", Data("damaged".utf8)), ("mismatched", other)]
+        for (problem, data) in cases {
+            try data?.write(to: file)
+            await HandwritingIndexer.shared.index(job)
+            let partial = await package.readText(page.id)
+            XCTAssertEqual(partial?.hasPrefix(HandwritingIndexer.quickStamp), true, problem)
+        }
+
+        try original.write(to: file)
+        let text = await HandwritingIndexer.shared.index(job)
+        XCTAssertTrue(text.localizedCaseInsensitiveContains("hello"), text)
+        let reading = await package.readText(page.id)
+        XCTAssertEqual(reading?.hasPrefix(HandwritingIndexer.header(for: page)), true)
+    }
+
+    func testWhiteInkIsFoundBeforeAndAfterReindexing() async throws {
+        let page = NotebookPage.template(.blank, color: .charcoal, size: .letter)
+        try await requireReadableHello(on: page)
+        let white = PKDrawing(strokes: hello.strokes.map { InkRestyle.tinted($0, 0xFFFF_FFFF) })
+        let document = try await makeDocument([page], ink: [page.id: white])
+        let saved = try XCTUnwrap(document.pages.first)
+
+        func checkSearch(_ stage: String) async {
+            let finder = NotebookFinder(document: document)
+            finder.delay = .zero
+            finder.search("hello")
+            await finish(finder)
+            XCTAssertEqual(finder.matches.count, 1, stage)
+        }
+
+        try await document.package.writeText("#ink:\(try XCTUnwrap(saved.inkHash))\n", pageID: saved.id)
+        await checkSearch("before reindexing")
+        let text = await HandwritingIndexer.shared.index(.init(package: document.package, pages: [saved]))
+        XCTAssertTrue(text.localizedCaseInsensitiveContains("hello"), text)
+        let reading = await document.package.readText(saved.id)
+        XCTAssertEqual(reading?.hasPrefix(HandwritingIndexer.header(for: saved)), true)
+        await checkSearch("after reindexing")
+    }
+
     func testAPageReadAsNotHoldingTheWordsIsNotReadAgain() async throws {
         let page = paper.newPage()
-        let ink = PKDrawing(strokes: BlockLetters.strokes("HELLO", origin: CGPoint(x: 150, y: 160)))
-        let document = try await makeDocument([page], ink: [page.id: ink])
+        let document = try await makeDocument([page], ink: [page.id: hello])
         let saved = try XCTUnwrap(document.pages.first)
-        XCTAssertNotNil(saved.inkHash)
+        let hash = try XCTUnwrap(saved.inkHash)
         // The search index says this page reads "goodbye": the finder trusts it while the ink hasn't changed.
         try await document.package.writeText(HandwritingIndexer.header(for: saved) + "goodbye", pageID: saved.id)
         let finder = NotebookFinder(document: document)
@@ -157,6 +245,10 @@ final class FindTests: XCTestCase {
         await finish(finder)
         try XCTSkipIf(finder.matches.isEmpty, "text recognition isn't available on this simulator")
         XCTAssertEqual(finder.matches.count, 1, "an out-of-date reading is not trusted")
+
+        try await document.package.writeText("#ink:\(hash)\ngoodbye", pageID: saved.id)
+        let text = await HandwritingIndexer.shared.index(.init(package: document.package, pages: [saved]))
+        XCTAssertTrue(text.localizedCaseInsensitiveContains("hello"), text)
     }
 
     func testEachWordIsMarkedInAnyOrderAndAPhraseAsOne() throws {
