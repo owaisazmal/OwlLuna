@@ -155,7 +155,8 @@ final class BehindCardsTests: XCTestCase {
         let id = try await notebook("Notebook", pages: 3)
         try host(id, size: CGSize(width: 834, height: 1210))
         await waitUntil { self.holder is ResponderAnchor && self.command("p", [.command, .shift]) != nil }
-        let box = try write("s", after: "cell", of: id, at: CGPoint(x: 300, y: 380))
+        // High enough that the page needn't scroll for the keyboard, which can be a second in coming the first time.
+        let box = try write("s", after: "cell", of: id)
         await PagesOnScreen.pass(1)
         let scroll = try XCTUnwrap(first(UIScrollView.self, in: try XCTUnwrap(pages(id)).view)), before = scroll.contentOffset.y
         XCTAssertTrue(press("p", [.command, .shift]))
