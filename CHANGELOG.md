@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Pages can go from one side of the screen to the other. With Edge to Edge, in More › View, nothing is left beside the page at Fit Width, so you write on the whole width without zooming in and the page can't drift sideways. Fit Page and Present leave no margin either, and the gaps above and between pages stay. Turning it on or off keeps your zoom and your place. The choice is kept on each device. (Issue 66)
+- 4:3 pages, the shape of a 13-inch iPad's screen held upright, in grid and every other paper. Choose 4:3 as the page size of a new notebook, in the paper drawer or in Settings. With Edge to Edge, a 4:3 page you present fills a 13-inch screen. (Issue 92)
+
 ### Fixed
 
 - Turning an iPhone or iPad keeps the top of the first page in view when you are scrolled all the way up. It showed the middle of the page instead, also after Find had gone to the first lines and was closed.

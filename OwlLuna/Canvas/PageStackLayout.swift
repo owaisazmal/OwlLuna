@@ -12,8 +12,11 @@ struct PageStackLayout {
     let solo: Int?
     /// The page shown on its own in single flow, when no whiteboard is open.
     let single: Int?
+    /// What is left beside the widest page. Edge to Edge leaves nothing there; the gaps above and between pages stay.
+    let side: CGFloat
 
-    init(pages: [NotebookPage] = [], solo: Int? = nil, single: Int? = nil) {
+    init(pages: [NotebookPage] = [], solo: Int? = nil, single: Int? = nil, side: CGFloat = Self.margin) {
+        self.side = side
         self.solo = solo.flatMap { pages.indices.contains($0) && pages[$0].isBoard ? $0 : nil }
         if let solo = self.solo {
             self.single = nil
@@ -24,7 +27,7 @@ struct PageStackLayout {
         self.single = single.flatMap { pages.indices.contains($0) ? $0 : nil }
         let shown = self.single.map { [pages[$0]] } ?? pages
         let sheet = Self.sheetWidth(shown)
-        let width = sheet + Self.margin * 2
+        let width = sheet + side * 2
         var y = Self.margin
         let stacked = shown.map { page in
             let size = page.isBoard ? CGSize(width: sheet, height: (sheet * Whiteboard.shownSize.height / Whiteboard.shownSize.width).rounded()) : page.size

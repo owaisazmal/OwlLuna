@@ -653,7 +653,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// A point of the stack and where it was in the view, as a share of the view's size; or the top of a page, when
     /// that is where the reader went.
     private struct ReadersPlace {
-        let point: CGPoint
+        var point: CGPoint
         let share: CGPoint
         let pageTop: Int?
         /// How much further up than that the pages were, in page points: the first can be scrolled a little lower.
@@ -1052,7 +1052,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             let frame = boardFrame(index), area = readableArea
             return max(min(area.width / (frame.width * fitScale), area.height / (frame.height * fitScale)), minimumZoom)
         }
-        let frame = layout.frames[index], area = readableArea, margin = PageStackLayout.margin
+        let frame = layout.frames[index], area = readableArea, margin = layout.side
         let width = area.width / ((frame.width + margin * 2) * fitScale)
         return fit == .width ? width : min(width, area.height / ((frame.height + margin * 2) * fitScale))
     }
@@ -1208,6 +1208,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             self?.updateTopTap()
             self?.updateEvenHighlights()
             self?.secondScreenChosen()
+            if self?.sideChanged == true { self?.refit() }
         }
     }
 
@@ -2855,9 +2856,12 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         }
     }
 
-    /// Lays the pages out again when the tray's lane or the widest page has changed: the same zoom, and the same point at the same spot of what can be read.
+    /// Edge to Edge was switched since the pages were laid out. An open whiteboard has no sides, and the pages behind it follow once it closes.
+    private var sideChanged: Bool { !isSolo && layout.side != UserDefaults.standard.pageSide }
+
+    /// Lays the pages out again when the tray's lane, the widest page or the margin beside it has changed: the same zoom, and the same point at the same spot of what can be read.
     private func refit() {
-        guard lastBounds != .zero, !isPinching, trayLane != lane || widestChanged else { return }
+        guard lastBounds != .zero, !isPinching, trayLane != lane || widestChanged || sideChanged else { return }
         guard !isInHand else {
             guard !refitWaits else { return }
             refitWaits = true
@@ -2866,7 +2870,10 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
                 self?.refit()
             }
         }
-        guard !isPresenting else { return present(page: pendingPage ?? currentPage) }
+        guard !isPresenting else {
+            if sideChanged { rebuildLayout() }
+            return present(page: pendingPage ?? currentPage)
+        }
         guard !isSolo else {
             // The tray lies over an open whiteboard: only another widest page gives it another size.
             let middle = widestChanged ? boardMiddle() : nil
@@ -2880,12 +2887,15 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
             center(on: middle)
             return updateWindow(force: true)
         }
-        let place = held.flatMap { $0.ofReadArea ? $0 : nil } ?? readersPlace(in: readArea, ofReadArea: true)
+        var place = held.flatMap { $0.ofReadArea ? $0 : nil } ?? readersPlace(in: readArea, ofReadArea: true)
         let page = pendingPage ?? currentPage
         cancelEndPull()
         scrollView.setContentOffset(scrollView.contentOffset, animated: false)
         if hasAppeared, view.window != nil { Motion.crossFade(scrollView.layer) }
         pendingPage = page
+        let side = layout.side
+        if sideChanged { rebuildLayout() }
+        place.point.x += layout.side - side
         catchUpWithWidth()
         measure()
         minimumZoom = min(minimumZoom, zoom)
@@ -2894,6 +2904,11 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         if currentPage == page { pendingPage = nil }
         heldPlace = (place, scrollView.contentOffset)
         updateWindow(force: true)
+        // What is caught is marked in the stack's points, and the pages have moved in those.
+        if layout.side != side {
+            if !inkSelection.isEmpty { setInkSelection(inkSelection, turn: inkTurn) }
+            if textSelection != nil { setTextSelection(textSelection) }
+        }
     }
 
     /// Something is being drawn, dragged or shaped on the pages, so they can't be laid out again under it.
@@ -4198,7 +4213,7 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
         var area = readableArea.inset(by: UIEdgeInsets(top: bar, left: 0, bottom: 0, right: 0))
         area.size.height = max(min(area.height, view.bounds.maxY - findObscured - area.minY), 80)
         let visible = area.offsetBy(dx: scrollView.contentOffset.x, dy: scrollView.contentOffset.y)
-        guard !visible.insetBy(dx: 8, dy: min(margin, max((visible.height - target.height) / 2, 0))).contains(target) else { return }
+        guard !visible.insetBy(dx: min(8, layout.side), dy: min(margin, max((visible.height - target.height) / 2, 0))).contains(target) else { return }
         let x = visible.minX <= target.minX && target.maxX <= visible.maxX ? scrollView.contentOffset.x : target.midX - area.midX
         let offset = clamped(CGPoint(x: x, y: target.midY - area.midY))
         let moves = Motion.slides(abs(offset.y - scrollView.contentOffset.y) + abs(offset.x - scrollView.contentOffset.x) > 0.5, fading: scrollView.layer)
@@ -4538,7 +4553,8 @@ final class PageStackController: UIViewController, UIScrollViewDelegate, PKCanva
     /// The layout as things stand: the open whiteboard alone, the shown page alone in single flow, or the stack.
     private func rebuildLayout() {
         if isSingle, singleID.flatMap(index(of:)) == nil, !pages.isEmpty { singleID = pages[min(max(session.currentPage, 0), pages.count - 1)].id }
-        layout = PageStackLayout(pages: pages, solo: soloID.flatMap(index(of:)), single: isSingle ? singleID.flatMap(index(of:)) : nil)
+        layout = PageStackLayout(pages: pages, solo: soloID.flatMap(index(of:)), single: isSingle ? singleID.flatMap(index(of:)) : nil,
+                                 side: UserDefaults.standard.pageSide)
     }
 
     /// Lays the pages out in the flow that holds now, at the page that is shown. An open whiteboard stays as it is;

@@ -558,9 +558,9 @@ struct PagesOnScreen {
     let scroll: UIScrollView
     var document: NotebookDocument { session.document }
 
-    /// The page flow and the locked zooms are as they were once the test is over.
+    /// The page flow, the margins beside the pages and the locked zooms are as they were once the test is over.
     static func keepSettings(_ test: XCTestCase) {
-        for key in [SettingsKey.pageFlow, SettingsKey.lockedZooms] {
+        for key in [SettingsKey.pageFlow, SettingsKey.edgeToEdge, SettingsKey.lockedZooms] {
             let saved = UserDefaults.standard.object(forKey: key)
             test.addTeardownBlock { UserDefaults.standard.set(saved, forKey: key) }
         }

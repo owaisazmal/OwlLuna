@@ -91,7 +91,7 @@ enum PaperColor: String, Codable, CaseIterable, Identifiable {
 }
 
 enum PageSize: String, Codable, CaseIterable, Identifiable {
-    case letter, a4, a5, widescreen
+    case letter, a4, a5, fourThree, widescreen
 
     var id: String { rawValue }
 
@@ -100,6 +100,7 @@ enum PageSize: String, Codable, CaseIterable, Identifiable {
         case .letter: String(localized: "US Letter")
         case .a4: String(localized: "A4")
         case .a5: String(localized: "A5")
+        case .fourThree: String(localized: "4:3")
         case .widescreen: String(localized: "Widescreen")
         }
     }
@@ -109,6 +110,8 @@ enum PageSize: String, Codable, CaseIterable, Identifiable {
         case .letter: CGSize(width: 612, height: 792)
         case .a4: CGSize(width: 595.28, height: 841.89)
         case .a5: CGSize(width: 419.53, height: 595.28)
+        // A 13-inch iPad's screen held upright, as wide as Letter so lines and pens look the same on both.
+        case .fourThree: CGSize(width: 612, height: 816)
         case .widescreen: CGSize(width: 960, height: 540)
         }
     }

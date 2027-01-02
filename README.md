@@ -70,7 +70,7 @@ The whole list, area by area:
 - Zoom up to 5× with sharp ink, with a pinch or by picking a percentage, and lock the zoom so a pinch can't change it. Fit Width is ⌘0 and Fit Page ⌘9.
 - Undo and redo for ink and page changes, a wheel to go through many steps when you hold either, and keyboard shortcuts for most actions.
 - Draw with the Pencil only, or with a finger too.
-- Pages scrolled continuously, or shown one at a time and turned with a swipe.
+- Pages scrolled continuously, or shown one at a time and turned with a swipe, with a margin at the sides or edge to edge.
 - Focus mode (⌃⌘F), notebook tabs, and two notebooks side by side in one window.
 
 </details>
@@ -87,7 +87,7 @@ The whole list, area by area:
 <details>
 <summary><b>Notebooks and paper</b>: paper templates, page sizes, the page navigator, bookmarks and links</summary>
 
-- Fourteen paper templates (ruled, grid, dotted, Cornell, planners, music staff, storyboard and more), nine paper colours, and Letter, A4, A5 and widescreen pages.
+- Fourteen paper templates (ruled, grid, dotted, Cornell, planners, music staff, storyboard and more), nine paper colours, and Letter, A4, A5, 4:3 and widescreen pages.
 - Your own paper from a PDF page or a picture.
 - New notebook starters and Quick Note (⇧⌘N).
 - A page navigator for jumping, reordering, inserting, duplicating and deleting pages, one at a time or several selected together.

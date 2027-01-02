@@ -58,6 +58,20 @@ final class PageStackLayoutTests: XCTestCase {
         XCTAssertEqual(PageStackLayout(pages: pages, solo: 2, single: 1).alone, 2)
         XCTAssertNil(PageStackLayout(pages: [], single: 0).single)
     }
+
+    func testWithNothingBesideThePagesOnlyTheSidesAreNarrower() {
+        let margin = PageStackLayout.margin, a5 = PageSize.a5.points
+        let pages = [NotebookPage.template(.blank, color: .white, size: .letter), .template(.blank, color: .white, size: .a5),
+                     .board(template: .dotted, color: .white), .template(.blank, color: .white, size: .widescreen)]
+        let usual = PageStackLayout(pages: pages), layout = PageStackLayout(pages: pages, side: 0)
+        XCTAssertEqual(usual.side, margin)
+        XCTAssertEqual(layout.size, CGSize(width: PageSize.widescreen.points.width, height: usual.size.height))
+        XCTAssertEqual(layout.frames, usual.frames.map { $0.offsetBy(dx: -margin, dy: 0) }, "the pages are as far down and as far apart")
+        let single = PageStackLayout(pages: pages, single: 1, side: 0)
+        XCTAssertEqual(single.frames[1], CGRect(x: 0, y: margin, width: a5.width, height: a5.height))
+        XCTAssertEqual(single.size, CGSize(width: a5.width, height: a5.height + margin * 2))
+        XCTAssertEqual(PageStackLayout(pages: pages, solo: 2, side: 0).frames, PageStackLayout(pages: pages, solo: 2).frames, "an open whiteboard has no sides")
+    }
 }
 
 @MainActor

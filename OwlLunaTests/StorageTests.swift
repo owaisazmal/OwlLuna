@@ -145,6 +145,22 @@ final class ManifestCodecTests: XCTestCase {
         XCTAssertEqual(decoded.manifest.cover.seed, 4_000_000_000)
     }
 
+    /// The names are in every notebook's file, so they can't change.
+    func testEveryPageSizeIsWrittenByItsNameAndReadBack() throws {
+        XCTAssertEqual(PageSize.allCases.map(\.rawValue), ["letter", "a4", "a5", "fourThree", "widescreen"])
+        for size in PageSize.allCases {
+            var manifest = sampleManifest()
+            manifest.defaults = PageDefaults(template: .grid, paperColor: .white, pageSize: size)
+            manifest.pages = [manifest.defaults.newPage()]
+            let data = try ManifestCodec.encode(manifest), decoded = try ManifestCodec.decode(data, fallbackID: UUID()).manifest
+            XCTAssertEqual(try json(data)["defaults"]?["pageSize"], .string(size.rawValue))
+            XCTAssertEqual(decoded.defaults.pageSize, size)
+            XCTAssertEqual(decoded.pages[0].size, size.points)
+        }
+        let upright = PageSize.fourThree.points
+        XCTAssertEqual(upright.height * 3, upright.width * 4, "4:3, held upright")
+    }
+
     func testUnknownKeysAndValuesSurviveARewrite() throws {
         let id = UUID(), pageID = UUID(), videoID = UUID()
         let source = """

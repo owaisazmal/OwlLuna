@@ -648,6 +648,19 @@ Only checked in the simulator and in tests. Use a written notebook of ten pages,
 
 Expect: the Pencil and a resting palm never turn a page. A short drag springs back, and a long swipe or a flick turns one page. Zoomed in, the first pan stops at the side and only the next swipe from there turns. Find and the zoom window go to the page they need.
 
+## Edge to Edge
+
+Only checked in the simulator and in tests. Use a 13-inch iPad if you have one, with a notebook of 4:3 grid pages and one of A4, and turn on ⋯ › View › Edge to Edge.
+
+1. At 100%, write for a minute right up to both edges of the page, with your palm half off the side of the iPad.
+2. Scroll up and down fast, then try to push the page sideways with one finger and with two.
+3. Do both again with One Page at a Time, then swipe to turn the page.
+4. On a 4:3 page go through Focus Mode, Fit Page and Present. Put the tray at a side, and turn the iPad.
+5. Turn Edge to Edge off and on again at 100% and at 300%, halfway down a page.
+6. Lasso a word that touches the edge of the page, and resize it.
+
+Expect: at 100% the page goes from one side of the screen to the other, or to the tray, and never moves sideways. The Pencil writes to the very edge, and a palm there leaves no mark and turns no page. A 4:3 page that is presented fills a 13-inch screen. Turning it off and on keeps the zoom and the line you were reading. Handles beyond the edge come into sight when you zoom out a little.
+
 ## Selecting pages
 
 Only checked in the simulator and in tests. A Shift-click and Escape have never been tried with a real keyboard. Use a notebook of 30 pages or more.

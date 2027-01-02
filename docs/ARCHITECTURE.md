@@ -132,6 +132,8 @@ The app delegate hands an external display's scene to `ExternalDisplaySceneDeleg
 
 Showing one page at a time is a layout choice (`PageFlow`, kept in `UserDefaults` as `pageFlow`), not an editor mode: `PageStackController.setPageFlow` lays out the one page and turns to the next or previous on a swipe, so writing, find, select and the zoom window all work inside it. Presenting is the mode that locks editing.
 
+Edge to Edge (`edgeToEdge` in `UserDefaults`) is a layout choice too. It takes the margin beside the widest page (`PageStackLayout.side`) from 16 points to none, and 100% still means that the pages fill the width. Every open editor hears of the change and lays its pages out again at the same zoom about the point being read (`refit`), once nothing is being drawn, dragged or pinched. An open whiteboard has no sides, so the pages behind it follow when it closes.
+
 ## The lasso
 
 PencilKit's lasso can't leave its canvas, and it lets go of what it caught whenever its canvas is resized or drawn at a new zoom, which the page stack does on every pinch. So the lasso is the app's own. `InkLassoOverlay` lies over the page stack and takes the touches, and the canvases under it see none. The tray's lasso lays it while it is in hand and locks nothing. `EditorMode.selecting` lays it as a mode: the pages are locked, every finger selects, and single flow gives way to the stack.

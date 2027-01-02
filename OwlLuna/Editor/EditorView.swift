@@ -1939,6 +1939,7 @@ fileprivate struct EditorContent: View {
             OwlLunaPicker("Pages", selection: $session.pageFlow) {
                 ForEach(PageFlow.allCases) { Text($0.displayName).tag($0) }
             }
+            EdgeToEdgeRow()
         }
         AppearanceRows()
     }

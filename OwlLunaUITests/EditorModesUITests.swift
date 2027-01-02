@@ -119,6 +119,35 @@ final class EditorModesUITests: XCTestCase {
         XCTAssertTrue(first.exists)
     }
 
+    /// Issue 66: More › View takes the margins from the sides of the pages, and gives them back.
+    func testEdgeToEdgeTakesTheMarginsFromTheSides() throws {
+        let app = XCUIApplication()
+        let canvas = openNotebook(app, input: "anyInput"), screen = app.windows.firstMatch.frame
+        canvas.waitUntilStill()
+        let before = canvas.frame
+        XCTAssertGreaterThan(before.minX, screen.minX + 5)
+        XCTAssertLessThan(before.maxX, screen.maxX - 5)
+
+        XCTAssertTrue(openViewCard(app))
+        let row = app.buttons["Edge to Edge"].firstMatch
+        XCTAssertFalse(row.isSelected)
+        row.tap()
+        canvas.waitUntilStill()
+        XCTAssertEqual(canvas.frame.minX, screen.minX, accuracy: 1)
+        XCTAssertEqual(canvas.frame.maxX, screen.maxX, accuracy: 1)
+        attach(app, "edge-to-edge")
+        let strokes = strokeCount(canvas)
+        drag(on: canvas, y: 0.3)
+        XCTAssertEqual(strokeCount(canvas, reaching: strokes + 1), strokes + 1, "writing carries on")
+
+        XCTAssertTrue(openViewCard(app))
+        XCTAssertTrue(row.isSelected, "the row is ticked")
+        row.tap()
+        canvas.waitUntilStill()
+        XCTAssertEqual(canvas.frame.minX, before.minX, accuracy: 1)
+        XCTAssertEqual(canvas.frame.maxX, before.maxX, accuracy: 1)
+    }
+
     /// Opens More › View, and says whether its Appearance rows are there.
     private func openViewCard(_ app: XCUIApplication) -> Bool {
         if app.buttons["Keep Paper Light"].exists { return true }

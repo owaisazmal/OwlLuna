@@ -105,6 +105,8 @@ enum FingerDrawHint {
 enum SettingsKey {
     static let drawingInput = "drawingInput"
     static let pageFlow = "pageFlow"
+    /// The pages reach both sides of the view, with no margin there.
+    static let edgeToEdge = "edgeToEdge"
     static let secondScreen = "secondScreen"
     static let defaultTemplate = "defaultTemplate"
     static let defaultPaperColor = "defaultPaperColor"
@@ -171,6 +173,8 @@ extension UserDefaults {
     func bool(forKey key: String, default value: Bool) -> Bool { object(forKey: key) as? Bool ?? value }
 
     var pageFlow: PageFlow { string(forKey: SettingsKey.pageFlow).flatMap(PageFlow.init(rawValue:)) ?? .continuous }
+    /// The margin kept beside the pages: none with Edge to Edge on.
+    var pageSide: CGFloat { bool(forKey: SettingsKey.edgeToEdge) ? 0 : PageStackLayout.margin }
     var secondScreen: SecondScreen { string(forKey: SettingsKey.secondScreen).flatMap(SecondScreen.init(rawValue:)) ?? .mirror }
 
     /// The paper Settings chose for new notebooks.
