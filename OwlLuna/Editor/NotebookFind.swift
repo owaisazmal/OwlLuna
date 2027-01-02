@@ -197,7 +197,7 @@ actor FindReader {
         let piece = Whiteboard.whole(page, ink: ink)
         let key = "ink-\(page.id.uuidString)-\(NotebookFind.fingerprint(ink))" + (piece.cut == nil ? "" : "-\(piece.inkRect)")
         var found = await rects(for: search, key: key, pageSize: piece.size) {
-            PageRenderer.image(of: piece, ink: ink, assets: assets, width: Whiteboard.readingWidth(for: piece), includeBackground: false)
+            InkText.pageImage(piece, ink: ink, assets: assets)
         }
         guard let cut = piece.cut else { return found }
         found.rects = found.rects.map { $0.offsetBy(dx: cut.x, dy: cut.y) }

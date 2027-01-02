@@ -50,6 +50,29 @@ enum InkText {
         }
     }
 
+    /// Match the white defined in ToolPreset.colorName and ignore highlighters.
+    private static func isWhiteInk(_ stroke: PKStroke) -> Bool {
+        guard stroke.ink.inkType != .marker else { return false }
+        var saturation: CGFloat = 0, brightness: CGFloat = 0
+        stroke.ink.color.getHue(nil, saturation: &saturation, brightness: &brightness, alpha: nil)
+        return saturation < 0.12 && brightness > 0.9
+    }
+
+    /// Vision reads ink on white, even on a dark page.
+    static func forReading(_ drawing: PKDrawing) -> PKDrawing {
+        var strokes = drawing.strokes
+        var changed = false
+        for i in strokes.indices where isWhiteInk(strokes[i]) {
+            strokes[i] = InkRestyle.tinted(strokes[i], 0x0000_00FF)
+            changed = true
+        }
+        return changed ? PKDrawing(strokes: strokes) : drawing
+    }
+
+    static func pageImage(_ page: NotebookPage, ink: PKDrawing, assets: URL) -> UIImage {
+        PageRenderer.image(of: page, ink: forReading(ink), assets: assets, width: Whiteboard.readingWidth(for: page), includeBackground: false)
+    }
+
     /// The ink as dark writing on white with room round it, large enough for small handwriting to be read.
     static func image(of drawing: PKDrawing, sides: CGFloat = 24) -> UIImage? {
         let bounds = drawing.bounds

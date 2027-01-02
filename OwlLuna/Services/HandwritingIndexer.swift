@@ -110,7 +110,10 @@ actor HandwritingIndexer {
 
     private nonisolated static func stamp(for page: NotebookPage, mark: String) -> String {
         let typed = page.typedText, pictures = Set(page.placedPictures.compactMap(\.readingKey)).sorted()
-        let mark = pictures.isEmpty ? mark : mark + "+pic" + hash(pictures.joined(separator: "\n"))
+        // White ink prev read against white bg and could be missed.
+        // Change stamp only for pg with saved ink, for reread. Leave pg w/o handwriting current.
+        let versioned = page.inkHash == nil ? mark : mark + "+ink2"
+        let mark = pictures.isEmpty ? versioned : versioned + "+pic" + hash(pictures.joined(separator: "\n"))
         guard !typed.isEmpty else { return "#ink:\(page.inkHash ?? "none")\(mark)\n" }
         return "#ink:\(page.inkHash ?? "none")+\(hash(typed))\(mark)\n"
     }
@@ -124,6 +127,7 @@ actor HandwritingIndexer {
     private nonisolated func recognize(_ page: NotebookPage, in package: NotebookPackage, pdf: OpenPDF) async {
         let interval = signposter.beginInterval("OCR page")
         defer { signposter.endInterval("OCR page", interval) }
+        guard !Task.isCancelled else { return }
         var chunks: [String] = []
         if page.hasPDFText, case .pdf(let file, let index) = page.background, let sheet = pdf.page(index, of: package.assetURL(file)) {
             let text = sheet.string
@@ -152,7 +156,7 @@ actor HandwritingIndexer {
         if page.inkHash != nil, case .ink(let drawing, _) = await package.readInk(page.id), !drawing.strokes.isEmpty {
             guard !Task.isCancelled else { return }
             let piece = Whiteboard.whole(page, ink: drawing)
-            let image = PageRenderer.image(of: piece, ink: drawing, assets: package.assetsDirectory, width: Whiteboard.readingWidth(for: piece), includeBackground: false)
+            let image = InkText.pageImage(piece, ink: drawing, assets: package.assetsDirectory)
             guard !Task.isCancelled, let lines = await Self.recognizeTextInBackground(in: image) else { return }
             chunks += lines
         }
