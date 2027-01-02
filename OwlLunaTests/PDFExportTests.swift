@@ -218,21 +218,26 @@ final class PDFExportTests: XCTestCase {
 
     func testHandwritingCanBeFoundAndSelectedInThePDF() async throws {
         let page = paper.newPage()
+        let charcoal = NotebookPage.template(.blank, color: .charcoal, size: .letter)
         let ink = PKDrawing(strokes: BlockLetters.strokes("HELLO", origin: CGPoint(x: 150, y: 160)))
-        let url = try await export([page], ink: [page.id: ink])
+        let white = PKDrawing(strokes: ink.strokes.map { InkRestyle.tinted($0, 0xFFFF_FFFF) })
+        let package = try await package([page, charcoal], ink: [page.id: ink, charcoal.id: white])
+        let input = try await NotebookExporter.input(for: package.id, root: package.root)
+        try await package.writeText("#ink:\(try XCTUnwrap(input.pages[1].inkHash))\n", pageID: charcoal.id)
+        let url = try await NotebookExporter.export(input) { _ in }
         let document = try XCTUnwrap(PDFDocument(url: url))
         let found = document.findString("hello", withOptions: .caseInsensitive)
         try XCTSkipIf(found.isEmpty && (document.page(at: 0)?.string ?? "").isEmpty, "text recognition isn't available on this simulator")
-        XCTAssertEqual(found.count, 1)
-        let box = try XCTUnwrap(found.first?.bounds(for: try XCTUnwrap(document.page(at: 0))))
-        let onPage = CGRect(x: box.minX, y: page.size.height - box.maxY, width: box.width, height: box.height)
-        XCTAssertTrue(onPage.intersects(ink.bounds), "\(onPage) should lie over \(ink.bounds)")
-        XCTAssertEqual(onPage.midY, ink.bounds.midY, accuracy: 20)
-        XCTAssertEqual(onPage.midX, ink.bounds.midX, accuracy: 30)
+        XCTAssertEqual(found.count, 2)
+        for (index, match) in found.enumerated() {
+            let box = match.bounds(for: try XCTUnwrap(document.page(at: index)))
+            let onPage = CGRect(x: box.minX, y: page.size.height - box.maxY, width: box.width, height: box.height)
+            XCTAssertTrue(onPage.intersects(ink.bounds), "\(onPage) should lie over \(ink.bounds)")
+            XCTAssertEqual(onPage.midY, ink.bounds.midY, accuracy: 20)
+            XCTAssertEqual(onPage.midX, ink.bounds.midX, accuracy: 30)
+        }
 
-        var options = NotebookExporter.Options()
-        options.searchable = false
-        let plainURL = try await export([page], ink: [page.id: ink], options: options)
+        let plainURL = try await NotebookExporter.export(input, options: .init(searchable: false)) { _ in }
         let plain = try XCTUnwrap(PDFDocument(url: plainURL))
         XCTAssertTrue(plain.findString("hello", withOptions: .caseInsensitive).isEmpty)
     }
